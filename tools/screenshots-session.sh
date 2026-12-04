@@ -26,7 +26,7 @@ stop_shell() { kill "$SHELL_PID" 2>/dev/null; wait "$SHELL_PID" 2>/dev/null; }
 snap() {  # snap <name> [seconds to wait first]
   sleep "${2:-4}"
   if gdbus call --session "${PAD[@]}" --method io.github.aliihjt.TabletDesk.Snapshot | grep -q true; then
-    cp "$XDG_RUNTIME_DIR/fedorapad-screen.png" "$OUT/$1.png" && echo "📸 $1"
+    install -m 644 "$XDG_RUNTIME_DIR/fedorapad-screen.png" "$OUT/$1.png" && echo "📸 $1"
   else
     echo "no picture for $1"
   fi
