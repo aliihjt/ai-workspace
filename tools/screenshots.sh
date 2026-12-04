@@ -6,6 +6,8 @@ set -u
 OUT=${1:-/shots}
 # a private session bus for the desktop (only for these pictures, not part of the system)
 command -v dbus-run-session >/dev/null || dnf -y -q install /usr/bin/dbus-run-session >/dev/null
+# and the system bus a real laptop has (GNOME Shell needs it to start)
+mkdir -p /run/dbus && dbus-daemon --system --fork
 mkdir -p "$OUT" && chmod 777 "$OUT"
 id demo >/dev/null 2>&1 || useradd -m demo
 uid=$(id -u demo)
