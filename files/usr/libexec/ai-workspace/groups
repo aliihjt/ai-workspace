@@ -1,0 +1,10 @@
+#!/bin/bash
+# Fedora Pad reads the laptop's keyboard and touchpad, so the people who run this PC
+# (group "wheel", the admins) join group "input". Runs at every start.
+set -u
+# on image-based Fedora the system groups live in /usr/lib/group; usermod needs them in /etc/group
+grep -q '^input:' /etc/group || grep '^input:' /usr/lib/group >>/etc/group
+for u in $(getent group wheel | cut -d: -f4 | tr ',' ' '); do
+  id -nG "$u" 2>/dev/null | grep -qw input || usermod -aG input "$u"
+done
+exit 0

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Ask Claude
+GenericName=Claude controls this PC
+Comment=Tell Claude what to do on this laptop: open apps, change settings, sort files (it asks before each change)
+Exec=ai-workspace ask-window
+Icon=ai-workspace
+Categories=Utility;System;
+Keywords=ai;assistant;claude;control;terminal;هوش;
+StartupNotify=true

@@ -1,0 +1,43 @@
+#!/bin/bash
+# AI Workspace first-login setup, in a window so you can see every step.
+set -u
+FP=/usr/share/ai-workspace/fedora-pad/host
+DONE="$HOME/.config/ai-workspace/setup-done"
+problems=0
+step() { echo; echo "━━ $1"; }
+fail() { echo "   ⚠️  $1 had a problem (see above). Everything else goes on."; problems=$((problems + 1)); }
+
+echo "AI Workspace: first setup. About 5 minutes, needs internet."
+echo "به AI Workspace خوش اومدی — راه‌اندازی اول، حدود ۵ دقیقه."
+
+step "1/5  Keyboard and touchpad access for Fedora Pad"
+if id -nG | grep -qw input; then
+  echo "   already done"
+else
+  echo "   Type your password once (the one you log in with):"
+  pkexec /usr/libexec/ai-workspace/groups || fail "Access"
+fi
+
+step "2/5  Fedora Pad (tablet: screen, keyboard, trackpad)"
+"$FP/setup.sh" || fail "Fedora Pad"
+
+step "3/5  macOS look (Dock, theme, Mac shortcuts)"
+"$FP/macos-look.sh" || fail "macOS look"
+
+step "4/5  Claude"
+ai-workspace ask --version >/dev/null 2>&1 && echo "   Claude is ready: press Ctrl+Alt+Space, or open 'Ask Claude' in the Dock." \
+  || fail "Claude"
+
+step "5/5  App store (Flathub)"
+flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo || fail "Flathub"
+
+mkdir -p "$(dirname "$DONE")"
+date >"$DONE"
+echo
+if [ "$problems" -eq 0 ]; then
+  echo "✅ All done. Log out and back in (or restart) to see everything."
+else
+  echo "Done with $problems problem(s). Fix the internet if needed, then run:  ai-workspace setup"
+fi
+echo "✅ تموم شد. یک بار خارج شو و دوباره وارد شو."
+read -r -p "Press Enter to close this window."

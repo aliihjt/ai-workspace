@@ -1,0 +1,2 @@
+# Fedora Pad creates a virtual keyboard, mouse and pen for the tablet (same rule as host/setup.sh)
+KERNEL=="uinput", MODE="0660", GROUP="input", OPTIONS+="static_node=uinput"

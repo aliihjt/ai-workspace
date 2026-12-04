@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=AI Workspace first setup
+Exec=/usr/libexec/ai-workspace/first-login-start
+NoDisplay=true
+X-GNOME-Autostart-Delay=15

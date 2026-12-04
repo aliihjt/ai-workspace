@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Claude
+GenericName=AI assistant
+Comment=Chat with Claude in its own window
+Exec=chromium-browser --app=https://claude.ai/new
+Icon=ai-workspace
+Categories=Utility;Network;
+Keywords=ai;assistant;chat;claude;هوش;
+StartupNotify=true

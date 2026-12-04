@@ -1,0 +1,26 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(gsettings get:*)",
+      "Bash(gsettings list-keys:*)",
+      "Bash(flatpak list:*)",
+      "Bash(flatpak search:*)",
+      "Bash(ai-workspace status)",
+      "Bash(rpm-ostree status)",
+      "Bash(nmcli device wifi list)",
+      "Bash(wpctl status)",
+      "Bash(playerctl status)",
+      "Bash(df -h)",
+      "Bash(free -h)",
+      "Bash(uptime)"
+    ],
+    "deny": [
+      "Bash(dd:*)",
+      "Bash(mkfs:*)",
+      "Bash(fdisk:*)",
+      "Bash(parted:*)",
+      "Bash(wipefs:*)",
+      "Bash(sudo:*)"
+    ]
+  }
+}
