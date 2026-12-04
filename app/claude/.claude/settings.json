@@ -1,0 +1,14 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(winget search:*)",
+      "Bash(winget list:*)",
+      "Bash(netsh wlan show:*)"
+    ],
+    "deny": [
+      "Bash(diskpart:*)",
+      "Bash(format:*)",
+      "Bash(bcdedit:*)"
+    ]
+  }
+}

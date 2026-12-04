@@ -1,8 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=Restart to Windows
-Comment=Restart the laptop into Windows once
-Exec=ai-workspace windows
-Icon=system-reboot
-Categories=System;
-Keywords=windows;restart;reboot;dual;boot;

@@ -1,84 +1,100 @@
-name: Build AI Workspace (Linux)
+name: AI Workspace for Windows
 
-# Every branch builds and checks the image; only main (and the nightly run)
-# publishes it to ghcr.io/<owner>/ai-workspace, where the laptop gets its updates.
+# Every push checks the scripts and runs the whole setup on a real Windows PC (GitHub's),
+# with pictures of its desktop. Pushes to main also publish AI-Workspace.zip
+# (releases/download/windows-latest/AI-Workspace.zip), which every installed PC updates from.
 on:
   push:
     branches: ["**"]
-  schedule:
-    - cron: "17 1 * * *"   # nightly: brings Fedora's and Fedora Pad's updates to the laptop
   workflow_dispatch:
 
 permissions:
-  contents: read
-  packages: write
+  contents: write
 
 concurrency:
-  group: os-${{ github.ref }}-${{ github.event_name }}
+  group: build-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   check:
-    runs-on: ubuntu-24.04
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Scripts and files
+      - name: Scripts parse and pass PSScriptAnalyzer (errors)
+        shell: powershell
         run: |
-          for f in files/usr/bin/ai-workspace files/usr/libexec/ai-workspace/* tools/*.sh; do bash -n "$f"; done
-          python3 -m unittest discover -s tests -v
-          pip install --quiet ruff && ruff check .
+          $bad = 0
+          foreach ($f in Get-ChildItem app, tools -Filter *.ps1 -Recurse) {
+            $errs = $null
+            [System.Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$null, [ref]$errs) | Out-Null
+            if ($errs) { $errs | ForEach-Object { Write-Host "$($f.Name): $_" }; $bad++ }
+          }
+          Install-Module PSScriptAnalyzer -Force -Scope CurrentUser
+          $found = Invoke-ScriptAnalyzer -Path app -Recurse -Severity Error
+          $found | Format-Table -AutoSize | Out-String | Write-Host
+          if ($bad -or $found) { exit 1 }
+      - name: Tests
+        run: python -m unittest discover -s tests -v
 
-  image:
+  try-it:
     needs: check
-    runs-on: ubuntu-24.04
-    timeout-minutes: 90
-    env:
-      FEDORA: "44"
-      PUBLISH: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+    runs-on: windows-latest
+    timeout-minutes: 45
     steps:
-      - name: Free disk space (the image is several GB)
-        run: |
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
-          df -h /
       - uses: actions/checkout@v4
-      - name: Build
+      - name: Run the setup like a person would (Setup.bat)
+        shell: cmd
+        run: echo.| Setup.bat
+      - name: Check what it installed
+        shell: powershell
         run: |
-          podman build --pull=newer \
-            --build-arg FEDORA="$FEDORA" --build-arg COMMIT="$(git rev-parse --short HEAD)" \
-            -t ai-workspace:test .
-      - name: Check the image
+          $d = "$env:LOCALAPPDATA\AIWorkspace"
+          & "$d\bin\claude.exe" --version
+          if (-not $?) { exit 1 }
+          foreach ($p in "$d\app\aiw.ps1", "$HOME\AI\CLAUDE.md", "$HOME\AI\.claude\settings.json",
+                         "$([Environment]::GetFolderPath('Programs'))\AI Workspace\Ask Claude.lnk") {
+            if (-not (Test-Path $p)) { Write-Host "missing: $p"; exit 1 }
+          }
+          Get-ScheduledTask -TaskName 'AI Workspace update' | Format-List TaskName, State
+          powershell -NoProfile -ExecutionPolicy Bypass -File "$d\app\aiw.ps1" status
+          Get-Content "$d\setup-log.txt" -Tail 40
+      - name: Pictures of the desktop
+        if: always()
+        shell: powershell
         run: |
-          podman run --rm ai-workspace:test bash -euc '
-            claude --version
-            ai-workspace help >/dev/null
-            cat /usr/share/ai-workspace/image-info
-            grep -q "AI Workspace" /usr/lib/os-release
-            test -x /usr/share/ai-workspace/fedora-pad/host/connect.sh
-            fc-list | grep -qi vazirmatn
-            command -v adb chromium-browser efibootmgr rpm-ostree >/dev/null
-            for d in /usr/share/applications/ai-workspace-*.desktop; do desktop-file-validate "$d" || true; done
-            systemctl is-enabled ai-workspace-groups.service ai-workspace-update.timer'
-      - name: Publish
-        if: env.PUBLISH == 'true'
-        run: |
-          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/ai-workspace"
-          echo "${{ secrets.GITHUB_TOKEN }}" | podman login ghcr.io -u "${{ github.actor }}" --password-stdin
-          # :44 is what the laptop follows; the dated tag lets you go back to any day
-          for tag in "$FEDORA" latest "$FEDORA-$(date -u +%Y%m%d)"; do
-            podman push ai-workspace:test "docker://$image:$tag"
-          done
-      # Pictures of the real desktop (Actions › this run › Artifacts › screenshots).
-      # Never stops a build: it only shows what the system looks like.
-      - name: Screenshots
-        continue-on-error: true
-        timeout-minutes: 15
-        run: |
-          mkdir -p shots
-          podman run --rm -v "$PWD:/src:ro" -v "$PWD/shots:/shots" ai-workspace:test bash /src/tools/screenshots.sh /shots
-          sudo chmod -R a+rX shots || true
+          New-Item -ItemType Directory -Force shots | Out-Null
+          $aiw = "$env:LOCALAPPDATA\AIWorkspace\app\aiw.ps1"
+          & tools\screenshot.ps1 "$PWD\shots\1-desktop.png"
+          powershell -NoProfile -ExecutionPolicy Bypass -File $aiw ask-window
+          Start-Sleep 12
+          & tools\screenshot.ps1 "$PWD\shots\2-ask-claude.png"
+          powershell -NoProfile -ExecutionPolicy Bypass -File $aiw claude
+          Start-Sleep 15
+          & tools\screenshot.ps1 "$PWD\shots\3-claude.png"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: screenshots
           path: shots/
           if-no-files-found: ignore
+
+  publish:
+    needs: try-it
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Make AI-Workspace.zip
+        run: |
+          echo "$(date -u +%Y-%m-%d) ($(git rev-parse --short HEAD))" > app/version.txt
+          zip -qr AI-Workspace.zip Setup.bat app README.md
+          unzip -l AI-Workspace.zip
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: windows-latest
+          name: AI Workspace for Windows (newest)
+          body: |
+            Download **AI-Workspace.zip**, unzip it, double-click **Setup.bat**.
+            Installed PCs update themselves from here every day. Built from ${{ github.sha }}.
+          make_latest: true
+          files: AI-Workspace.zip

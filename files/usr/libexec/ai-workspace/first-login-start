@@ -1,4 +1,0 @@
-#!/bin/bash
-# Started at every log-in (autostart): opens the first-login setup once per person.
-[ -f "$HOME/.config/ai-workspace/setup-done" ] && exit 0
-exec ai-workspace setup
