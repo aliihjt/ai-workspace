@@ -24,7 +24,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Scripts and files
         run: |
-          for f in files/usr/bin/ai-workspace files/usr/libexec/ai-workspace/*; do bash -n "$f"; done
+          for f in files/usr/bin/ai-workspace files/usr/libexec/ai-workspace/* tools/*.sh; do bash -n "$f"; done
           python3 -m unittest discover -s tests -v
           pip install --quiet ruff && ruff check .
 
@@ -67,3 +67,17 @@ jobs:
           for tag in "$FEDORA" latest "$FEDORA-$(date -u +%Y%m%d)"; do
             podman push ai-workspace:test "docker://$image:$tag"
           done
+      # Pictures of the real desktop (Actions › this run › Artifacts › screenshots).
+      # Never stops a build: it only shows what the system looks like.
+      - name: Screenshots
+        continue-on-error: true
+        timeout-minutes: 15
+        run: |
+          mkdir -p shots
+          podman run --rm -v "$PWD:/src:ro" -v "$PWD/shots:/shots" ai-workspace:test bash /src/tools/screenshots.sh /shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: shots/
+          if-no-files-found: ignore
