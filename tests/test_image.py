@@ -64,8 +64,8 @@ class OverlayTest(unittest.TestCase):
             self.assertEqual(e["Type"], "Application")
             exe = e["Exec"].split()[0]
             self.assertIn(exe, ("ai-workspace", "chromium-browser", "/usr/libexec/ai-workspace/first-login-start"))
-            if e["Icon"] == "ai-workspace":
-                self.assertTrue(in_image("/usr/share/icons/hicolor/scalable/apps/ai-workspace.svg"))
+            if e["Icon"].startswith("ai-workspace"):
+                self.assertTrue(in_image(f"/usr/share/icons/hicolor/scalable/apps/{e['Icon']}.svg"), e["Icon"])
 
     def test_dock_and_shortcut(self):
         conf = read(FILES, "etc/dconf/db/local.d/00-ai-workspace")

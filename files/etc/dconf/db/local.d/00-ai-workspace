@@ -1,7 +1,7 @@
 # AI Workspace defaults. Each person can change them; these are only the starting point.
 
 [org/gnome/shell]
-favorite-apps=['ai-workspace-claude.desktop', 'ai-workspace-ask.desktop', 'firefox.desktop', 'org.gnome.Nautilus.desktop', 'org.gnome.Ptyxis.desktop', 'org.gnome.Software.desktop', 'org.gnome.Settings.desktop']
+favorite-apps=['ai-workspace-claude.desktop', 'ai-workspace-ask.desktop', 'chromium-browser.desktop', 'org.gnome.Nautilus.desktop', 'org.gnome.Ptyxis.desktop', 'org.gnome.Software.desktop', 'org.gnome.Settings.desktop']
 
 [org/gnome/desktop/input-sources]
 sources=[('xkb', 'us'), ('xkb', 'ir')]

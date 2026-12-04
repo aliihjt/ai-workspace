@@ -47,6 +47,8 @@ snap 2-desktop 8
 ai-workspace ask-window >/tmp/ask.log 2>&1 &
 snap 3-ask-claude 12
 
+# a laptop unlocks the keyring when you log in; here there is no log-in, so unlock it by hand
+printf '' | gnome-keyring-daemon --unlock --components=secrets >/dev/null 2>&1
 chromium-browser --ozone-platform=wayland --no-sandbox --no-first-run --app=https://claude.ai/new >/tmp/chromium.log 2>&1 &
 snap 4-claude-window 15
 stop_shell
