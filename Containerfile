@@ -46,5 +46,5 @@ RUN sed -i "s/^PRETTY_NAME=.*/PRETTY_NAME=\"AI Workspace (Fedora ${FEDORA})\"/" 
  && { gtk-update-icon-cache -qf /usr/share/icons/hicolor || true; }
 RUN dconf update \
  && systemctl enable ai-workspace-groups.service ai-workspace-update.timer \
- && rm -rf /tmp/* /var/tmp/* /var/cache/* /var/log/* \
+ && rm -rf /tmp/* /var/tmp/* /var/cache/* /var/log/* /run/dnf /var/lib/dnf/repos \
  && if command -v bootc >/dev/null; then bootc container lint; fi
