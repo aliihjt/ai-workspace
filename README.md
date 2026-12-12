@@ -34,7 +34,7 @@ Double-click **Setup.bat**.
 - If Windows says **"Windows protected your PC"**: click **More info** › **Run anyway**.
 - It takes about 10 minutes. Leave the black window open.
 - When Fedora Pad asks *"Add the Persian keyboard…? (Y/n)"*, press **Enter**.
-- If Windows asks *"Do you want to allow this app to make changes?"* (for Git or Python), click **Yes**.
+- If Windows asks *"Do you want to allow this app to make changes?"* (for Python), click **Yes**.
 
 ✅ **Done when** the window says **All done** (green). Press any key to close it.
 

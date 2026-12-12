@@ -72,7 +72,7 @@ switch ($Command) {
         Remove-Item $Programs -Recurse -Force -ErrorAction SilentlyContinue
         Remove-UserPath $Bin
         [Environment]::SetEnvironmentVariable('DISABLE_AUTOUPDATER', $null, 'User')
-        Write-Host 'AI Workspace is removed. Kept: your AI folder, Claude Code in' $Bin ', Fedora Pad and Vazirmatn.'
+        Write-Host 'AI Workspace is removed. Kept: your AI folder, Claude Code in' $Bin ', Git in' $Git ', Fedora Pad and Vazirmatn.'
         Write-Host "To delete the rest too, delete the folder $Data."
     }
     default { Show-Help }

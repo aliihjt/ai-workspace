@@ -6,6 +6,7 @@ $ProgressPreference = 'SilentlyContinue'  # much faster downloads in Windows Pow
 $Data = Join-Path $env:LOCALAPPDATA 'AIWorkspace'
 $App = Join-Path $Data 'app'
 $Bin = Join-Path $Data 'bin'
+$Git = Join-Path $Data 'git'
 $AI = Join-Path $HOME 'AI'
 $Programs = Join-Path ([Environment]::GetFolderPath('Programs')) 'AI Workspace'
 $ReleaseZip = 'https://github.com/aliihjt/ai-workspace/releases/download/windows-latest/AI-Workspace.zip'
@@ -37,8 +38,80 @@ function Remove-UserPath($dir) {
     [Environment]::SetEnvironmentVariable('Path', ($parts -join ';'), 'User')
 }
 
+# curl.exe (built into Windows 10 1803+ and 11) shows progress, resumes a broken download
+# and gives up on a stalled link instead of hanging forever.
 function Download($url, $out) {
-    Invoke-WebRequest -Uri $url -OutFile $out -UseBasicParsing -UserAgent 'AIWorkspace-setup'
+    $curl = Join-Path $env:SystemRoot 'System32\curl.exe'
+    if (-not (Test-Path $curl)) {
+        Invoke-WebRequest -Uri $url -OutFile $out -UseBasicParsing -UserAgent 'AIWorkspace-setup'
+        return
+    }
+    Remove-Item $out -Force -ErrorAction SilentlyContinue
+    for ($try = 1; $try -le 5; $try++) {
+        & $curl -L --fail --connect-timeout 30 --speed-limit 1024 --speed-time 60 -C - -A 'AIWorkspace-setup' -o $out $url
+        if ($LASTEXITCODE -eq 0) { return }
+        Warn "Download stopped (curl error $LASTEXITCODE), trying again ($try/5)..."
+        Start-Sleep -Seconds 3
+    }
+    throw "download failed: $url"
+}
+
+# winget can wait forever on a slow download: stop it after $minutes.
+function Invoke-Winget($id, $minutes) {
+    $winget = Get-Command winget -ErrorAction SilentlyContinue
+    if (-not $winget) { return }
+    $wargs = @('install', '--id', $id, '-e', '--silent', '--accept-source-agreements', '--accept-package-agreements')
+    $p = Start-Process $winget.Source -ArgumentList $wargs -NoNewWindow -PassThru
+    if (-not $p.WaitForExit($minutes * 60000)) {
+        Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+        Warn "winget was still busy with $id after $minutes minutes, so it was stopped."
+    }
+}
+
+# Git for Windows (Claude Code runs its commands in Git Bash): the portable build from GitHub,
+# for this user only (no admin, no winget). Returns $true when git works.
+function Install-Git {
+    if (Get-Command git -ErrorAction SilentlyContinue) { Ok 'Git'; return $true }
+    $bash = Join-Path $Git 'bin\bash.exe'
+    if (-not (Test-Path $bash)) {
+        $sfx = Join-Path $Data 'PortableGit.7z.exe'
+        try {
+            $url = $null; $size = ''
+            try {
+                $rel = Invoke-RestMethod -UseBasicParsing -UserAgent 'AIWorkspace-setup' 'https://api.github.com/repos/git-for-windows/git/releases/latest'
+                $asset = $rel.assets | Where-Object { $_.name -match '^PortableGit-.+-64-bit\.7z\.exe$' } | Select-Object -First 1
+                if ($asset) { $url = $asset.browser_download_url; $size = " (about $([math]::Round($asset.size / 1MB)) MB)" }
+            } catch {
+                # GitHub's API allows 60 calls an hour per address: read the tag from the releases page instead
+                $r = (Invoke-WebRequest -UseBasicParsing 'https://github.com/git-for-windows/git/releases/latest').BaseResponse
+                $final = if ($r.ResponseUri) { $r.ResponseUri.AbsoluteUri } else { $r.RequestMessage.RequestUri.AbsoluteUri }
+                $tag = ($final -split '/')[-1]  # v2.56.1.windows.2 -> PortableGit-2.56.1.2-64-bit.7z.exe
+                $ver = ($tag -replace '^v', '') -replace '\.windows\.1$', '' -replace '\.windows\.', '.'
+                $url = "https://github.com/git-for-windows/git/releases/download/$tag/PortableGit-$ver-64-bit.7z.exe"
+            }
+            if (-not $url) { throw 'no PortableGit in the newest Git for Windows release' }
+            Write-Host "    Downloading Git for Windows$size..."
+            Download $url $sfx
+            Write-Host '    Unpacking Git...'
+            Remove-Item $Git -Recurse -Force -ErrorAction SilentlyContinue
+            Start-Process $sfx -ArgumentList "-o`"$Git`"", '-y' -Wait
+            $post = Join-Path $Git 'post-install.bat'
+            if (Test-Path $post) {
+                $p = Start-Process (Join-Path $env:SystemRoot 'System32\cmd.exe') '/c post-install.bat' -WorkingDirectory $Git -WindowStyle Hidden -PassThru
+                if (-not $p.WaitForExit(180000)) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue }
+            }
+        } catch {
+            Warn "Git could not be installed: $($_.Exception.Message)"
+        } finally {
+            Remove-Item $sfx -Force -ErrorAction SilentlyContinue
+        }
+    }
+    if (-not (Test-Path $bash)) { return $false }
+    Add-UserPath (Join-Path $Git 'cmd')
+    [Environment]::SetEnvironmentVariable('CLAUDE_CODE_GIT_BASH_PATH', $bash, 'User')
+    $env:CLAUDE_CODE_GIT_BASH_PATH = $bash
+    Ok "Git (portable, in $Git)"
+    return $true
 }
 
 # Claude Code ("Ask Claude") straight from the npm registry: no Node.js and no Google servers.

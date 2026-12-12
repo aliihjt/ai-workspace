@@ -58,6 +58,16 @@ jobs:
           Get-ScheduledTask -TaskName 'AI Workspace update' | Format-List TaskName, State
           powershell -NoProfile -ExecutionPolicy Bypass -File "$d\app\aiw.ps1" status
           Get-Content "$d\setup-log.txt" -Tail 40
+      - name: Portable Git installs on a PC without Git
+        shell: powershell
+        run: |
+          . "$env:LOCALAPPDATA\AIWorkspace\app\common.ps1"
+          $env:Path = ($env:Path -split ';' | Where-Object { $_ -and $_ -notmatch '\\Git\\' }) -join ';'
+          $Git = Join-Path $env:TEMP 'portable-git-test'
+          if (-not (Install-Git)) { exit 1 }
+          & "$Git\cmd\git.exe" --version
+          & "$Git\bin\bash.exe" -c 'echo bash works'
+          if ($LASTEXITCODE) { exit 1 }
       - name: Pictures of the desktop
         if: always()
         shell: powershell

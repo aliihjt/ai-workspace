@@ -28,22 +28,15 @@ if (Install-ClaudeCode) {
     $problems += 'Claude Code'
 }
 Refresh-Path
-if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
-    # Claude Code on Windows runs its commands with Git Bash
-    if (Get-Command winget -ErrorAction SilentlyContinue) {
-        winget install --id Git.Git -e --silent --accept-source-agreements --accept-package-agreements | Out-Host
-        Refresh-Path
-    }
-    if (Get-Command git -ErrorAction SilentlyContinue) { Ok 'Git' }
-    else { $problems += 'Git'; Warn 'Git for Windows is missing: install it from https://git-scm.com/download/win and run Setup again.' }
+if (-not (Install-Git)) {
+    $problems += 'Git'
+    Warn 'Git for Windows is missing: check the internet and run Setup again.'
 }
 Initialize-AIFolder
 Ok "Claude's folder: $AI"
 
 Step '3/6  Claude app'
-if (-not (Find-ClaudeApp) -and (Get-Command winget -ErrorAction SilentlyContinue)) {
-    winget install --id Anthropic.Claude -e --silent --accept-source-agreements --accept-package-agreements | Out-Host
-}
+if (-not (Find-ClaudeApp)) { Invoke-Winget 'Anthropic.Claude' 10 }
 if (Find-ClaudeApp) { Ok 'the official Claude app' }
 elseif (Find-Edge) { Ok 'Claude in its own window (Microsoft Edge)' }
 else { $problems += 'Claude app'; Warn 'Neither the Claude app nor Microsoft Edge was found.' }

@@ -36,6 +36,14 @@ class AppTest(unittest.TestCase):
         for c in ("status", "update", "ask", "ask-window", "claude", "undo"):
             self.assertIn(c, commands)
 
+    def test_git_without_winget(self):
+        # winget's machine-wide Git installer hung on slow links: Git is the portable build, per user
+        setup, common = read("app", "setup.ps1"), read("app", "common.ps1")
+        self.assertNotIn("Git.Git", setup + common)
+        self.assertIn("Install-Git", setup)
+        self.assertIn("PortableGit-", common)
+        self.assertIn("CLAUDE_CODE_GIT_BASH_PATH", common)
+
     def test_icons_exist(self):
         for icon in re.findall(r"assets\\\\([\w-]+\.ico)", read("app", "setup.ps1")):
             self.assertTrue(os.path.exists(os.path.join(APP, "assets", icon)), icon)
