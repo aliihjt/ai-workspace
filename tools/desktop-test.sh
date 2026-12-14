@@ -118,6 +118,8 @@ shot 6-system-menu.png
 ev "$taste.menu.open(); 'ok'" >/dev/null
 sleep 1
 shot 7-4liis-taste.png
+[[ $(ev 'Main.layoutManager.uiGroup.get_children().filter(a => a.constructor.name === "St_DrawingArea" && a.visible).length') == *'"0"'* ]] &&
+    fail 'no rainbow edge on the open menu'
 # shellcheck disable=SC2016  # JavaScript, not shell
 ev "const subs = $taste.menu._getMenuItems().filter(i => i.menu && i.setSubmenuShown);
     subs[1].setSubmenuShown(true); subs.length + ' groups'"
@@ -159,10 +161,21 @@ shot 12-search.png
 ev 'Main.overview.searchEntry.set_text(""); Main.overview.hide(); "ok"' >/dev/null
 sleep 1
 
-# 10) a reminder that is due
+# 10) a reminder that is due (rainbow on the notification, the screen edges glow for a moment)
 claude Remind 'Call mom · به مامان زنگ بزن'
 sleep 1.5
 shot 13-reminder.png
+sleep 4
+
+# 11) Claude working in the background (panel closed): soft rainbow at the screen edges
+ext='Main.extensionManager.lookup("claude@aiworkspace").stateObj'
+ev "$ext._setState('thinking'); 'ok'" >/dev/null
+sleep 1.5
+shot 14-claude-working.png
+[[ $(ev "$ext._workGlow.visible") == *true* ]] || fail 'the screen edges do not glow while Claude works'
+ev "$ext._setState('idle'); 'ok'" >/dev/null
+sleep 0.5
+[[ $(ev "$ext._workGlow.visible") == *false* ]] || fail 'the glow stayed after Claude finished'
 
 grep -E 'JS ERROR|claude@aiworkspace' "$shots/gnome-shell.log" | grep -v 'has been moved' | head -20
 exit $failed

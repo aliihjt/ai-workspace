@@ -135,14 +135,16 @@ case "$cmd" in
         key="${1:-}"
         value="${2:-}"
         usage="Usage: aiw set KEY VALUE   (the same settings as 4lii's Taste in the top-right menu)
-  enabled|hold|wake|autolisten|speak|screen|glow|selection|memory|quick|files|history|search  on|off
+  enabled|hold|wake|autolisten|speak|screen|glow|selection|memory|quick|files|history|search|rainbowmenus|rainbowwork  on|off
+  rainbowmotion  gentle|lively|active
   holdtime  short|normal|long   voice|hearlang  auto|fa|en   hearing  accurate|fast   answers  short|detailed"
         case "$key" in
-            enabled | hold | wake | autolisten | speak | screen | glow | selection | memory | quick | files | history | search)
+            enabled | hold | wake | autolisten | speak | screen | glow | selection | memory | quick | files | history | search | rainbowmenus | rainbowwork)
                 [[ $value =~ ^(on|off)$ ]] ;;
             holdtime) [[ $value =~ ^(short|normal|long)$ ]] ;;
             voice | hearlang) [[ $value =~ ^(auto|fa|en)$ ]] ;;
             hearing) [[ $value =~ ^(accurate|fast)$ ]] ;;
+            rainbowmotion) [[ $value =~ ^(gentle|lively|active)$ ]] ;;
             answers) [[ $value =~ ^(short|detailed)$ ]] ;;
             *) false ;;
         esac || { echo "$usage"; exit 1; }

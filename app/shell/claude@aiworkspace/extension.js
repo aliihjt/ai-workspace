@@ -15,7 +15,7 @@ import Cairo from 'cairo';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import {QuickMenuToggle, SystemIndicator} from 'resource:///org/gnome/shell/ui/quickSettings.js';
-import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
+import {Extension, InjectionManager} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 const HOLD_MS = 550;          // how long the Windows key must be held ("normal" in 4lii's Taste)
 const HOLD_TIMES = {short: 350, normal: HOLD_MS, long: 900};
@@ -54,7 +54,8 @@ const NAUTILUS_SOURCE = GLib.build_filenamev([DATA, 'app', 'nautilus', 'Ask Clau
 const DEFAULTS = {
     enabled: 'on', hold: 'on', wake: 'on', speak: 'on', screen: 'on', glow: 'on', autolisten: 'on',
     selection: 'on', memory: 'on', quick: 'on', files: 'on', history: 'on', search: 'on',
-    holdtime: 'normal', voice: 'auto', answers: 'short', hearing: 'accurate', hearlang: 'auto',
+    rainbowmenus: 'on', rainbowwork: 'on',
+    holdtime: 'normal', voice: 'auto', answers: 'short', hearing: 'accurate', hearlang: 'auto', rainbowmotion: 'gentle',
 };
 const CHOICES = {
     holdtime: [['short', 'Short'], ['normal', 'Normal'], ['long', 'Long']],
@@ -62,6 +63,7 @@ const CHOICES = {
     answers: [['short', 'Short'], ['detailed', 'Detailed']],
     hearing: [['accurate', 'Accurate'], ['fast', 'Fast']],
     hearlang: [['auto', 'Automatic'], ['fa', 'Persian · فارسی'], ['en', 'English']],
+    rainbowmotion: [['gentle', 'Gentle'], ['lively', 'Lively'], ['active', 'Only when Claude works']],
 };
 
 function readSettings() {
@@ -175,8 +177,13 @@ class TasteToggle extends QuickMenuToggle {
         sw(uses, 'quick', 'Quick actions, no asking');
         choice(uses, 'answers', 'Answers');
 
+        const rainbow = group('Rainbow · رنگین‌کمان', 'weather-clear-symbolic');
+        sw(rainbow, 'glow', 'Glowing edges on the panel');
+        sw(rainbow, 'rainbowmenus', 'Menus and notifications');
+        sw(rainbow, 'rainbowwork', 'Screen edges while Claude works');
+        choice(rainbow, 'rainbowmotion', 'Motion');
+
         const panel = group('Panel', 'view-paged-symbolic');
-        sw(panel, 'glow', 'Glowing edges');
         sw(panel, 'history', 'Keep history');
 
         this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
@@ -369,6 +376,131 @@ class EdgeGlow extends St.Widget {
     }
 });
 
+// ------------------------------------------------------------------ rainbow edges on menus and notifications
+
+const RAINBOW = [[1.00, 0.36, 0.33], [1.00, 0.68, 0.22], [0.36, 0.84, 0.45], [0.22, 0.70, 1.00],
+    [0.56, 0.42, 1.00], [1.00, 0.36, 0.78]];
+const FRAME_MARGIN = 10;  // room for the glow outside the edge
+
+class RainbowLayer {
+    constructor(ext) {
+        this._ext = ext;
+        this._frames = new Map();
+        this._phase = 0;
+        this._timer = 0;
+    }
+
+    // speed: how far the colours move each frame (the "Motion" setting, faster while Claude works)
+    _speed() {
+        const motion = this._ext.conf.rainbowmotion;
+        const busy = this._ext.isBusy();
+        if (motion === 'active') return busy ? 0.006 : 0;
+        const base = motion === 'lively' ? 0.009 : 0.0025;
+        return busy ? base * 3 : base;
+    }
+
+    track(actor) {
+        if (!actor || this._frames.has(actor)) return;
+        const area = new St.DrawingArea({reactive: false});
+        area.connect('repaint', a => this._paint(a, actor));
+        Main.layoutManager.uiGroup.add_child(area);
+        const frame = {area, ids: []};
+        this._frames.set(actor, frame);
+        frame.ids.push(actor.connect('destroy', () => this.untrack(actor)));
+        frame.ids.push(actor.connect('notify::mapped', () => {
+            if (!actor.mapped) this.untrack(actor);
+        }));
+        this._place(actor, frame);
+        this._start();
+    }
+
+    untrack(actor) {
+        const frame = this._frames.get(actor);
+        if (!frame) return;
+        this._frames.delete(actor);
+        for (const id of frame.ids) {
+            try {
+                actor.disconnect(id);
+            } catch {}
+        }
+        frame.area.destroy();
+        if (!this._frames.size) this._stop();
+    }
+
+    clear() {
+        [...this._frames.keys()].forEach(a => this.untrack(a));
+        this._stop();
+    }
+
+    _start() {
+        if (this._timer) return;
+        this._timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 40, () => {
+            this._phase = (this._phase + this._speed()) % 1;
+            for (const [actor, frame] of this._frames) {
+                this._place(actor, frame);
+                frame.area.queue_repaint();
+            }
+            return GLib.SOURCE_CONTINUE;
+        });
+    }
+
+    _stop() {
+        if (this._timer) GLib.source_remove(this._timer);
+        this._timer = 0;
+    }
+
+    _place(actor, frame) {
+        const [x, y] = actor.get_transformed_position();
+        const [w, h] = actor.get_transformed_size();
+        if (!w || !h || Number.isNaN(x)) {
+            frame.area.hide();
+            return;
+        }
+        frame.area.show();
+        frame.area.set_position(Math.round(x) - FRAME_MARGIN, Math.round(y) - FRAME_MARGIN);
+        frame.area.set_size(Math.round(w) + 2 * FRAME_MARGIN, Math.round(h) + 2 * FRAME_MARGIN);
+        frame.area.opacity = actor.get_paint_opacity();
+        const group = Main.layoutManager.uiGroup;
+        if (group.get_last_child() !== frame.area) group.set_child_above_sibling(frame.area, null);
+    }
+
+    _paint(area, actor) {
+        const cr = area.get_context();
+        const [w, h] = area.get_surface_size();
+        let r = 12;
+        try {
+            r = actor.get_theme_node().get_border_radius(St.Corner.TOPLEFT) || 12;
+        } catch {}
+        const m = FRAME_MARGIN;
+        const x0 = m, y0 = m, x1 = w - m, y1 = h - m;
+        r = Math.min(r, (x1 - x0) / 2, (y1 - y0) / 2);
+        const path = () => {
+            cr.newPath();
+            cr.arc(x1 - r, y0 + r, r, -Math.PI / 2, 0);
+            cr.arc(x1 - r, y1 - r, r, 0, Math.PI / 2);
+            cr.arc(x0 + r, y1 - r, r, Math.PI / 2, Math.PI);
+            cr.arc(x0 + r, y0 + r, r, Math.PI, 1.5 * Math.PI);
+            cr.closePath();
+        };
+        // the colours run around the edge diagonally and drift; two cycles so any shift is covered
+        const len = w + h;
+        const off = this._phase * len;
+        for (const [width, alpha] of [[14, 0.07], [8, 0.16], [4, 0.38], [1.6, 0.95]]) {
+            const g = new Cairo.LinearGradient(-off, -off, 2 * len - off, 2 * len - off);
+            const n = RAINBOW.length * 2;
+            for (let i = 0; i <= n; i++) {
+                const [cr_, cg, cb] = RAINBOW[i % RAINBOW.length];
+                g.addColorStopRGBA(i / n, cr_, cg, cb, alpha);
+            }
+            path();
+            cr.setLineWidth(width);
+            cr.setSource(g);
+            cr.stroke();
+        }
+        cr.$dispose();
+    }
+}
+
 // ------------------------------------------------------------------ the extension
 
 export default class ClaudeExtension extends Extension {
@@ -404,6 +536,7 @@ export default class ClaudeExtension extends Extension {
 
         this._taste = new TasteIndicator(this);
         Main.panel.statusArea.quickSettings.addExternalIndicator(this._taste);
+        this._startRainbow();
         this._syncSearch();
         this._syncFilesScript();
         this._loadHistory();
@@ -413,6 +546,62 @@ export default class ClaudeExtension extends Extension {
     }
 
     get flags() { return this._flags; }
+
+    isBusy() {
+        return ['listening', 'transcribing', 'thinking', 'working'].includes(this._state) || !!this._speaking;
+    }
+
+    // Rainbow edges on every GNOME menu (top bar, system menu, Zorin menu) and on notifications,
+    // and a soft screen-edge glow while Claude works with the panel closed.
+    _startRainbow() {
+        this._rainbow = new RainbowLayer(this);
+        const layer = this._rainbow;
+        const ext = this;
+        this._injections = new InjectionManager();
+        this._injections.overrideMethod(PopupMenu.PopupMenu.prototype, 'open', original => function (...args) {
+            original.call(this, ...args);
+            if (ext.conf.rainbowmenus === 'on' && ext.conf.enabled === 'on') layer.track(this.box);
+        });
+        const bannerBin = Main.messageTray._bannerBin;
+        if (bannerBin) {
+            this._bannerId = bannerBin.connect('child-added', (_bin, banner) => {
+                if (this.conf.rainbowmenus === 'on' && this.conf.enabled === 'on') layer.track(banner);
+            });
+        }
+        this._workGlow = new EdgeGlow();
+        Main.layoutManager.uiGroup.add_child(this._workGlow);
+        const m = Main.layoutManager.primaryMonitor;
+        if (m) this._workGlow.layoutFor(m);
+    }
+
+    _stopRainbow() {
+        this._injections?.clear();
+        this._injections = null;
+        if (this._bannerId) Main.messageTray._bannerBin?.disconnect(this._bannerId);
+        this._bannerId = 0;
+        this._rainbow?.clear();
+        this._rainbow = null;
+        this._workGlow?.stop();
+        this._workGlow?.destroy();
+        this._workGlow = null;
+    }
+
+    // the screen edges glow softly while Claude works in the background (panel closed) or a reminder rings
+    _syncWorkGlow(force = false) {
+        const g = this._workGlow;
+        if (!g) return;
+        const want = this.conf.rainbowwork === 'on' && this.conf.enabled === 'on' && !this._visible &&
+            (force || this.isBusy());
+        if (want) {
+            const m = Main.layoutManager.primaryMonitor;
+            if (m) g.layoutFor(m);
+            g.setMode(this._speaking || force ? 'speaking' : 'thinking');
+            Main.layoutManager.uiGroup.set_child_above_sibling(g, null);
+            if (!g.visible) g.start();
+        } else if (g.visible) {
+            g.stop();
+        }
+    }
 
     get accent() { return this._accent || ACCENTS.blue; }
 
@@ -425,6 +614,8 @@ export default class ClaudeExtension extends Extension {
         }
         this._send({type: 'settings'});
         if (key === 'search') this._syncSearch();
+        if (key === 'rainbowmenus' && value === 'off') this._rainbow?.clear();
+        if (key === 'rainbowwork' || key === 'enabled') this._syncWorkGlow();
         if (key === 'files') this._syncFilesScript();
         if (key === 'history' && value === 'off') this._saveHistory();
         if (key === 'glow' && this._visible) {
@@ -506,6 +697,7 @@ export default class ClaudeExtension extends Extension {
 
     disable() {
         this._enabled = false;
+        this._stopRainbow();
         if (this._search) Main.overview.searchController.removeProvider(this._search);
         this._search = null;
         this._taste?.destroy();
@@ -552,6 +744,11 @@ export default class ClaudeExtension extends Extension {
         } catch {}
         Main.notify('⏰ Claude', text);
         this._send({type: 'say', text});
+        this._syncWorkGlow(true);
+        GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 4, () => {
+            this._syncWorkGlow();
+            return GLib.SOURCE_REMOVE;
+        });
     }
 
     Restart() {  // `aiw set …` changed a setting
@@ -845,6 +1042,7 @@ export default class ClaudeExtension extends Extension {
         if (this._pendingApproval) this._showApproval(this._pendingApproval);
         if (listen && this._state !== 'thinking' && this._state !== 'working') this._listen();
         this._dbus?.emit_property_changed('Visible', GLib.Variant.new_boolean(true));
+        this._syncWorkGlow();
     }
 
     hide() {
@@ -863,6 +1061,7 @@ export default class ClaudeExtension extends Extension {
             },
         });
         this._dbus?.emit_property_changed('Visible', GLib.Variant.new_boolean(false));
+        this._syncWorkGlow();
     }
 
     _listen() {
@@ -1003,6 +1202,7 @@ export default class ClaudeExtension extends Extension {
 
     _setState(state) {
         this._state = state;
+        this._syncWorkGlow();
         this._glow.setMode(state === 'listening' ? 'listening'
             : state === 'thinking' || state === 'working' || state === 'transcribing' ? 'thinking' : 'idle');
         const words = {
@@ -1030,6 +1230,7 @@ export default class ClaudeExtension extends Extension {
             break;
         case 'speaking':
             this._speaking = msg.on;
+            this._syncWorkGlow();
             this._glow.setMode(msg.on ? 'speaking' : 'idle');
             break;
         case 'state':

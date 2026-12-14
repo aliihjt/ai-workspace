@@ -15,6 +15,7 @@
 - 🧠 **Remembers you**: tell Claude a preference once; it keeps it (on your PC, in `~/AI/memory.md`).
 - ⚡ **Quick actions**: volume, brightness, Wi-Fi, dark mode, opening apps happen right away; risky things still ask.
 - 🕘 **History**: scroll up in the panel to see earlier questions and answers.
+- 🌈 **Rainbow AI glow**: every menu and notification gets a gently moving rainbow edge, and the screen edges glow softly while Claude works in the background.
 - 🔎 **Search**: type a question in the search (Activities) and choose **Ask Claude**.
 - 🎙️ **All voice works on your PC**: hearing (an accurate model for Persian), speaking and "Hey Claude" run offline (no Google, no cloud).
 - ⚙️ **4lii's Taste**: every option in the top-right system menu, next to Wi-Fi and Bluetooth.
@@ -76,7 +77,7 @@ Click the power icon › **Log Out**, then log in again. This turns on Claude in
 ## ⚙️ 4lii's Taste
 Open the top-right system menu (where Wi-Fi and the battery are) › **4lii's Taste**. The tile turns Claude on or off; the arrow opens every option:
 
-The options are in four groups that fold open:
+The options are in five groups that fold open:
 
 | Group | Option | What it does |
 |---|---|---|
@@ -95,8 +96,11 @@ The options are in four groups that fold open:
 | | Remember me | Claude keeps your preferences and facts in `~/AI/memory.md` |
 | | Quick actions, no asking | volume, brightness, Wi-Fi, dark mode, opening apps and folders without Allow |
 | | Answers | Short / Detailed |
-| **Panel** | Glowing edges | the coloured glow around the screen |
-| | Keep history | keep the last 30 questions and answers between log-ins |
+| **Rainbow · رنگین‌کمان** | Glowing edges on the panel | the coloured glow around the screen while the panel is open |
+| | Menus and notifications | a moving rainbow edge on the system menu, top-bar menus, Zorin's menu and notifications |
+| | Screen edges while Claude works | a soft glow while Claude works with the panel closed, or a reminder rings |
+| | Motion | Gentle (always, slow) / Lively / Only when Claude works |
+| **Panel** | Keep history | keep the last 30 questions and answers between log-ins |
 
 And four buttons: **New conversation**, **Clear history**, **Forget what Claude remembers**, **Update AI Workspace**.
 

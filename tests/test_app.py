@@ -177,7 +177,8 @@ class DesktopTest(unittest.TestCase):
         names = set(re.findall(r"(\w+): '", keys))
         self.assertEqual(names, {"enabled", "hold", "wake", "speak", "screen", "glow", "autolisten", "selection",
                                  "memory", "quick", "files", "history", "search",
-                                 "holdtime", "voice", "answers", "hearing", "hearlang"})
+                                 "holdtime", "voice", "answers", "hearing", "hearlang",
+                                 "rainbowmenus", "rainbowwork", "rainbowmotion"})
         for name in names:
             self.assertIn(name, aiw)
         for name in ("enabled", "speak", "wake", "screen", "voice", "answers", "selection", "memory", "quick",
