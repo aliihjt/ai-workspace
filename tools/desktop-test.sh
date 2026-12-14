@@ -24,6 +24,8 @@ for _ in $(seq 1 30); do
         --method org.freedesktop.DBus.NameHasOwner org.gnome.Shell 2>/dev/null | grep -q true || break
     sleep 1
 done
+mkdir -p "${XDG_DATA_HOME:-$HOME/.local/share}/aiworkspace"
+touch "${XDG_DATA_HOME:-$HOME/.local/share}/aiworkspace/welcome-done"
 gnome-shell --headless --wayland --no-x11 --virtual-monitor 1366x768 --unsafe-mode >"$shots/gnome-shell.log" 2>&1 &
 shell=$!
 trap 'kill $shell 2>/dev/null; wait $shell 2>/dev/null' EXIT
@@ -45,18 +47,29 @@ key() {  # pressed|released: the Windows key on a virtual keyboard
         globalThis._aiwKbd.notify_keyval(GLib.get_monotonic_time(), C.KEY_Super_L,
         C.KeyState.${1^^}); 'ok'" >/dev/null
 }
+letter() {  # pressed|released: the E key
+    ev "globalThis._aiwKbd.notify_keyval(GLib.get_monotonic_time(), imports.gi.Clutter.KEY_e,
+        imports.gi.Clutter.KeyState.${1^^}); 'ok'" >/dev/null
+}
+visible() {
+    gdbus introspect --session --dest org.aiworkspace.Claude --object-path /org/aiworkspace/Claude --only-properties
+}
 fail() { echo "FAILED: $*"; failed=1; }
 failed=0
 
 for _ in $(seq 1 90); do ev 1 >/dev/null 2>&1 && break; sleep 1; done
 # a slow (software-drawn) desktop finishes starting up, and loads extensions, a while later
 for _ in $(seq 1 90); do
-    [[ $(ev '!Main.layoutManager._startingUp && !!Main.extensionManager.lookup("claude@aiworkspace")') == *true* ]] && break
+    [[ $(ev '!Main.layoutManager._startingUp && !!Main.extensionManager.lookup("claude@aiworkspace")') == *"'true'"* ]] && break
     sleep 1
 done
 sleep 3
-ev 'Main.overview.hide(); "ok"' >/dev/null
-sleep 1
+# leave the overview GNOME opens at log-in (Zorin doesn't); try a few times while it settles
+for _ in 1 2 3 4 5; do
+    ev 'Main.overview.hide(); "ok"' >/dev/null
+    sleep 1
+    [[ $(ev 'Main.overview.visible') == *"'false'"* ]] && break
+done
 
 # shellcheck disable=SC2016  # JavaScript, not shell
 state=$(ev 'const e = Main.extensionManager.lookup("claude@aiworkspace"); e ? `${e.state} ${e.error || ""}` : "missing"')
@@ -77,11 +90,25 @@ sleep 0.9
 key released
 sleep 1.2
 shot 1-hold-windows-key.png
-[[ $(ev 'Main.overview.visible') == *false* ]] || fail 'holding the Windows key also opened the overview'
+[[ $(ev 'Main.overview.visible') == *"'false'"* ]] || fail 'holding the Windows key also opened the overview'
 [[ $(gdbus introspect --session --dest org.aiworkspace.Claude --object-path /org/aiworkspace/Claude --only-properties) == *'Visible = true'* ]] ||
     fail 'holding the Windows key did not open Claude'
 
 [ -s "$HOME/AI/.screen/now.png" ] || fail 'no picture of the screen was taken when Claude opened'
+
+# 1b) a shortcut with the Windows key held long (Windows+E): only the shortcut, never Claude too
+claude Hide
+sleep 0.8
+key pressed
+sleep 0.8
+letter pressed
+letter released
+sleep 0.3
+key released
+sleep 1
+[[ $(visible) == *'Visible = false'* ]] || fail 'Windows+E also opened Claude'
+[[ $(ev 'Main.extensionManager.lookup("claude@aiworkspace").stateObj._smart?.visible') == *"'true'"* ]] &&
+    fail 'Windows+E also opened the smart menu'
 
 # 2) a question with an answer, 3) a change that needs Allow
 claude Ask 'سلام، حالت چطوره؟'
@@ -97,38 +124,74 @@ sleep 0.8
 claude Ask 'what is this error on my screen?'
 sleep 3
 shot 4-screen-question.png
-[[ $(ev 'Main.uiGroup.get_children().some(a => a.get_children?.().some(c => c.get_children?.().some(l => l.text === "I can see your screen.")))') == *true* ]] ||
+[[ $(ev 'Main.uiGroup.get_children().some(a => a.get_children?.().some(c => c.get_children?.().some(l => l.text === "I can see your screen.")))') == *"'true'"* ]] ||
     echo 'note: could not read the answer text back (the picture shows it)'
 claude Hide
 sleep 0.8
 
-# 5) a short tap still does the usual thing
+# 5) a short tap opens the smart menu (instead of Zorin's menu)
 key pressed
 sleep 0.15
 key released
 sleep 1.2
-[[ $(ev 'Main.overview.visible') == *true* ]] || fail 'a short tap of the Windows key no longer works'
-shot 5-tap-windows-key.png
+shot 5-smart-menu.png
+[[ $(ev 'Main.extensionManager.lookup("claude@aiworkspace").stateObj._smart?.visible') == *"'true'"* ]] ||
+    fail 'a short tap of the Windows key did not open the smart menu'
+smart='Main.extensionManager.lookup("claude@aiworkspace").stateObj._smart'
+ev "$smart._entry.set_text('12*7+3'); 'ok'" >/dev/null
+sleep 0.8
+shot 5b-smart-calculator.png
+ev "$smart._entry.set_text('how do I change the wallpaper?'); 'ok'" >/dev/null
+sleep 0.8
+shot 5c-smart-question.png
+ev "$smart._entry.set_text('set'); 'ok'" >/dev/null
+sleep 0.8
+shot 5d-smart-apps.png
+ev "$smart.close(); 'ok'" >/dev/null
+sleep 0.8
+# with the smart menu off, a tap goes to the system's own menu (here GNOME's overview), once
+ev 'Main.extensionManager.lookup("claude@aiworkspace").stateObj.setSetting("smartmenu", "off"); "ok"' >/dev/null
+key pressed
+sleep 0.15
+key released
+sleep 1.2
+[[ $(ev 'Main.overview.visible') == *"'true'"* ]] || fail 'with the smart menu off, a tap did not reach the system menu'
+[[ $(ev 'Main.extensionManager.lookup("claude@aiworkspace").stateObj._smart?.visible') == *"'true'"* ]] &&
+    fail 'with the smart menu off, a tap still opened it'
+ev 'Main.overview.hide(); Main.extensionManager.lookup("claude@aiworkspace").stateObj.setSetting("smartmenu", "on"); "ok"' >/dev/null
+sleep 1
 
-# 6) 4lii's Taste in the top-right system menu: the tile, its menu, and a switch that saves
-taste='Main.extensionManager.lookup("claude@aiworkspace").stateObj._taste.toggle'
-ev 'Main.panel.statusArea.quickSettings.menu.open(); "ok"' >/dev/null
-sleep 1
-shot 6-system-menu.png
-ev "$taste.menu.open(); 'ok'" >/dev/null
-sleep 1
-shot 7-4liis-taste.png
-[[ $(ev 'Main.layoutManager.uiGroup.get_children().filter(a => a.constructor.name === "St_DrawingArea" && a.visible).length') == *'"0"'* ]] &&
-    fail 'no rainbow edge on the open menu'
+ext='Main.extensionManager.lookup("claude@aiworkspace").stateObj'
+# 6) 4lii's Taste: its own settings window (Settings › 4lii's Taste), no longer a tile in the top-right menu
 # shellcheck disable=SC2016  # JavaScript, not shell
-ev "const subs = $taste.menu._getMenuItems().filter(i => i.menu && i.setSubmenuShown);
-    subs[1].setSubmenuShown(true); subs.length + ' groups'"
-sleep 1
-shot 8-4liis-taste-voice.png
-ev "$taste._switches.glow.toggle(); 'ok'" >/dev/null
+[[ $(ev 'let n = 0; const walk = a => { if (typeof a.title === "string" && a.title.includes("Taste")) n++;
+    a.get_children?.().forEach(walk); }; walk(Main.panel.statusArea.quickSettings.menu.box); `${n}`') == *'"0"'* ]] ||
+    fail "4lii's Taste is still in the top-right menu"
+# the settings window is a separate app the desktop starts: give it the screen this test runs on
+gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus \
+    --method org.freedesktop.DBus.UpdateActivationEnvironment \
+    "{'XDG_RUNTIME_DIR': '$XDG_RUNTIME_DIR', 'WAYLAND_DISPLAY': 'wayland-0', 'XDG_SESSION_TYPE': 'wayland',
+      'HOME': '$HOME', 'XDG_CONFIG_HOME': '${XDG_CONFIG_HOME:-$HOME/.config}',
+      'XDG_DATA_HOME': '${XDG_DATA_HOME:-$HOME/.local/share}'}" >/dev/null
+ev "$ext.openTaste(); 'ok'" >/dev/null
+for _ in $(seq 1 30); do
+    [[ $(ev 'global.get_window_actors().some(a => a.meta_window.title?.includes("Taste"))') == *"'true'"* ]] && break
+    sleep 1
+done
+sleep 2
+shot 7-4liis-taste.png
+[[ $(ev 'global.get_window_actors().some(a => a.meta_window.title?.includes("Taste"))') == *"'true'"* ]] ||
+    fail "the 4lii's Taste window did not open"
+# a change from the window (D-Bus Set) is saved and applied at once
+claude Set glow off
 sleep 0.5
 grep -q '^glow=off' "${XDG_CONFIG_HOME:-$HOME/.config}/aiworkspace/settings" || fail "4lii's Taste did not save a setting"
-ev "$taste._switches.glow.toggle(); Main.panel.statusArea.quickSettings.menu.close(); 'ok'" >/dev/null
+[[ $(ev "$ext.conf.glow") == *off* ]] || fail "4lii's Taste did not apply a setting"
+claude Set glow on
+[[ $(gdbus call --session --dest org.aiworkspace.Claude --object-path /org/aiworkspace/Claude \
+    --method org.aiworkspace.Claude.Flags) == *'{'* ]] || fail 'no voice flags for the settings window'
+ev 'global.get_window_actors().forEach(a => a.meta_window.title?.includes("Taste") &&
+    a.meta_window.delete(global.get_current_time())); "ok"' >/dev/null
 sleep 1
 
 # 7) selected text goes with the next question (a chip shows it)
@@ -156,7 +219,7 @@ sleep 1.5
 ev 'Main.overview.searchEntry.set_text("how do I change the wallpaper"); "ok"' >/dev/null
 sleep 2.5
 shot 12-search.png
-[[ $(ev 'Main.overview.searchController._searchResults._providers.some(p => p.id === "claude@aiworkspace")') == *true* ]] ||
+[[ $(ev 'Main.overview.searchController._searchResults._providers.some(p => p.id === "claude@aiworkspace")') == *"'true'"* ]] ||
     fail 'Claude is not in the search results'
 ev 'Main.overview.searchEntry.set_text(""); Main.overview.hide(); "ok"' >/dev/null
 sleep 1
@@ -168,14 +231,70 @@ shot 13-reminder.png
 sleep 4
 
 # 11) Claude working in the background (panel closed): soft rainbow at the screen edges
-ext='Main.extensionManager.lookup("claude@aiworkspace").stateObj'
 ev "$ext._setState('thinking'); 'ok'" >/dev/null
 sleep 1.5
 shot 14-claude-working.png
-[[ $(ev "$ext._workGlow.visible") == *true* ]] || fail 'the screen edges do not glow while Claude works'
+[[ $(ev "$ext._workGlow.visible") == *"'true'"* ]] || fail 'the screen edges do not glow while Claude works'
+[[ $(ev 'Main.panel.statusArea["aiw-ai"]?._label.text') == *Thinking* ]] || fail 'the AI indicator does not show Claude working'
 ev "$ext._setState('idle'); 'ok'" >/dev/null
 sleep 0.5
-[[ $(ev "$ext._workGlow.visible") == *false* ]] || fail 'the glow stayed after Claude finished'
+[[ $(ev "$ext._workGlow.visible") == *"'false'"* ]] || fail 'the glow stayed after Claude finished'
+
+# 12) the rainbow on accent colours: switched-on tiles, switches and sliders in the system menu
+# (one tile is switched on for the picture: Dark Style)
+# shellcheck disable=SC2016  # JavaScript, not shell
+ev 'const walk = a => [a, ...(a.get_children?.() ?? []).flatMap(walk)];
+    globalThis._aiwTile = walk(Main.panel.statusArea.quickSettings.menu.box).find(a => a.title === "Dark Style");
+    if (globalThis._aiwTile) { globalThis._aiwWas = _aiwTile.checked; _aiwTile.checked = true; } "ok"' >/dev/null
+ev 'Main.panel.statusArea.quickSettings.menu.open(); "ok"' >/dev/null
+sleep 1.5
+shot 15-rainbow-accents.png
+# shellcheck disable=SC2016  # JavaScript, not shell
+[[ $(ev 'let n = 0; const walk = a => { if (a.get_style?.()?.includes("background-gradient-start")) n++; a.get_children().forEach(walk); };
+    walk(Main.panel.statusArea.quickSettings.menu.box); `${n}`') != *'"0"'* ]] || fail 'no rainbow on the switched-on tiles'
+ev 'Main.panel.statusArea.quickSettings.menu.close(); if (globalThis._aiwTile) _aiwTile.checked = _aiwWas; "ok"' >/dev/null
+sleep 0.8
+
+# 13) the rainbow in apps (GTK 4 and GTK 3)
+grep -q 'AI Workspace rainbow' "${XDG_CONFIG_HOME:-$HOME/.config}/gtk-4.0/gtk.css" || fail 'apps did not get the rainbow'
+here=$(cd "$(dirname "$0")" && pwd)
+for v in 4 3; do
+    gjs -m "$here/gtk-test.js" "$v" &
+    app=$!
+    sleep 5
+    shot "16-apps-gtk$v.png"
+    kill "$app" 2>/dev/null
+    wait "$app" 2>/dev/null
+done
+
+# 14) the top bar like macOS: inside GNOME's top bar here, and its own bar where Zorin's taskbar is at the bottom
+[[ $(ev 'Main.panel.statusArea["aiw-logo"] ? "yes" : "no"') == *yes* ]] || fail 'no 4lii menu in the top bar'
+ev 'Main.panel.statusArea["aiw-logo"].menu.open(); "ok"' >/dev/null
+sleep 1
+shot 17-macbar-menu.png
+ev 'Main.panel.statusArea["aiw-logo"].menu.close(); "ok"' >/dev/null
+ev "Main.layoutManager.panelBox.hide(); $ext.setSetting('macbar', 'off'); $ext.setSetting('macbar', 'on'); 'ok'" >/dev/null
+sleep 1.5
+shot 18-macbar-own.png
+[[ $(ev "!!$ext._macbar._bar") == *"'true'"* ]] || fail 'the macOS-style bar did not appear without a GNOME top bar'
+ev "Main.layoutManager.panelBox.show(); $ext.setSetting('macbar', 'off'); $ext.setSetting('macbar', 'on'); 'ok'" >/dev/null
+sleep 0.8
+
+# 15) the welcome tour, step by step
+gdbus call --session --dest org.aiworkspace.Claude --object-path /org/aiworkspace/Claude \
+    --method org.aiworkspace.Claude.Welcome >/dev/null
+rm -f "${XDG_DATA_HOME:-$HOME/.local/share}/aiworkspace/welcome-done"
+for step in 1 2 3 4 5 6; do
+    sleep 1.2
+    shot "20-tour-$step.png"
+    if [ "$step" = 2 ] || [ "$step" = 3 ]; then
+        ev "($ext._tourAction.other || $ext._tourAction.main)(); 'ok'" >/dev/null  # skip sign-in / microphone
+    else
+        ev "$ext._tourAction.main(); 'ok'" >/dev/null
+    fi
+done
+sleep 0.8
+[ -f "${XDG_DATA_HOME:-$HOME/.local/share}/aiworkspace/welcome-done" ] || fail 'the tour did not finish'
 
 grep -E 'JS ERROR|claude@aiworkspace' "$shots/gnome-shell.log" | grep -v 'has been moved' | head -20
 exit $failed

@@ -104,3 +104,96 @@
   color: inherit;
 }
 .aiw-light .aiw-chip { background-color: rgba(0, 0, 0, 0.06); }
+
+/* the top bar like macOS */
+.aiw-macbar {
+  height: 30px;
+  padding: 0 8px;
+  spacing: 4px;
+  font-size: 10.5pt;
+  background-color: rgba(28, 28, 30, 0.62);
+  color: #f5f5f7;
+}
+.aiw-macbar.aiw-light { background-color: rgba(246, 246, 248, 0.72); color: #1d1d1f; }
+.aiw-macbar-button {
+  padding: 0 10px;
+  border-radius: 8px;
+  color: inherit;
+  height: 26px;
+  margin: 2px 0;
+}
+.aiw-macbar-button:hover, .aiw-macbar-button:checked, .aiw-macbar-button:active { background-color: rgba(255, 255, 255, 0.16); }
+.aiw-macbar.aiw-light .aiw-macbar-button:hover, .aiw-macbar.aiw-light .aiw-macbar-button:checked { background-color: rgba(0, 0, 0, 0.08); }
+.aiw-macbar-app { font-weight: bold; }
+.aiw-macbar-icon { color: inherit; }
+.aiw-macbar-clock { font-feature-settings: "tnum"; }
+
+/* welcome tour */
+.aiw-tour { spacing: 8px; padding: 6px 6px 4px 6px; }
+.aiw-tour-count { font-size: 9pt; color: rgba(243, 243, 245, 0.5); }
+.aiw-light .aiw-tour-count { color: rgba(29, 29, 31, 0.45); }
+.aiw-tour-title { font-size: 17pt; font-weight: bold; }
+.aiw-tour-body { font-size: 11.5pt; }
+.aiw-tour-extra { spacing: 6px; padding: 4px 0; }
+.aiw-tour-choice { font-weight: normal; }
+
+/* the smart menu (tap the Windows key) */
+.aiw-smart-backdrop { background-color: rgba(0, 0, 0, 0.25); }
+.aiw-smart {
+  font-family: "Vazirmatn", sans-serif;
+  border-radius: 26px;
+  padding: 20px 20px 14px 20px;
+  spacing: 12px;
+  background-color: rgba(30, 30, 34, 0.95);
+  color: #f3f3f5;
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.5);
+}
+.aiw-smart.aiw-light { background-color: rgba(250, 250, 252, 0.97); color: #1d1d1f; border: 1px solid rgba(0, 0, 0, 0.08); }
+.aiw-smart-top { padding: 0 4px; }
+.aiw-smart-hello { font-size: 15pt; font-weight: bold; }
+.aiw-smart-clock { font-size: 10pt; opacity: 0.7; }
+.aiw-smart-entry {
+  font-family: "Vazirmatn", sans-serif;
+  font-size: 13pt;
+  border-radius: 999px;
+  padding: 11px 18px;
+  border: none;
+  box-shadow: none;
+  background-color: rgba(255, 255, 255, 0.09);
+  color: inherit;
+  caret-color: inherit;
+}
+.aiw-light .aiw-smart-entry, .aiw-smart.aiw-light .aiw-smart-entry { background-color: rgba(0, 0, 0, 0.055); }
+.aiw-smart-entry StLabel.hint-text { color: rgba(243, 243, 245, 0.45); }
+.aiw-smart.aiw-light .aiw-smart-entry StLabel.hint-text { color: rgba(29, 29, 31, 0.42); }
+.aiw-smart-body { spacing: 6px; padding: 0 2px; }
+.aiw-smart-section { font-size: 9.5pt; font-weight: bold; opacity: 0.6; padding: 8px 6px 2px 6px; }
+.aiw-smart-grid { spacing: 4px; }
+.aiw-smart-grid-row { spacing: 4px; }
+.aiw-smart-tile { border-radius: 16px; padding: 10px 4px; width: 108px; }
+.aiw-smart-tile:hover, .aiw-smart-tile:focus { background-color: rgba(255, 255, 255, 0.09); }
+.aiw-smart.aiw-light .aiw-smart-tile:hover, .aiw-smart.aiw-light .aiw-smart-tile:focus { background-color: rgba(0, 0, 0, 0.06); }
+.aiw-smart-tile-box { spacing: 6px; }
+.aiw-smart-tile-label { font-size: 9.5pt; max-width: 100px; }
+.aiw-smart-row { border-radius: 14px; padding: 7px 10px; }
+.aiw-smart-row:hover, .aiw-smart-row:focus, .aiw-smart-row:selected { background-color: rgba(255, 255, 255, 0.10); }
+.aiw-smart.aiw-light .aiw-smart-row:hover, .aiw-smart.aiw-light .aiw-smart-row:selected { background-color: rgba(0, 0, 0, 0.07); }
+.aiw-smart-row-box { spacing: 12px; }
+.aiw-smart-row-title { font-size: 11pt; }
+.aiw-smart-row-sub { font-size: 9pt; opacity: 0.6; }
+.aiw-smart-chips { spacing: 8px; padding: 2px 4px; }
+.aiw-smart-chip { border-radius: 999px; padding: 7px 14px; font-size: 10pt; background-color: rgba(255, 255, 255, 0.09); color: inherit; }
+.aiw-smart.aiw-light .aiw-smart-chip { background-color: rgba(0, 0, 0, 0.06); }
+.aiw-smart-chip:hover { background-color: rgba(255, 255, 255, 0.16); }
+.aiw-smart-bottom { spacing: 6px; padding: 8px 4px 0 4px; border-top: 1px solid rgba(255, 255, 255, 0.08); }
+.aiw-smart.aiw-light .aiw-smart-bottom { border-top: 1px solid rgba(0, 0, 0, 0.07); }
+.aiw-smart-me { font-weight: bold; font-size: 10.5pt; }
+.aiw-smart-round { border-radius: 999px; width: 34px; height: 34px; padding: 0; color: inherit; }
+.aiw-smart-round:hover { background-color: rgba(255, 255, 255, 0.12); }
+.aiw-smart.aiw-light .aiw-smart-round:hover { background-color: rgba(0, 0, 0, 0.08); }
+
+/* "AI" in the top bar */
+.aiw-ai-box { spacing: 5px; }
+.aiw-ai-label { font-weight: bold; font-size: 10pt; }
+.aiw-macbar-side { spacing: 2px; }

@@ -37,7 +37,7 @@ jobs:
         run: |
           sudo apt-get update -q
           sudo apt-get install -y -q dconf-gsettings-backend dconf-cli gnome-settings-daemon-common \
-            gsettings-desktop-schemas xdg-user-dirs desktop-file-utils dbus-x11 gnome-shell espeak-ng
+            gsettings-desktop-schemas xdg-user-dirs desktop-file-utils dbus-x11 gnome-shell espeak-ng gjs
       - name: Run the setup like a person would (Setup.sh), then check it
         run: |
           dbus-run-session -- bash -ec '
@@ -103,10 +103,13 @@ jobs:
             [ $heard_wake -ge 2 ] || AIW_DEBUG=1 python3 $a --wake /tmp/hey1.wav
             [ $heard_wake -ge 2 ]
             [ "$w0" = no ] && [ "$w00" = no ]
+            # the daily update must not swap in the published version halfway through the tests (it runs at 13:00)
+            systemctl --user stop aiworkspace-update.timer 2>/dev/null || true
             # Claude in the desktop: a real GNOME Shell, with a stand-in Claude (no account here)
             printf "#!/bin/sh\nexec python3 $PWD/tests/fake_claude.py \"\$@\"\n" > /tmp/fake-claude && chmod +x /tmp/fake-claude
             AIW_CLAUDE=/tmp/fake-claude bash tools/desktop-test.sh shots
             AIW_TEST_DARK=1 AIW_CLAUDE=/tmp/fake-claude bash tools/desktop-test.sh shots
+            systemctl --user start aiworkspace-update.timer 2>/dev/null || true
             ~/.local/bin/aiw undo
             test ! -e ~/.local/bin/aiw
             test ! -e ~/.local/share/gnome-shell/extensions/claude@aiworkspace

@@ -48,6 +48,9 @@ for line in sys.stdin:
         elif "files they chose" in text:
             say("You chose a file.")
             out({"type": "result", "subtype": "success", "is_error": False, "result": "You chose a file."})
+        elif "which mode" in text:
+            mode = sys.argv[sys.argv.index("--permission-mode") + 1] if "--permission-mode" in sys.argv else "default"
+            out({"type": "result", "subtype": "success", "is_error": False, "result": mode})
         elif "which tools" in text:
             tools = sys.argv[sys.argv.index("--allowedTools") + 1]
             out({"type": "result", "subtype": "success", "is_error": False, "result": tools})

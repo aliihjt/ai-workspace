@@ -169,19 +169,36 @@ class DesktopTest(unittest.TestCase):
         self.assertRegex(js, r"const HOLD_MS = [4-9]\d\d;")
 
     def test_4liis_taste_settings_match(self):
-        """The system menu, the assistant and `aiw set` use the same keys and values."""
-        js, py, aiw = (read("app", "shell", "claude@aiworkspace", "extension.js"),
+        """The settings window, the desktop, the assistant and `aiw set` use the same keys and values."""
+        js, py, aiw = (read("app", "shell", "claude@aiworkspace", "taste.js"),
                        read("app", "assistant", "assistant.py"), read("app", "aiw"))
         self.assertIn("4lii's Taste", js)
+        prefs = read("app", "shell", "claude@aiworkspace", "prefs.js")
+        ext = read("app", "shell", "claude@aiworkspace", "extension.js")
+        # 4lii's Taste is a settings window (with the Settings apps), not a tile in the top-right menu
+        self.assertIn("export default class TastePreferences extends ExtensionPreferences", prefs)
+        self.assertNotIn("quickSettings.addExternalIndicator", ext)
+        self.assertIn("from './taste.js'", ext)
+        self.assertIn("from './taste.js'", prefs)
+        for method in ("Set", "Action", "Flags"):
+            self.assertIn(f'<method name="{method}">', ext)
+            self.assertIn(f"'{method}'", prefs)
+        launcher = read("app", "setup.sh")
+        self.assertIn("aiworkspace-taste.desktop", launcher)
+        self.assertIn("CATEGORIES='Settings;", launcher)
         keys = re.search(r"const DEFAULTS = \{(.*?)\};", js, re.S).group(1)
         names = set(re.findall(r"(\w+): '", keys))
         self.assertEqual(names, {"enabled", "hold", "wake", "speak", "screen", "glow", "autolisten", "selection",
-                                 "memory", "quick", "files", "history", "search",
+                                 "memory", "access", "aiindicator", "files", "history", "search",
                                  "holdtime", "voice", "answers", "hearing", "hearlang",
-                                 "rainbowmenus", "rainbowwork", "rainbowmotion"})
+                                 "rainbowmenus", "rainbowwork", "rainbowmotion", "rainbowaccent", "rainbowapps",
+                                 "macbar", "smartmenu"})
         for name in names:
             self.assertIn(name, aiw)
-        for name in ("enabled", "speak", "wake", "screen", "voice", "answers", "selection", "memory", "quick",
+        # every setting has a row in the window (the Claude switch is the header)
+        pages = js[js.index("export const PAGES"):js.index("export const ACTIONS")]
+        self.assertEqual(set(re.findall(r"\['(\w+)', '", pages)) | {"enabled"}, names)
+        for name in ("enabled", "speak", "wake", "screen", "voice", "answers", "selection", "memory", "access",
                      "hearing", "hearlang"):
             self.assertIn(f'"{name}"', py)
         self.assertIn("'aiworkspace', 'settings'", js)

@@ -195,7 +195,7 @@ open_claude() {
     fi
 }
 
-write_desktop() {  # file name comment exec icon terminal [extra lines]
+write_desktop() {  # file name comment exec icon terminal [extra lines]   (CATEGORIES=… for another menu group)
     cat >"$1" <<EOF
 [Desktop Entry]
 Type=Application
@@ -205,7 +205,7 @@ Exec=$4
 Icon=$5
 Terminal=$6
 Path=$AI
-Categories=Utility;
+Categories=${CATEGORIES:-Utility;}
 ${7:-}
 EOF
     chmod +x "$1"

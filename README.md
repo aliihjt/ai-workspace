@@ -2,8 +2,13 @@
 
 **AI Workspace** turns your Zorin OS PC into a **Claude-first** computer:
 
-- ✨ **Claude is part of the desktop, like Siri**: **hold the Windows key**. The screen edges glow and Claude rises from the bottom.
-  **Talk** (Persian or English) or **type**. A short tap of the Windows key still opens the Zorin menu.
+- ✨ **Claude is part of the desktop, like Siri**: **hold the Windows key** and let go. The screen edges glow and Claude rises from the bottom.
+  **Talk** (Persian or English) or **type**. Shortcuts like Windows+E never open Claude by mistake.
+- 🔍 **Smart menu**: a short tap of the Windows key opens a new menu: search apps and files, a calculator, your pinned and
+  suggested apps, recent files, and **Ask Claude** (questions go straight to Claude). Zorin's own menu stays on its taskbar button.
+- 🍎 **Top bar like macOS**: a 4lii menu (About, Settings, App Store, Sleep, Restart, Shut Down, Lock), the app you're using in bold, Claude, Control Center and the clock.
+- 🤖 **"AI" in the top bar**: a rainbow sparkle shows Claude is built in, and what it's doing (Listening… Thinking… Talking…).
+- 👋 **Welcome tour**: the first time you log in, Claude says hello and sets up sign-in, the microphone, "Hey Claude" and your taste with you.
   Claude can open apps, change settings, sort files and install apps.
   **It asks before each change** (Allow / Don't allow), and it never uses your password: when something needs it, Claude shows you the command to paste.
 - 🗣️ **Say "Hey Claude"** instead of holding the key.
@@ -13,12 +18,14 @@
 - 📄 **Right-click a file** in Files › **Scripts › Ask Claude**: *"summarize this"*, *"rename these"*.
 - ⏰ **Reminders and timers**: *"remind me at 5 to call mom"*, *"timer 10 minutes"*. They survive a restart.
 - 🧠 **Remembers you**: tell Claude a preference once; it keeps it (on your PC, in `~/AI/memory.md`).
-- ⚡ **Quick actions**: volume, brightness, Wi-Fi, dark mode, opening apps happen right away; risky things still ask.
+- ⚡ **Claude's freedom**: **Smart** (default: everyday things, your own files and Flathub apps without asking; risky things ask),
+  **Ask first**, or **Full access** (no questions at all; disks and the admin password stay off limits).
 - 🕘 **History**: scroll up in the panel to see earlier questions and answers.
-- 🌈 **Rainbow AI glow**: every menu and notification gets a gently moving rainbow edge, and the screen edges glow softly while Claude works in the background.
+- 🌈 **Rainbow AI glow**: every menu and notification gets a gently moving rainbow edge, the accent colour (switched-on tiles, switches,
+  sliders, main buttons) turns into a moving rainbow, in apps too, and the screen edges glow softly while Claude works in the background.
 - 🔎 **Search**: type a question in the search (Activities) and choose **Ask Claude**.
 - 🎙️ **All voice works on your PC**: hearing (an accurate model for Persian), speaking and "Hey Claude" run offline (no Google, no cloud).
-- ⚙️ **4lii's Taste**: every option in the top-right system menu, next to Wi-Fi and Bluetooth.
+- ⚙️ **4lii's Taste**: every option in its own settings window, with the other Settings apps (apps menu › Settings › **4lii's Taste**).
 - 💬 **Claude app**: Claude in its own window, without tabs or address bar.
 - 🇮🇷 **Persian ready**: Persian keyboard (switch with **Super+Space**) and the Vazirmatn font.
 - 🔄 **Updates itself** every day and after every log-in. Claude Code updates with it.
@@ -55,7 +62,7 @@ It takes about 20 minutes (it downloads about 1.2 GB, most of it for voice). Lea
 ✅ **Done when** Claude shows a `>` prompt after signing in.
 
 ### Step 4: Log out and in once 🔄
-Click the power icon › **Log Out**, then log in again. This turns on Claude in the desktop.
+Click the power icon › **Log Out**, then log in again. This turns on Claude in the desktop, and the welcome tour starts.
 
 ✅ **Done when** you **hold the Windows key** for a second, the screen edges glow, and saying *"open the Downloads folder"* opens it after you click **Allow**.
 
@@ -67,7 +74,7 @@ Click the power icon › **Log Out**, then log in again. This turns on Claude in
 | Ask Claude to do something | **Hold the Windows key**, then talk or type (or **Ctrl+Alt+A**) |
 | Ask without touching anything | say **"Hey Claude"** |
 | Stop talking / close | **Esc**, or click outside |
-| Change how Claude works | top-right system menu › **4lii's Taste** (the arrow opens all options) |
+| Change how Claude works | apps menu › **4lii's Taste** (or search "Taste", or the ✦ menu at the top left) |
 | Chat with Claude | **Claude** on the Desktop or in the app menu |
 | Type in Persian | **Super+Space** switches the keyboard |
 | Update now | app menu › **AI Workspace update** |
@@ -75,7 +82,7 @@ Click the power icon › **Log Out**, then log in again. This turns on Claude in
 | Remove AI Workspace | app menu › **Undo AI Workspace** |
 
 ## ⚙️ 4lii's Taste
-Open the top-right system menu (where Wi-Fi and the battery are) › **4lii's Taste**. The tile turns Claude on or off; the arrow opens every option:
+Open the apps menu and click **4lii's Taste** (it is with the Settings apps; you can also search "Taste", or use the ✦ menu at the top left, or type `aiw taste`). It looks like GNOME's own Settings, with three tabs: **Claude** (on/off, calling Claude, voice), **Privacy** (what Claude can use) and **Look** (rainbow, top bar). Changes work at once:
 
 The options are in five groups that fold open:
 
@@ -94,15 +101,20 @@ The options are in five groups that fold open:
 | **What Claude can use** | See the screen | Claude may look at the screen as it was when you called it |
 | | Selected text | the text you had selected goes with your question (a ✂ chip shows it; ✕ removes it) |
 | | Remember me | Claude keeps your preferences and facts in `~/AI/memory.md` |
-| | Quick actions, no asking | volume, brightness, Wi-Fi, dark mode, opening apps and folders without Allow |
+| | Claude's freedom | **Smart**: everyday things, your files, Flathub apps without asking · **Ask first** · **Full access**: never asks (disks and sudo still blocked) |
 | | Answers | Short / Detailed |
 | **Rainbow · رنگین‌کمان** | Glowing edges on the panel | the coloured glow around the screen while the panel is open |
 | | Menus and notifications | a moving rainbow edge on the system menu, top-bar menus, Zorin's menu and notifications |
 | | Screen edges while Claude works | a soft glow while Claude works with the panel closed, or a reminder rings |
+| | Buttons, switches and sliders | the accent colour becomes a moving rainbow in the system menus and Claude's panel |
+| | In apps too | the same in apps (Settings, Files…); apps pick it up the next time they open |
 | | Motion | Gentle (always, slow) / Lively / Only when Claude works |
-| **Panel** | Keep history | keep the last 30 questions and answers between log-ins |
+| **Look and panel** | Show AI in the top bar | the rainbow sparkle and "AI" next to the clock |
+| | Smart menu (tap the Windows key) | the new menu; off: a tap opens Zorin's menu as before |
+| | Top bar like macOS | the 4lii menu, the app name in bold, Claude, Control Center and the clock at the top |
+| | Keep history | keep the last 30 questions and answers between log-ins |
 
-And four buttons: **New conversation**, **Clear history**, **Forget what Claude remembers**, **Update AI Workspace**.
+And five buttons: **Welcome tour**, **New conversation**, **Clear history**, **Forget what Claude remembers**, **Update AI Workspace**.
 
 In a terminal the same: `aiw set wake off`, `aiw set answers detailed` (type `aiw set` to see them all).
 Reminders in a terminal: `aiw remind --in 10m "tea"`, `aiw remind --at "17:30" "call mom"`, `aiw reminders`.
@@ -132,7 +144,7 @@ Reminders in a terminal: `aiw remind --in 10m "tea"`, `aiw remind --at "17:30" "
 | The assistant behind it | [`app/assistant/assistant.py`](app/assistant/assistant.py): talks to Claude Code (stream-json, with your Allow / Don't allow) and listens to the microphone |
 | Voice | [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) from GitHub, in `~/.local/share/aiworkspace/voice`: Whisper *base* (hearing), Piper voices *fa_IR amir* and *en_US amy* (talking), a keyword spotter with [`wake-words.txt`](app/assistant/wake-words.txt) ("Hey Claude"). All offline. |
 | Screen | When Claude opens, a picture of the screen is saved to `~/AI/.screen/now.png` (replaced each time). It leaves your PC only if Claude looks at it for a question about the screen. |
-| 4lii's Taste | the system-menu tile in the extension; settings in `~/.config/aiworkspace/settings` |
+| 4lii's Taste | the extension's settings window (`prefs.js`, options in `taste.js`); settings in `~/.config/aiworkspace/settings` |
 | Claude chat window | A Chromium-type browser's app window if you have one, otherwise a separate Firefox profile with its toolbars hidden |
 | Daily updates | a systemd user timer, `aiworkspace-update.timer` |
 | Build | Every push runs the full setup on Ubuntu 24.04 (Zorin OS 18's base), checks the voice, and tests the desktop part on a real GNOME Shell with pictures (Actions › run › **screenshots**). `main` publishes `AI-Workspace.tar.gz`. |

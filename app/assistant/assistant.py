@@ -55,14 +55,15 @@ STYLE = (
 _out_lock = threading.Lock()
 
 
-SWITCHES = ("enabled", "speak", "wake", "screen", "selection", "memory", "quick")
+SWITCHES = ("enabled", "speak", "wake", "screen", "selection", "memory")
 CHOICES = {"voice": ("auto", "fa", "en"), "answers": ("short", "detailed"),
-           "hearing": ("accurate", "fast"), "hearlang": ("auto", "fa", "en")}
+           "hearing": ("accurate", "fast"), "hearlang": ("auto", "fa", "en"),
+           "access": ("smart", "ask", "full")}
 MEMORY = os.path.join(AI, "memory.md")
 
 # Always allowed without asking: looking at files, and reminders (they change nothing that can't be undone)
 ALWAYS_ALLOWED = ["Read(~/**)", "Glob", "Grep", "Bash(aiw remind:*)", "Bash(aiw reminders:*)", "Bash(date:*)"]
-# "Quick actions, no asking" in 4lii's Taste: everyday things that are easy to undo
+# "Claude's freedom: Smart" in 4lii's Taste: everyday things that are easy to undo, without asking
 QUICK_ACTIONS = [
     "Bash(xdg-open:*)", "Bash(gtk-launch:*)", "Bash(gnome-control-center:*)", "Bash(zorin-appearance:*)",
     "Bash(wpctl set-volume:*)", "Bash(wpctl set-mute:*)", "Bash(wpctl get-volume:*)",
@@ -71,6 +72,13 @@ QUICK_ACTIONS = [
     "Bash(gdbus call --session --dest org.gnome.SettingsDaemon.Power:*)",
     "Bash(nmcli radio wifi:*)", "Bash(nmcli device wifi list:*)", "Bash(nmcli connection up:*)",
     "Bash(rfkill unblock:*)", "Bash(playerctl:*)", "Bash(nautilus:*)",
+]
+# also in "Smart": making and changing the person's own files, and apps from Flathub (no password)
+SMART = [
+    "Edit(~/**)", "Write(~/**)", "Bash(mkdir:*)", "Bash(cp:*)", "Bash(gio trash:*)", "Bash(ls:*)",
+    "Bash(du:*)", "Bash(df:*)", "Bash(free:*)", "Bash(nvidia-smi:*)", "Bash(ps:*)",
+    "Bash(flatpak install --user:*)", "Bash(flatpak update --user:*)", "Bash(flatpak remote-add --user:*)",
+    "Bash(flatpak search:*)", "Bash(flatpak list:*)",
 ]
 # Claude's own notes about the person ("Remembers you")
 MEMORY_TOOLS = ["Edit(~/AI/memory.md)", "Write(~/AI/memory.md)"]
@@ -93,8 +101,8 @@ def memory_prompt(on):
 
 def allowed_tools(conf):
     tools = list(ALWAYS_ALLOWED)
-    if conf.get("quick"):
-        tools += QUICK_ACTIONS
+    if conf.get("access", "smart") in ("smart", "full"):
+        tools += QUICK_ACTIONS + SMART
     if conf.get("memory"):
         tools += MEMORY_TOOLS
     return tools
@@ -174,6 +182,7 @@ class Claude:
         self.style = STYLE
         self.allowed = list(ALWAYS_ALLOWED)
         self.memory = True
+        self.mode = "smart"
         self.selection = None  # text selected when Claude was called
         self.files = None      # files chosen with right-click › Ask Claude
         self.lock = threading.Lock()
@@ -209,6 +218,8 @@ class Claude:
                "--include-partial-messages", "--permission-prompt-tool", "stdio",
                "--append-system-prompt", self.style + "\n\n" + memory_prompt(self.memory),
                "--allowedTools", ",".join(self.allowed)]
+        if self.mode == "full":  # "Full access": no Allow questions (the deny list still blocks disks and sudo)
+            cmd += ["--permission-mode", "bypassPermissions"]
         env = dict(os.environ, DISABLE_AUTOUPDATER="1")
         log("starting", " ".join(cmd[:2]))
         self.proc = subprocess.Popen(cmd, cwd=AI, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
@@ -437,14 +448,16 @@ class Listener:
         self.conf = conf if conf is not None else {}
         self.stopping = threading.Event()
         self.discard = False
+        self.ask_after = True  # False for the welcome tour's microphone test
         self.thread = None
 
     def busy(self):
         return self.thread is not None and self.thread.is_alive()
 
-    def start(self):
+    def start(self, ask=True):
         if self.busy():
             return
+        self.ask_after = ask
         cmd = recorder()
         if not cmd or not voice_files():
             send("error", text="Voice isn't installed. Run AI Workspace's Setup.sh again.")
@@ -525,8 +538,10 @@ class Listener:
         finally:
             os.unlink(path)
         send("heard", text=text)
-        if text:
+        if text and self.ask_after:
             self.on_text(text, True)
+        elif not self.ask_after:
+            send("state", state="idle")
         else:
             send("state", state="idle")
 
@@ -767,8 +782,8 @@ def main():
         speaker.voice = conf["voice"]
         style = DETAILED if conf["answers"] == "detailed" else STYLE
         allowed = allowed_tools(conf)
-        if (style, allowed, conf["memory"]) != (claude.style, claude.allowed, claude.memory):
-            claude.style, claude.allowed, claude.memory = style, allowed, conf["memory"]
+        if (style, allowed, conf["memory"], conf["access"]) != (claude.style, claude.allowed, claude.memory, claude.mode):
+            claude.style, claude.allowed, claude.memory, claude.mode = style, allowed, conf["memory"], conf["access"]
             if not claude.busy:
                 claude.stop()  # the next question starts with the new settings
         if conf["enabled"] and conf["wake"] and wake.available():
@@ -796,7 +811,7 @@ def main():
             claude.answer(msg.get("id"), bool(msg.get("allow")))
         elif kind == "listen":
             speaker.stop()
-            listener.start()
+            listener.start(ask=not msg.get("test"))
         elif kind == "stop":
             listener.stop()
         elif kind == "cancel":

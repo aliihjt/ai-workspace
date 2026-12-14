@@ -57,6 +57,10 @@ write_desktop "$APPS/aiworkspace-ask.desktop" 'Ask Claude' \
     'Keywords=claude;ai;assistant;siri;'
 write_desktop "$APPS/aiworkspace-claude.desktop" 'Claude' 'Chat with Claude' "$LOCALBIN/aiw claude" "$icon" false \
     'StartupWMClass=AIWorkspaceClaude'
+# 4lii's Taste: Claude's settings window, with the other Settings apps
+CATEGORIES='Settings;DesktopSettings;GTK;' write_desktop "$APPS/aiworkspace-taste.desktop" "4lii's Taste" \
+    'Settings for Claude in the desktop: voice, privacy, rainbow, top bar' "$LOCALBIN/aiw taste" "$icon" false \
+    'Keywords=settings;claude;ai;rainbow;taste;preferences;تنظیمات;'
 write_desktop "$APPS/aiworkspace-update.desktop" 'AI Workspace update' 'Get the newest AI Workspace now' \
     "$LOCALBIN/aiw update --wait" "$icon" true
 write_desktop "$APPS/aiworkspace-undo.desktop" 'Undo AI Workspace' 'Remove AI Workspace from this PC' \

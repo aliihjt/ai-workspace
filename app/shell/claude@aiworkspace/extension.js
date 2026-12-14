@@ -13,9 +13,11 @@ import St from 'gi://St';
 import Cairo from 'cairo';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
-import {QuickMenuToggle, SystemIndicator} from 'resource:///org/gnome/shell/ui/quickSettings.js';
 import {Extension, InjectionManager} from 'resource:///org/gnome/shell/extensions/extension.js';
+
+import {CHOICES, readSettings, validValue, writeSettings} from './taste.js';
 
 const HOLD_MS = 550;          // how long the Windows key must be held ("normal" in 4lii's Taste)
 const HOLD_TIMES = {short: 350, normal: HOLD_MS, long: 900};
@@ -34,6 +36,10 @@ const DBUS_XML = `<node>
     <method name="Restart"/>
     <method name="AskAbout"><arg type="as" direction="in" name="paths"/></method>
     <method name="Remind"><arg type="s" direction="in" name="text"/></method>
+    <method name="Welcome"/>
+    <method name="Set"><arg type="s" direction="in" name="key"/><arg type="s" direction="in" name="value"/></method>
+    <method name="Action"><arg type="s" direction="in" name="name"/></method>
+    <method name="Flags"><arg type="s" direction="out" name="json"/></method>
     <property name="Visible" type="b" access="read"/>
   </interface>
 </node>`;
@@ -43,183 +49,13 @@ const HELPER = GLib.build_filenamev([DATA, 'app', 'assistant', 'assistant.py']);
 const VOICE_BIN = GLib.build_filenamev([DATA, 'voice', 'sherpa', 'bin', 'sherpa-onnx-offline']);
 const LOGO = GLib.build_filenamev([DATA, 'app', 'assets', 'ai-workspace.svg']);
 const SYMBOLIC = GLib.build_filenamev([DATA, 'app', 'assets', 'claude-symbolic.svg']);
-const SETTINGS_FILE = GLib.build_filenamev([GLib.get_user_config_dir(), 'aiworkspace', 'settings']);
 const AIW = GLib.build_filenamev([GLib.get_home_dir(), '.local', 'bin', 'aiw']);
 const HISTORY_FILE = GLib.build_filenamev([DATA, 'history.json']);
+const WELCOME_DONE = GLib.build_filenamev([DATA, 'welcome-done']);
+const CREDENTIALS = GLib.build_filenamev([GLib.get_home_dir(), '.claude', '.credentials.json']);
 const ASK_DESKTOP = GLib.build_filenamev([GLib.get_user_data_dir(), 'applications', 'aiworkspace-ask.desktop']);
 const NAUTILUS_SCRIPT = GLib.build_filenamev([GLib.get_user_data_dir(), 'nautilus', 'scripts', 'Ask Claude']);
 const NAUTILUS_SOURCE = GLib.build_filenamev([DATA, 'app', 'nautilus', 'Ask Claude']);
-
-// "4lii's Taste": every setting, shared with the assistant and `aiw set` (one "key=value" per line)
-const DEFAULTS = {
-    enabled: 'on', hold: 'on', wake: 'on', speak: 'on', screen: 'on', glow: 'on', autolisten: 'on',
-    selection: 'on', memory: 'on', quick: 'on', files: 'on', history: 'on', search: 'on',
-    rainbowmenus: 'on', rainbowwork: 'on',
-    holdtime: 'normal', voice: 'auto', answers: 'short', hearing: 'accurate', hearlang: 'auto', rainbowmotion: 'gentle',
-};
-const CHOICES = {
-    holdtime: [['short', 'Short'], ['normal', 'Normal'], ['long', 'Long']],
-    voice: [['auto', 'Automatic'], ['fa', 'Persian · فارسی'], ['en', 'English']],
-    answers: [['short', 'Short'], ['detailed', 'Detailed']],
-    hearing: [['accurate', 'Accurate'], ['fast', 'Fast']],
-    hearlang: [['auto', 'Automatic'], ['fa', 'Persian · فارسی'], ['en', 'English']],
-    rainbowmotion: [['gentle', 'Gentle'], ['lively', 'Lively'], ['active', 'Only when Claude works']],
-};
-
-function readSettings() {
-    const conf = {...DEFAULTS};
-    try {
-        const [ok, bytes] = GLib.file_get_contents(SETTINGS_FILE);
-        if (ok) {
-            for (const line of new TextDecoder().decode(bytes).split('\n')) {
-                const i = line.indexOf('=');
-                if (i < 0) continue;
-                const key = line.slice(0, i).trim();
-                const value = line.slice(i + 1).trim().toLowerCase();
-                if (key in DEFAULTS) conf[key] = ['off', '0', 'no', 'false'].includes(value) ? 'off' : value;
-            }
-        }
-    } catch {}
-    for (const [key, options] of Object.entries(CHOICES)) {
-        if (!options.some(([v]) => v === conf[key])) conf[key] = DEFAULTS[key];
-    }
-    return conf;
-}
-
-function writeSettings(conf) {
-    GLib.mkdir_with_parents(GLib.path_get_dirname(SETTINGS_FILE), 0o700);
-    const text = Object.entries(conf).map(([k, v]) => `${k}=${v}`).join('\n') + '\n';
-    GLib.file_set_contents(SETTINGS_FILE, text);
-}
-
-// A switch row that stays in the open menu (GNOME's own closes the menu)
-const StaySwitch = GObject.registerClass(
-class StaySwitch extends PopupMenu.PopupSwitchMenuItem {
-    activate(_event) {
-        if (this._switch.mapped) this.toggle();
-    }
-});
-
-// A row that shows a value and moves to the next one when clicked: "Hold time    Normal"
-const ChoiceRow = GObject.registerClass(
-class ChoiceRow extends PopupMenu.PopupBaseMenuItem {
-    _init(label, options, onPick) {
-        super._init();
-        this._options = options;
-        this._onPick = onPick;
-        this.add_child(new St.Label({text: label, x_expand: true, y_align: Clutter.ActorAlign.CENTER}));
-        this._value = new St.Label({style_class: 'aiw-choice-value', y_align: Clutter.ActorAlign.CENTER});
-        this.add_child(this._value);
-    }
-
-    setValue(value) {
-        this._current = value;
-        this._value.text = (this._options.find(([v]) => v === value) || this._options[0])[1];
-    }
-
-    activate(_event) {
-        const i = this._options.findIndex(([v]) => v === this._current);
-        const next = this._options[(i + 1) % this._options.length][0];
-        this.setValue(next);
-        this._onPick(next);
-    }
-});
-
-// The "4lii's Taste" tile in the top-right system menu (next to Wi-Fi and Bluetooth)
-const TasteToggle = GObject.registerClass(
-class TasteToggle extends QuickMenuToggle {
-    _init(ext) {
-        const gicon = Gio.File.new_for_path(SYMBOLIC).query_exists(null)
-            ? new Gio.FileIcon({file: Gio.File.new_for_path(SYMBOLIC)}) : new Gio.ThemedIcon({name: 'starred-symbolic'});
-        super._init({title: "4lii's Taste", gicon, toggleMode: true});
-        this._ext = ext;
-        this.menu.setHeader(gicon, "4lii's Taste", 'Claude in the desktop');
-        this.connect('clicked', () => ext.setSetting('enabled', this.checked ? 'on' : 'off'));
-
-        this._switches = {};
-        this._choices = {};
-        // the options in four groups that fold open, so the menu stays short
-        const group = (title, icon) => {
-            const sub = new PopupMenu.PopupSubMenuMenuItem(title, true);
-            sub.icon.icon_name = icon;
-            this.menu.addMenuItem(sub);
-            return sub.menu;
-        };
-        const sw = (menu, key, label) => {
-            const item = new StaySwitch(label, false);
-            item.connect('toggled', (_i, state) => ext.setSetting(key, state ? 'on' : 'off'));
-            menu.addMenuItem(item);
-            this._switches[key] = item;
-        };
-        const choice = (menu, key, label) => {
-            const row = new ChoiceRow(label, CHOICES[key], value => ext.setSetting(key, value));
-            menu.addMenuItem(row);
-            this._choices[key] = row;
-        };
-        const calling = group('Calling Claude', 'input-keyboard-symbolic');
-        sw(calling, 'hold', 'Hold the Windows key');
-        choice(calling, 'holdtime', 'Hold time');
-        sw(calling, 'wake', 'Say "Hey Claude"');
-        sw(calling, 'search', 'Search from the menu');
-        sw(calling, 'files', 'Right-click a file');
-
-        const voice = group('Voice', 'audio-input-microphone-symbolic');
-        sw(voice, 'autolisten', 'Listen when it opens');
-        choice(voice, 'hearing', 'Hearing');
-        choice(voice, 'hearlang', 'I speak');
-        sw(voice, 'speak', 'Talk back');
-        choice(voice, 'voice', "Claude's voice");
-
-        const uses = group('What Claude can use', 'view-reveal-symbolic');
-        sw(uses, 'screen', 'See the screen');
-        sw(uses, 'selection', 'Selected text');
-        sw(uses, 'memory', 'Remember me');
-        sw(uses, 'quick', 'Quick actions, no asking');
-        choice(uses, 'answers', 'Answers');
-
-        const rainbow = group('Rainbow · رنگین‌کمان', 'weather-clear-symbolic');
-        sw(rainbow, 'glow', 'Glowing edges on the panel');
-        sw(rainbow, 'rainbowmenus', 'Menus and notifications');
-        sw(rainbow, 'rainbowwork', 'Screen edges while Claude works');
-        choice(rainbow, 'rainbowmotion', 'Motion');
-
-        const panel = group('Panel', 'view-paged-symbolic');
-        sw(panel, 'history', 'Keep history');
-
-        this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
-        this.menu.addAction('New conversation · گفتگوی تازه', () => ext.newConversation());
-        this.menu.addAction('Clear history', () => ext.clearHistory());
-        this.menu.addAction('Forget what Claude remembers', () => ext.forgetMemory());
-        this.menu.addAction('Update AI Workspace', () => ext.runAiw(['update']));
-        this.sync();
-    }
-
-    sync() {
-        const conf = this._ext.conf;
-        const flags = this._ext.flags;
-        this.checked = conf.enabled === 'on';
-        this.subtitle = conf.enabled === 'on' ? 'On' : 'Off';
-        for (const [key, item] of Object.entries(this._switches)) item.setToggleState(conf[key] === 'on');
-        for (const [key, row] of Object.entries(this._choices)) {
-            row.setValue(conf[key]);
-            row._value.set_style(`color: ${this._ext.accent};`);
-        }
-        // voice parts that aren't installed can't be turned on
-        const off = (key, missing) => {
-            this._switches[key].setSensitive(!missing);
-            if (missing) this._switches[key].setToggleState(false);
-        };
-        off('wake', flags.can_wake === false);
-        off('speak', flags.can_speak === false);
-        off('autolisten', flags.voice === false);
-        this._choices.voice.setSensitive(flags.can_speak !== false);
-        this._choices.hearing.setSensitive(flags.accurate !== false && flags.voice !== false);
-        this._choices.hearlang.setSensitive(flags.voice !== false);
-        this.menu._getMenuItems().forEach(item => {
-            if (item instanceof PopupMenu.PopupSubMenuMenuItem) item.visible = conf.enabled === 'on';
-        });
-    }
-});
 
 // "Ask Claude: …" as a result when searching (Activities and menus that show GNOME's search results)
 class ClaudeSearchProvider {
@@ -263,20 +99,6 @@ class ClaudeSearchProvider {
         this._ext.askLater(terms.join(' '));
     }
 }
-
-const TasteIndicator = GObject.registerClass(
-class TasteIndicator extends SystemIndicator {
-    _init(ext) {
-        super._init();
-        this.toggle = new TasteToggle(ext);
-        this.quickSettingsItems.push(this.toggle);
-    }
-
-    destroy() {
-        this.quickSettingsItems.forEach(item => item.destroy());
-        super.destroy();
-    }
-});
 
 // ------------------------------------------------------------------ the glow around the screen
 
@@ -378,6 +200,41 @@ class EdgeGlow extends St.Widget {
 
 // ------------------------------------------------------------------ rainbow edges on menus and notifications
 
+// a colour from the rainbow: t = 0..1 goes once around the colour wheel
+function rainbowAt(t, sat = 0.68, val = 0.96) {
+    const h = ((t % 1) + 1) % 1 * 6;
+    const i = Math.floor(h);
+    const f = h - i;
+    const p = val * (1 - sat), q = val * (1 - sat * f), u = val * (1 - sat * (1 - f));
+    const [r, g, b] = [[val, u, p], [q, val, p], [p, val, u], [p, q, val], [u, p, val], [val, p, q]][i % 6];
+    const hex = x => Math.round(x * 255).toString(16).padStart(2, '0');
+    return `#${hex(r)}${hex(g)}${hex(b)}`;
+}
+
+// The accent colour in apps (GTK 3 and GTK 4/libadwaita): a moving rainbow instead of one colour.
+// Imported from ~/.config/gtk-3.0/gtk.css and ~/.config/gtk-4.0/gtk.css; apps pick it up when they start.
+const GTK_CSS = GLib.build_filenamev([DATA, 'rainbow', 'gtk.css']);
+const GTK_MARK = "/* AI Workspace rainbow, 4lii's Taste */";
+function gtkRainbowCss(seconds) {
+    const colours = '#ff5c56, #ffad38, #4cd06a, #38a8ff, #8f6bff, #ff5cc4, #ff5c56';
+    const motion = seconds
+        ? `background-size: 600% 100%;\n  animation: aiw-rainbow ${seconds}s linear infinite;`
+        : 'background-size: 100% 100%;';
+    return `${GTK_MARK}
+@keyframes aiw-rainbow { from { background-position: 0% 50%; } to { background-position: 100% 50%; } }
+
+switch:checked, check:checked, radio:checked, checkbutton check:checked, radiobutton radio:checked,
+scale highlight, scale trough highlight, progressbar progress, levelbar block.filled,
+button.suggested-action, button.suggested-action:hover, button.default, .suggested-action {
+  background-image: linear-gradient(90deg, ${colours});
+  ${motion}
+  border-color: transparent;
+}
+
+button.suggested-action, .suggested-action, button.default { color: #ffffff; }
+`;
+}
+
 const RAINBOW = [[1.00, 0.36, 0.33], [1.00, 0.68, 0.22], [0.36, 0.84, 0.45], [0.22, 0.70, 1.00],
     [0.56, 0.42, 1.00], [1.00, 0.36, 0.78]];
 const FRAME_MARGIN = 10;  // room for the glow outside the edge
@@ -424,6 +281,7 @@ class RainbowLayer {
             } catch {}
         }
         frame.area.destroy();
+        this._ext.clearAccents(actor);
         if (!this._frames.size) this._stop();
     }
 
@@ -439,6 +297,7 @@ class RainbowLayer {
             for (const [actor, frame] of this._frames) {
                 this._place(actor, frame);
                 frame.area.queue_repaint();
+                this._ext.paintAccents(actor, this._phase);
             }
             return GLib.SOURCE_CONTINUE;
         });
@@ -456,7 +315,7 @@ class RainbowLayer {
             frame.area.hide();
             return;
         }
-        frame.area.show();
+        frame.area.visible = this._ext.conf.rainbowmenus === 'on';
         frame.area.set_position(Math.round(x) - FRAME_MARGIN, Math.round(y) - FRAME_MARGIN);
         frame.area.set_size(Math.round(w) + 2 * FRAME_MARGIN, Math.round(h) + 2 * FRAME_MARGIN);
         frame.area.opacity = actor.get_paint_opacity();
@@ -501,12 +360,576 @@ class RainbowLayer {
     }
 }
 
+// ------------------------------------------------------------------ the smart menu (tap the Windows key)
+
+const RECENT_FILES = GLib.build_filenamev([GLib.get_user_data_dir(), 'recently-used.xbel']);
+const QUESTION = /\?\s*$|؟\s*$|^(how|what|why|when|where|who|which|can|should|is|are|do|does|write|explain|translate|summari[sz]e|help|tell|چطور|چگونه|چرا|چه|کی|کجا|آیا|بنویس|توضیح|ترجمه|بگو)(?=\s|$)/i;
+
+function greeting() {
+    const h = GLib.DateTime.new_now_local().get_hour();
+    if (h < 5) return ['Good night', 'شب بخیر'];
+    if (h < 12) return ['Good morning', 'صبح بخیر'];
+    if (h < 17) return ['Good afternoon', 'ظهر بخیر'];
+    if (h < 21) return ['Good evening', 'عصر بخیر'];
+    return ['Good night', 'شب بخیر'];
+}
+
+// "12*7+3" → 87 (digits and + - * / % ( ) only, so nothing else can run)
+function calculate(text) {
+    const q = text.replace(/×/g, '*').replace(/÷/g, '/').replace(/,/g, '').trim();
+    if (!/^[\d\s+\-*/().%]+$/.test(q) || !/\d/.test(q) || !/[+\-*/%]/.test(q)) return null;
+    try {
+        const value = Function(`"use strict"; return (${q});`)();
+        if (typeof value !== 'number' || !Number.isFinite(value)) return null;
+        return Number.isInteger(value) ? value.toString() : value.toFixed(6).replace(/0+$/, '').replace(/\.$/, '');
+    } catch {
+        return null;
+    }
+}
+
+function recentFiles(max) {
+    try {
+        const [ok, bytes] = GLib.file_get_contents(RECENT_FILES);
+        if (!ok) return [];
+        const xml = new TextDecoder().decode(bytes);
+        const files = [];
+        for (const m of xml.matchAll(/<bookmark\s+href="([^"]+)"[^>]*?modified="([^"]+)"/g)) {
+            if (!m[1].startsWith('file://')) continue;
+            const file = Gio.File.new_for_uri(m[1].replace(/&amp;/g, '&'));
+            if (file.query_exists(null)) files.push({file, when: m[2]});
+        }
+        files.sort((a, b) => b.when.localeCompare(a.when));
+        return files.slice(0, max);
+    } catch {
+        return [];
+    }
+}
+
+class SmartMenu {
+    constructor(ext) {
+        this._ext = ext;
+        this._apps = Shell.AppSystem.get_default();
+        this._results = [];
+        this._selected = -1;
+
+        this._root = new St.Widget({reactive: true, visible: false, can_focus: true, style_class: 'aiw-smart-backdrop'});
+        this._root.connect('button-press-event', () => {
+            this.close();
+            return Clutter.EVENT_STOP;
+        });
+        this._root.connect('key-press-event', (_a, e) => this._key(e));
+        this._card = new St.BoxLayout({style_class: 'aiw-smart', vertical: true, reactive: true});
+        this._card.connect('button-press-event', () => Clutter.EVENT_STOP);
+        this._root.add_child(this._card);
+
+        const top = new St.BoxLayout({style_class: 'aiw-smart-top'});
+        this._hello = new St.Label({style_class: 'aiw-smart-hello', x_expand: true, y_align: Clutter.ActorAlign.CENTER});
+        this._clock = new St.Label({style_class: 'aiw-smart-clock', y_align: Clutter.ActorAlign.CENTER});
+        top.add_child(this._hello);
+        top.add_child(this._clock);
+        this._card.add_child(top);
+
+        this._entry = new St.Entry({style_class: 'aiw-smart-entry', can_focus: true,
+            hint_text: 'Search apps and files, or ask Claude…   ·   جستجو یا پرسیدن از Claude'});
+        this._entry.set_primary_icon(new St.Icon({icon_name: 'edit-find-symbolic', icon_size: 18}));
+        this._entry.clutter_text.connect('text-changed', () => this._refresh());
+        this._entry.clutter_text.connect('activate', () => this._activate());
+        this._entry.clutter_text.connect('key-press-event', (_a, e) => this._key(e));
+        this._card.add_child(this._entry);
+
+        this._body = new St.BoxLayout({vertical: true, style_class: 'aiw-smart-body'});
+        const scroll = new St.ScrollView({hscrollbar_policy: St.PolicyType.NEVER,
+            vscrollbar_policy: St.PolicyType.AUTOMATIC, style_class: 'aiw-smart-scroll', y_expand: true});
+        if (scroll.set_child) scroll.set_child(this._body);
+        else scroll.add_actor(this._body);
+        this._card.add_child(scroll);
+
+        const bottom = new St.BoxLayout({style_class: 'aiw-smart-bottom'});
+        const real = GLib.get_real_name();
+        const me = new St.Label({style_class: 'aiw-smart-me', x_expand: true, y_align: Clutter.ActorAlign.CENTER,
+            text: real && real !== 'Unknown' ? real : GLib.get_user_name()});
+        bottom.add_child(me);
+        const round = (icon, tip, cb) => {
+            const b = new St.Button({style_class: 'aiw-smart-round', can_focus: true, accessible_name: tip,
+                child: new St.Icon({icon_name: icon, icon_size: 16})});
+            b.connect('clicked', () => {
+                this.close();
+                cb();
+            });
+            bottom.add_child(b);
+            return b;
+        };
+        round('preferences-system-symbolic', 'Settings', () => spawn(['gnome-control-center']));
+        round('weather-clear-symbolic', "4lii's Taste", () => {
+            Main.panel.statusArea.quickSettings?.menu.open();
+            this._ext.openTaste();
+        });
+        round('system-lock-screen-symbolic', 'Lock', () => Main.screenShield?.lock(true));
+        round('weather-clear-night-symbolic', 'Sleep', () => spawn(['systemctl', 'suspend']));
+        round('system-reboot-symbolic', 'Restart', () => spawn(['gnome-session-quit', '--reboot']));
+        round('system-shutdown-symbolic', 'Shut down', () => spawn(['gnome-session-quit', '--power-off']));
+        this._card.add_child(bottom);
+
+        Main.layoutManager.uiGroup.add_child(this._root);
+    }
+
+    destroy() {
+        this.close();
+        this._root.destroy();
+    }
+
+    get visible() {
+        return this._root.visible;
+    }
+
+    toggle() {
+        if (this.visible) this.close();
+        else this.open();
+    }
+
+    open() {
+        const m = Main.layoutManager.primaryMonitor;
+        if (!m) return;
+        this._root.set_position(m.x, m.y);
+        this._root.set_size(m.width, m.height);
+        const w = Math.min(760, m.width - 64), h = Math.min(600, m.height - 120);
+        this._card.set_size(w, h);
+        this._card.set_position(Math.round((m.width - w) / 2), Math.round((m.height - h) / 2) - 10);
+        const [en, fa] = greeting();
+        const name = (GLib.get_real_name() || '').split(' ')[0];
+        this._hello.text = `${en}${name && name !== 'Unknown' ? `, ${name}` : ''}  ·  ${fa}`;
+        this._clock.text = GLib.DateTime.new_now_local().format('%A %-d %B   %H:%M');
+        this._entry.set_text('');
+        this._refresh();
+        Main.layoutManager.uiGroup.set_child_above_sibling(this._root, null);
+        this._root.show();
+        this._grab = Main.pushModal(this._root, {actionMode: Shell.ActionMode.POPUP});
+        this._card.opacity = 0;
+        this._card.scale_x = this._card.scale_y = 0.96;
+        this._card.set_pivot_point(0.5, 0.5);
+        this._card.ease({opacity: 255, scale_x: 1, scale_y: 1, duration: 180, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
+        this._entry.grab_key_focus();
+        this._ext.trackRainbow(this._card);
+    }
+
+    close() {
+        if (!this._root.visible) return;
+        if (this._grab) Main.popModal(this._grab);
+        this._grab = null;
+        this._card.ease({opacity: 0, duration: 120, mode: Clutter.AnimationMode.EASE_IN_QUAD,
+            onComplete: () => this._root.hide()});
+    }
+
+    setLight(light) {
+        if (light) this._card.add_style_class_name('aiw-light');
+        else this._card.remove_style_class_name('aiw-light');
+    }
+
+    _key(event) {
+        const key = event.get_key_symbol();
+        if (key === Clutter.KEY_Escape) {
+            if (this._entry.get_text()) this._entry.set_text('');
+            else this.close();
+            return Clutter.EVENT_STOP;
+        }
+        if (key === Clutter.KEY_Down || key === Clutter.KEY_Up) {
+            if (this._results.length) {
+                const step = key === Clutter.KEY_Down ? 1 : -1;
+                this._select((this._selected + step + this._results.length) % this._results.length);
+            }
+            return Clutter.EVENT_STOP;
+        }
+        return Clutter.EVENT_PROPAGATE;
+    }
+
+    _select(i) {
+        this._results.forEach((r, j) => {
+            if (j === i) r.button.add_style_pseudo_class('selected');
+            else r.button.remove_style_pseudo_class('selected');
+        });
+        this._selected = i;
+    }
+
+    _activate() {
+        const r = this._results[this._selected] || this._results[0];
+        if (r) r.run();
+    }
+
+    _section(title) {
+        const label = new St.Label({style_class: 'aiw-smart-section', text: title});
+        this._body.add_child(label);
+    }
+
+    _row(icon, title, subtitle, run, {selectable = true} = {}) {
+        const box = new St.BoxLayout({style_class: 'aiw-smart-row-box', x_expand: true, x_align: Clutter.ActorAlign.FILL});
+        box.add_child(icon);
+        const text = new St.BoxLayout({vertical: true, y_align: Clutter.ActorAlign.CENTER, x_expand: true});
+        const t = new St.Label({style_class: 'aiw-smart-row-title', text: title});
+        t.clutter_text.ellipsize = Pango.EllipsizeMode.END;
+        text.add_child(t);
+        if (subtitle) {
+            const sub = new St.Label({style_class: 'aiw-smart-row-sub', text: subtitle});
+            sub.clutter_text.ellipsize = Pango.EllipsizeMode.MIDDLE;
+            text.add_child(sub);
+        }
+        box.add_child(text);
+        const button = new St.Button({style_class: 'aiw-smart-row', child: box, can_focus: true, x_expand: true,
+            x_align: Clutter.ActorAlign.FILL});
+        const go = () => {
+            this.close();
+            run();
+        };
+        button.connect('clicked', go);
+        this._body.add_child(button);
+        if (selectable) this._results.push({button, run: go});
+        return button;
+    }
+
+    _grid(apps) {
+        const grid = new St.BoxLayout({style_class: 'aiw-smart-grid'});
+        let row = null;
+        apps.forEach((app, i) => {
+            if (i % 6 === 0) {
+                row = new St.BoxLayout({style_class: 'aiw-smart-grid-row'});
+                grid.add_child(row);
+            }
+            const box = new St.BoxLayout({vertical: true, style_class: 'aiw-smart-tile-box'});
+            box.add_child(app.create_icon_texture(44));
+            const label = new St.Label({style_class: 'aiw-smart-tile-label', text: app.get_name(),
+                x_align: Clutter.ActorAlign.CENTER});
+            label.clutter_text.ellipsize = Pango.EllipsizeMode.END;
+            box.add_child(label);
+            const tile = new St.Button({style_class: 'aiw-smart-tile', child: box, can_focus: true});
+            tile.connect('clicked', () => {
+                this.close();
+                app.activate();
+            });
+            row.add_child(tile);
+        });
+        grid.vertical = true;
+        this._body.add_child(grid);
+    }
+
+    _claudeIcon(size = 28) {
+        const gicon = Gio.File.new_for_path(LOGO).query_exists(null)
+            ? new Gio.FileIcon({file: Gio.File.new_for_path(LOGO)}) : new Gio.ThemedIcon({name: 'starred-symbolic'});
+        return new St.Icon({gicon, icon_size: size});
+    }
+
+    _chips(chips) {
+        const box = new St.BoxLayout({style_class: 'aiw-smart-chips'});
+        for (const [text, run] of chips) {
+            const chip = new St.Button({style_class: 'aiw-smart-chip', label: text, can_focus: true});
+            chip.connect('clicked', () => {
+                this.close();
+                run();
+            });
+            box.add_child(chip);
+        }
+        this._body.add_child(box);
+    }
+
+    _refresh() {
+        this._body.destroy_all_children();
+        this._results = [];
+        this._selected = -1;
+        const q = this._entry.get_text().trim();
+        if (q) this._search(q);
+        else this._home();
+        if (this._results.length) this._select(0);
+    }
+
+    _home() {
+        const pinned = global.settings.get_strv('favorite-apps').map(id => this._apps.lookup_app(id)).filter(Boolean);
+        if (pinned.length) {
+            this._section('Pinned · سنجاق‌شده');
+            this._grid(pinned.slice(0, 12));
+        }
+        const usage = Shell.AppUsage.get_default();
+        const suggested = usage.get_most_used().filter(a => !pinned.includes(a)).slice(0, 6);
+        if (suggested.length) {
+            this._section('Suggested for you · پیشنهاد');
+            this._grid(suggested);
+        }
+        this._section('Claude');
+        const chips = [['✨ Ask Claude', () => this._ext.show(false)],
+            ['👀 What’s on my screen?', () => this._ext.Ask('What is on my screen?')]];
+        const reminders = this._ext.reminderCount();
+        chips.push([reminders ? `⏰ ${reminders} reminder${reminders > 1 ? 's' : ''}` : '⏰ Set a reminder',
+            () => this._ext.Ask(reminders ? 'What reminders do I have?' : 'Help me set a reminder.')]);
+        if (this._ext.hasHistory()) chips.push(['💬 Continue', () => this._ext.show(false)]);
+        this._chips(chips);
+        const files = recentFiles(5);
+        if (files.length) {
+            this._section('Recent files · فایل‌های اخیر');
+            for (const {file} of files) {
+                const info = file.query_info('standard::icon,standard::display-name', Gio.FileQueryInfoFlags.NONE, null);
+                const parent = file.get_parent()?.get_path()?.replace(GLib.get_home_dir(), '~') ?? '';
+                this._row(new St.Icon({gicon: info.get_icon(), icon_size: 24}), info.get_display_name(), parent,
+                    () => Gio.AppInfo.launch_default_for_uri(file.get_uri(), null));
+            }
+        }
+    }
+
+    _search(q) {
+        const ask = () => this._ext.Ask(q);
+        const askRow = () => this._row(this._claudeIcon(), `Ask Claude: ${q}`, 'Claude answers or does it for you · Enter',
+            ask);
+        const sum = calculate(q);
+        if (sum !== null) {
+            this._row(new St.Icon({icon_name: 'accessories-calculator-symbolic', icon_size: 28}), `= ${sum}`,
+                'Press Enter to copy', () => St.Clipboard.get_default().set_text(St.ClipboardType.CLIPBOARD, sum));
+        }
+        // a question goes to Claude first; a name goes to apps first
+        const question = QUESTION.test(q) || q.split(/\s+/).length > 3;
+        if (question) askRow();
+        const ids = Shell.AppSystem.search(q).flat().slice(0, 6);
+        const apps = ids.map(id => this._apps.lookup_app(id)).filter(Boolean);
+        if (apps.length) {
+            this._section('Apps · برنامه‌ها');
+            for (const app of apps) {
+                const info = app.get_app_info();
+                this._row(app.create_icon_texture(28), app.get_name(), info?.get_description() || '', () => app.activate());
+            }
+        }
+        const lower = q.toLowerCase();
+        const files = recentFiles(30).filter(({file}) => file.get_basename().toLowerCase().includes(lower)).slice(0, 4);
+        if (files.length) {
+            this._section('Files · فایل‌ها');
+            for (const {file} of files) {
+                const info = file.query_info('standard::icon,standard::display-name', Gio.FileQueryInfoFlags.NONE, null);
+                this._row(new St.Icon({gicon: info.get_icon(), icon_size: 24}), info.get_display_name(),
+                    file.get_parent()?.get_path()?.replace(GLib.get_home_dir(), '~') ?? '',
+                    () => Gio.AppInfo.launch_default_for_uri(file.get_uri(), null));
+            }
+        }
+        if (!question) {
+            this._section('Claude');
+            askRow();
+        }
+    }
+}
+
+// ------------------------------------------------------------------ a top bar like macOS
+
+function spawn(argv) {
+    try {
+        Gio.Subprocess.new(argv, Gio.SubprocessFlags.NONE);
+    } catch (e) {
+        Main.notify("4lii's Taste", `Could not open ${argv[0]}`);
+    }
+}
+
+// Left: the 4lii menu (like the Apple menu) and the app you are using, in bold, with its own menu.
+// Right (on Zorin, where the taskbar is at the bottom): Claude, Control Center and the clock.
+// When GNOME's own top bar is already showing, the menu and app name go into it instead of a second bar.
+class MacBar {
+    constructor(ext) {
+        this._ext = ext;
+        this._buttons = [];
+        this._ids = [];
+    }
+
+    enable() {
+        const m = Main.layoutManager.primaryMonitor;
+        if (!m) return;
+        const panelBox = Main.layoutManager.panelBox;
+        this._inGnomeBar = panelBox.visible && Main.panel.visible && Main.panel.get_parent() === panelBox &&
+            Math.abs(panelBox.y - m.y) < 2;
+        const logo = this._logoButton();
+        const app = this._appButton();
+        if (this._inGnomeBar) {
+            Main.panel.addToStatusArea('aiw-logo', logo, 0, 'left');
+            Main.panel.addToStatusArea('aiw-app', app, 1, 'left');
+            this._activities = Main.panel.statusArea.activities;
+            this._activities?.container.hide();
+            return;
+        }
+        this._bar = new St.BoxLayout({style_class: 'aiw-macbar', reactive: true, x_expand: true});
+        const left = new St.BoxLayout({x_expand: true, style_class: 'aiw-macbar-side'});
+        const right = new St.BoxLayout({x_align: Clutter.ActorAlign.END, style_class: 'aiw-macbar-side'});
+        this._bar.add_child(left);
+        this._bar.add_child(right);
+        for (const b of [logo, app]) {
+            Main.panel.menuManager.addMenu(b.menu);
+            b.set_style('padding: 0 12px; border-radius: 8px;');
+            left.add_child(b.container);
+        }
+        right.add_child(this._iconButton('aiw-claude', LOGO, () => this._ext.show(false)));
+        right.add_child(this._iconButton('aiw-control', null, () => {
+            Main.panel.statusArea.quickSettings?.menu.toggle();
+        }, 'view-grid-symbolic'));
+        this._clock = new St.Label({style_class: 'aiw-macbar-clock', y_align: Clutter.ActorAlign.CENTER});
+        const clockButton = new St.Button({style_class: 'aiw-macbar-button', child: this._clock});
+        clockButton.connect('clicked', () => Main.panel.statusArea.dateMenu?.menu.toggle());
+        right.add_child(clockButton);
+        this._tick();
+        this._clockTimer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 10, () => {
+            this._tick();
+            return GLib.SOURCE_CONTINUE;
+        });
+        try {
+            this._bar.add_effect(new Shell.BlurEffect({mode: Shell.BlurMode.BACKGROUND, brightness: 0.95, radius: 40}));
+        } catch {}
+        Main.layoutManager.addChrome(this._bar, {affectsStruts: true, trackFullscreen: true});
+        this._bar.set_position(m.x, m.y);
+        this._bar.set_size(m.width, 30);
+        this.setLight(this._light);
+    }
+
+    disable() {
+        if (this._clockTimer) GLib.source_remove(this._clockTimer);
+        this._clockTimer = 0;
+        this._ids.forEach(([obj, id]) => obj.disconnect(id));
+        this._ids = [];
+        this._buttons.forEach(b => b.destroy());
+        this._buttons = [];
+        this._activities?.container.show();
+        this._activities = null;
+        if (this._bar) {
+            Main.layoutManager.removeChrome(this._bar);
+            this._bar.destroy();
+        }
+        this._bar = null;
+    }
+
+    setLight(light) {
+        this._light = light;
+        if (!this._bar) return;
+        if (light) this._bar.add_style_class_name('aiw-light');
+        else this._bar.remove_style_class_name('aiw-light');
+    }
+
+    _tick() {
+        const ui = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
+        const time = ui.get_string('clock-format') === '12h' ? '%-I:%M %p' : '%H:%M';
+        this._clock.text = GLib.DateTime.new_now_local().format(`%a %-d %b   ${time}`);
+    }
+
+    _iconButton(name, file, onClick, iconName) {
+        const gicon = file && Gio.File.new_for_path(file).query_exists(null)
+            ? new Gio.FileIcon({file: Gio.File.new_for_path(file)}) : new Gio.ThemedIcon({name: iconName || 'starred-symbolic'});
+        const button = new St.Button({style_class: 'aiw-macbar-button', name,
+            child: new St.Icon({gicon, icon_size: 16, style_class: 'aiw-macbar-icon'})});
+        button.connect('clicked', onClick);
+        return button;
+    }
+
+    _logoButton() {
+        const button = new PanelMenu.Button(0.0, '4lii', false);
+        button.add_style_class_name('aiw-macbar-button');
+        const gicon = Gio.File.new_for_path(SYMBOLIC).query_exists(null)
+            ? new Gio.FileIcon({file: Gio.File.new_for_path(SYMBOLIC)}) : new Gio.ThemedIcon({name: 'starred-symbolic'});
+        button.add_child(new St.Icon({gicon, icon_size: 16, style_class: 'system-status-icon aiw-macbar-icon'}));
+        const menu = button.menu;
+        menu.addAction('About This PC', () => spawn(['gnome-control-center', 'about']));
+        menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
+        menu.addAction('System Settings…', () => spawn(['gnome-control-center']));
+        menu.addAction('App Store…', () => spawn(['gnome-software']));
+        menu.addAction("4lii's Taste…", () => {
+            const qs = Main.panel.statusArea.quickSettings;
+            qs?.menu.open();
+            this._ext.openTaste();
+        });
+        menu.addAction('Ask Claude', () => this._ext.show(false));
+        menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
+        menu.addAction('Sleep', () => spawn(['systemctl', 'suspend']));
+        menu.addAction('Restart…', () => spawn(['gnome-session-quit', '--reboot']));
+        menu.addAction('Shut Down…', () => spawn(['gnome-session-quit', '--power-off']));
+        menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
+        menu.addAction('Lock Screen', () => Main.screenShield?.lock(true));
+        menu.addAction('Log Out…', () => spawn(['gnome-session-quit', '--logout']));
+        this._buttons.push(button);
+        return button;
+    }
+
+    _appButton() {
+        const button = new PanelMenu.Button(0.0, 'App', false);
+        button.add_style_class_name('aiw-macbar-button');
+        const label = new St.Label({style_class: 'aiw-macbar-app', y_align: Clutter.ActorAlign.CENTER});
+        button.add_child(label);
+        const tracker = Shell.WindowTracker.get_default();
+        const update = () => {
+            const app = tracker.focus_app;
+            // the settings window runs inside GNOME's "Extensions" helper: show it by its own name
+            const title = global.display.focus_window?.get_title?.() ?? '';
+            label.text = title === "4lii's Taste" ? title : app ? app.get_name() : 'Desktop';
+            button._app = app;
+        };
+        this._ids.push([tracker, tracker.connect('notify::focus-app', update)]);
+        update();
+        button.menu.connect('open-state-changed', (menu, open) => {
+            if (!open) return;
+            menu.removeAll();
+            const app = button._app;
+            if (!app) {
+                menu.addAction('Show all apps', () => Main.overview.showApps());
+                return;
+            }
+            menu.addAction('New Window', () => app.open_new_window(-1));
+            menu.addAction('Show All Windows', () => Main.overview.show());
+            menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
+            menu.addAction(`Quit ${app.get_name()}`, () => app.request_quit());
+        });
+        this._buttons.push(button);
+        return button;
+    }
+}
+
+// ------------------------------------------------------------------ "AI" in the top bar
+
+// A sparkle and "AI" next to the clock and Wi-Fi, so it is always clear this computer has Claude built in.
+// It shows what Claude is doing (Listening… Thinking… Talking…) in moving rainbow colours; a click opens Claude.
+const AiIndicator = GObject.registerClass(
+class AiIndicator extends PanelMenu.Button {
+    _init(ext) {
+        super._init(0.5, 'Claude AI', true);
+        this._ext = ext;
+        this._phase = 0;
+        const gicon = Gio.File.new_for_path(SYMBOLIC).query_exists(null)
+            ? new Gio.FileIcon({file: Gio.File.new_for_path(SYMBOLIC)}) : new Gio.ThemedIcon({name: 'starred-symbolic'});
+        const box = new St.BoxLayout({style_class: 'aiw-ai-box'});
+        this._icon = new St.Icon({gicon, icon_size: 16, style_class: 'system-status-icon aiw-ai-icon'});
+        this._label = new St.Label({text: 'AI', y_align: Clutter.ActorAlign.CENTER, style_class: 'aiw-ai-label'});
+        box.add_child(this._icon);
+        box.add_child(this._label);
+        this.add_child(box);
+        this.connect('button-press-event', () => {
+            if (ext._visible) ext.hide();
+            else ext.show(false);
+            return Clutter.EVENT_STOP;
+        });
+        this._timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 80, () => {
+            this._paint();
+            return GLib.SOURCE_CONTINUE;
+        });
+        this.connect('destroy', () => {
+            if (this._timer) GLib.source_remove(this._timer);
+            this._timer = 0;
+        });
+    }
+
+    setState(state, speaking) {
+        this._busy = speaking || ['listening', 'transcribing', 'thinking', 'working'].includes(state);
+        this._label.text = speaking ? 'Talking…' : state === 'listening' ? 'Listening…'
+            : ['transcribing', 'thinking', 'working'].includes(state) ? 'Thinking…' : 'AI';
+    }
+
+    _paint() {
+        const motion = this._ext.conf.rainbowmotion;
+        const speed = this._busy ? 0.03 : motion === 'active' ? 0 : motion === 'lively' ? 0.012 : 0.004;
+        this._phase = (this._phase + speed) % 1;
+        const c1 = rainbowAt(this._phase, 0.6, 1.0), c2 = rainbowAt(this._phase + 0.3, 0.6, 1.0);
+        this._icon.set_style(`color: ${c1};`);
+        this._label.set_style(`color: ${c2};`);
+    }
+});
+
 // ------------------------------------------------------------------ the extension
 
 export default class ClaudeExtension extends Extension {
     enable() {
         this._superSince = 0;
-        this._fired = false;
         this._blocked = false;
         this._visible = false;
         this._state = 'idle';
@@ -522,8 +945,12 @@ export default class ClaudeExtension extends Extension {
         this._themeIds = ['changed::color-scheme', 'changed::gtk-theme']
             .map(sig => this._interface.connect(sig, () => this._applyTheme()));
         this._applyTheme();
-        this._monitorsId = Main.layoutManager.connect('monitors-changed', () => this._layout());
+        this._monitorsId = Main.layoutManager.connect('monitors-changed', () => {
+            this._layout();
+            this._syncMacBar();
+        });
 
+        this._takeWindowsKey();
         this._poll = GLib.timeout_add(GLib.PRIORITY_DEFAULT, POLL_MS, () => {
             this._checkWindowsKey();
             return GLib.SOURCE_CONTINUE;
@@ -534,9 +961,20 @@ export default class ClaudeExtension extends Extension {
         this._nameId = Gio.bus_own_name_on_connection(Gio.DBus.session, 'org.aiworkspace.Claude',
             Gio.BusNameOwnerFlags.REPLACE, null, null);
 
-        this._taste = new TasteIndicator(this);
-        Main.panel.statusArea.quickSettings.addExternalIndicator(this._taste);
         this._startRainbow();
+        this._macbar = new MacBar(this);
+        this._syncMacBar();
+        this._syncAiIndicator();
+        this._syncSmartMenu();
+
+        // the first log-in after Setup: Claude says hello and shows you around
+        if (!GLib.file_test(WELCOME_DONE, GLib.FileTest.EXISTS) && this.conf.enabled === 'on') {
+            this._welcomeTimer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 6, () => {
+                this._welcomeTimer = 0;
+                this.startTour();
+                return GLib.SOURCE_REMOVE;
+            });
+        }
         this._syncSearch();
         this._syncFilesScript();
         this._loadHistory();
@@ -560,7 +998,8 @@ export default class ClaudeExtension extends Extension {
         this._injections = new InjectionManager();
         this._injections.overrideMethod(PopupMenu.PopupMenu.prototype, 'open', original => function (...args) {
             original.call(this, ...args);
-            if (ext.conf.rainbowmenus === 'on' && ext.conf.enabled === 'on') layer.track(this.box);
+            if ((ext.conf.rainbowmenus === 'on' || ext.conf.rainbowaccent === 'on') && ext.conf.enabled === 'on')
+                layer.track(this.box);
         });
         const bannerBin = Main.messageTray._bannerBin;
         if (bannerBin) {
@@ -568,13 +1007,342 @@ export default class ClaudeExtension extends Extension {
                 if (this.conf.rainbowmenus === 'on' && this.conf.enabled === 'on') layer.track(banner);
             });
         }
+        this._syncAppsRainbow();
         this._workGlow = new EdgeGlow();
         Main.layoutManager.uiGroup.add_child(this._workGlow);
         const m = Main.layoutManager.primaryMonitor;
         if (m) this._workGlow.layoutFor(m);
     }
 
+    // every place the desktop uses its accent colour: switched-on tiles, switches, sliders, chosen values
+    paintAccents(root, phase) {
+        if (!root || this.conf.rainbowaccent !== 'on' || this.conf.enabled !== 'on') {
+            this.clearAccents(root);
+            return;
+        }
+        this._styled ??= new Set();
+        const c1 = rainbowAt(phase), c2 = rainbowAt(phase + 0.22);
+        const gradient = `background-color: ${c1}; background-gradient-direction: horizontal; ` +
+            `background-gradient-start: ${c1}; background-gradient-end: ${c2};`;
+        const walk = actor => {
+            if (actor instanceof St.Widget) {
+                const cls = actor.get_style_class_name() || '';
+                let style = null;
+                if (/\bquick-toggle(-arrow)?\b/.test(cls) && (actor.checked || actor.has_style_pseudo_class('checked')))
+                    style = gradient;
+                else if (/\btoggle-switch\b/.test(cls) && actor.has_style_pseudo_class('checked'))
+                    style = `background-color: ${c1};`;
+                else if (/\bslider\b/.test(cls))
+                    style = `-barlevel-active-background-color: ${c1}; -barlevel-active-border-color: ${c2};`;
+                else if (/\baiw-choice-value\b/.test(cls))
+                    style = `color: ${c1};`;
+                if (style !== null) {
+                    actor.set_style(style);
+                    this._styled.add(actor);
+                } else if (this._styled.has(actor)) {
+                    actor.set_style(null);
+                    this._styled.delete(actor);
+                }
+            }
+            for (const child of actor.get_children()) walk(child);
+        };
+        walk(root);
+    }
+
+    clearAccents(_root) {
+        // put back the theme's own colour (also when a menu closes)
+        for (const actor of this._styled ?? []) {
+            try {
+                if (!actor.mapped || _root === undefined || this.conf.rainbowaccent !== 'on') actor.set_style(null);
+            } catch {}
+        }
+        if (_root === undefined || this.conf.rainbowaccent !== 'on') this._styled?.clear();
+    }
+
+    _syncAppsRainbow() {
+        const on = this.conf.enabled === 'on' && this.conf.rainbowapps === 'on';
+        const seconds = {gentle: 16, lively: 6, active: 0}[this.conf.rainbowmotion] ?? 16;
+        try {
+            if (on) {
+                GLib.mkdir_with_parents(GLib.path_get_dirname(GTK_CSS), 0o755);
+                GLib.file_set_contents(GTK_CSS, gtkRainbowCss(seconds));
+            }
+            for (const version of ['gtk-3.0', 'gtk-4.0']) {
+                const path = GLib.build_filenamev([GLib.get_user_config_dir(), version, 'gtk.css']);
+                let text = '';
+                try {
+                    const [ok, bytes] = GLib.file_get_contents(path);
+                    if (ok) text = new TextDecoder().decode(bytes);
+                } catch {}
+                const kept = text.split('\n').filter(line => !line.includes(GTK_MARK)).join('\n');
+                const next = on ? `@import url("file://${GTK_CSS}"); ${GTK_MARK}\n${kept}` : kept;
+                if (next !== text && (on || text)) {
+                    GLib.mkdir_with_parents(GLib.path_get_dirname(path), 0o755);
+                    GLib.file_set_contents(path, next);
+                }
+            }
+        } catch (e) {
+            console.error(`Claude (AI Workspace): rainbow in apps: ${e.message}`);
+        }
+    }
+
+    // the Allow and microphone buttons in Claude's panel, while it is open
+    _startPanelAccents() {
+        if (this._panelAccentTimer) return;
+        let phase = 0;
+        this._panelAccentTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 50, () => {
+            phase = (phase + 0.006) % 1;
+            this._paintPanelAccents(phase);
+            return GLib.SOURCE_CONTINUE;
+        });
+    }
+
+    _stopPanelAccents() {
+        if (this._panelAccentTimer) GLib.source_remove(this._panelAccentTimer);
+        this._panelAccentTimer = 0;
+    }
+
+    _paintPanelAccents(phase) {
+        if (!this._allow) return;
+        const rainbow = this.conf.rainbowaccent === 'on' && this.conf.enabled === 'on';
+        const c1 = rainbow ? rainbowAt(phase) : this._accent;
+        const c2 = rainbow ? rainbowAt(phase + 0.22) : this._accent;
+        const fill = `background-color: ${c1}; background-gradient-direction: horizontal; ` +
+            `background-gradient-start: ${c1}; background-gradient-end: ${c2};`;
+        this._allow.set_style(fill);
+        this._tourMain?.set_style(fill);
+        if (this._mic.has_style_class_name('aiw-accent')) this._mic.set_style(fill);
+    }
+
+    // ---- the welcome tour
+    startTour() {
+        this._tourOn = true;
+        this.show(false);
+        this._inputRow.hide();
+        this._scroll.hide();
+        this._clearChips();
+        this._tour.show();
+        this._tourStep(0);
+    }
+
+    _endTour(done) {
+        this._tourOn = false;
+        this._stopTourPoll();
+        this._tour.hide();
+        this._inputRow.show();
+        this._scroll.visible = this._thread.get_n_children() > 0;
+        if (done) {
+            try {
+                GLib.file_set_contents(WELCOME_DONE, `${GLib.DateTime.new_now_local().format_iso8601()}\n`);
+            } catch {}
+        }
+        this._entry.grab_key_focus();
+        this._placeCard();
+    }
+
+    _stopTourPoll() {
+        if (this._tourPoll) GLib.source_remove(this._tourPoll);
+        this._tourPoll = 0;
+    }
+
+    _setTour(n, title, body, main, other, extra = []) {
+        this._tourCount.text = `${n + 1} / 6`;
+        this._tourTitle.text = title;
+        this._tourBody.text = body;
+        this._tourExtra.destroy_all_children();
+        extra.forEach(e => this._tourExtra.add_child(e));
+        this._tourExtra.visible = extra.length > 0;
+        this._tourMain.label = main[0];
+        this._tourOther.label = other ? other[0] : '';
+        this._tourOther.visible = !!other;
+        this._tourAction = {main: main[1], other: other?.[1]};
+        this._tourMain.grab_key_focus();
+        this._placeCard();
+        this._scrollDown();  // once the new text has wrapped, place the card again
+    }
+
+    _tourStep(n) {
+        this._stopTourPoll();
+        this._tourAt = n;
+        const next = () => this._tourStep(n + 1);
+        const later = ['Later · بعداً', () => {
+            this._endTour(false);
+            this.hide();
+        }];
+        switch (n) {
+        case 0:
+            this._setTour(0, 'سلام! I’m Claude 👋',
+                'I’m part of your desktop now. Let’s set up a few things together; it takes about a minute.\n' +
+                'حالا جزئی از دسکتاپت هستم. بیا با هم چند چیز را آماده کنیم؛ حدود یک دقیقه طول می‌کشد.',
+                ['Let’s go · بزن بریم', next], later);
+            this._send({type: 'say', text: 'سلام! من Claude هستم. بیا با هم شروع کنیم.'});
+            break;
+        case 1: {
+            const signedIn = () => GLib.file_test(CREDENTIALS, GLib.FileTest.EXISTS);
+            if (signedIn()) {
+                this._setTour(1, 'You’re signed in ✓', 'Claude can work for you. · وارد حسابت شده‌ای.',
+                    ['Next · بعدی', next]);
+                break;
+            }
+            this._setTour(1, 'Sign in to Claude · ورود به Claude',
+                'Press Sign in. A window opens: type /login, press Enter, and sign in with your Claude account in ' +
+                'the browser. I’ll notice when you’re done.\n' +
+                'Sign in را بزن. در پنجره‌ای که باز می‌شود بنویس ‎/login و Enter بزن، بعد در مرورگر وارد حسابت شو.',
+                ['Sign in', () => {
+                    spawn([AIW, 'login']);
+                    this._tourPoll = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 2, () => {
+                        if (!signedIn()) return GLib.SOURCE_CONTINUE;
+                        this._tourPoll = 0;
+                        this.show(false);
+                        this._tourStep(1);
+                        return GLib.SOURCE_REMOVE;
+                    });
+                }], ['Skip · رد شو', next]);
+            break;
+        }
+        case 2:
+            if (!this._hasVoice()) {
+                this._setTour(2, 'Voice is still getting ready 🎙️',
+                    'The voice files are still downloading. Type for now; I’ll be able to hear you soon.\n' +
+                    'فایل‌های صدا هنوز در حال دانلودند. فعلاً تایپ کن.', ['Next · بعدی', next]);
+                break;
+            }
+            this._setTour(2, 'Let’s test your microphone 🎙️',
+                'Press Start and say something, like «سلام Claude».\nStart را بزن و چیزی بگو.',
+                ['Start · شروع', () => {
+                    this._tourBody.text = 'Listening… · دارم گوش می‌دم…';
+                    this._send({type: 'listen', test: true});
+                }], ['Skip · رد شو', next]);
+            break;
+        case 3:
+            if (this._flags.wake === false || this.conf.wake !== 'on') {
+                this._setTour(3, '«Hey Claude» is off',
+                    'You can turn it on later in 4lii’s Taste › Calling Claude.', ['Next · بعدی', next]);
+                break;
+            }
+            this._setTour(3, 'Now say «Hey Claude» 👂',
+                'Just say it, like you’d call a friend. The screen edges light up when I hear you.\n' +
+                'فقط بگو «Hey Claude». وقتی بشنوم، لبه‌های صفحه روشن می‌شوند.',
+                ['I said it, next', next], ['Skip · رد شو', next]);
+            break;
+        case 4: {
+            const pick = (key, label) => {
+                const options = CHOICES[key] || [['on', 'On'], ['off', 'Off']];
+                const button = new St.Button({style_class: 'aiw-pill aiw-tour-choice', x_align: Clutter.ActorAlign.START});
+                const show = () => {
+                    const v = this.conf[key];
+                    button.label = `${label}:  ${(options.find(([o]) => o === v) || options[0])[1]}`;
+                };
+                button.connect('clicked', () => {
+                    const i = options.findIndex(([o]) => o === this.conf[key]);
+                    this.setSetting(key, options[(i + 1) % options.length][0]);
+                    show();
+                });
+                show();
+                return button;
+            };
+            this._setTour(4, 'Your taste · سلیقهٔ تو',
+                'Tap to change. Everything else is in Settings › 4lii’s Taste (in the apps menu).\n' +
+                'برای تغییر بزن. بقیه در تنظیمات › 4lii’s Taste است (در منوی برنامه‌ها).',
+                ['Next · بعدی', next], null,
+                [pick('speak', 'Talk back'), pick('voice', 'Claude’s voice'), pick('answers', 'Answers'),
+                    pick('rainbowmotion', 'Rainbow')]);
+            break;
+        }
+        default:
+            this._setTour(5, 'All set ✨ · همه چیز آماده است',
+                'Hold the Windows key or say «Hey Claude» anytime. Everything else is in Settings › ' +
+                '4lii’s Taste.\nهر وقت خواستی دکمهٔ ویندوز را نگه دار یا بگو «Hey Claude».',
+                ['Start using Claude · شروع', () => this._endTour(true)]);
+        }
+    }
+
+    trackRainbow(actor) {
+        if ((this.conf.rainbowmenus === 'on' || this.conf.rainbowaccent === 'on') && this.conf.enabled === 'on')
+            this._rainbow?.track(actor);
+    }
+
+    reminderCount() {
+        try {
+            const dir = Gio.File.new_for_path(GLib.build_filenamev([DATA, 'reminders']));
+            const list = dir.enumerate_children('standard::name', Gio.FileQueryInfoFlags.NONE, null);
+            let n = 0;
+            for (let info = list.next_file(null); info; info = list.next_file(null))
+                if (info.get_name().startsWith('aiw-remind-')) n++;
+            return n;
+        } catch {
+            return 0;
+        }
+    }
+
+    hasHistory() {
+        return this._history?.length > 0;
+    }
+
+    // Tapping the Windows key opens the smart menu instead of Zorin's menu (Zorin's stays on its taskbar button)
+    _syncSmartMenu() {
+        const want = this.conf.smartmenu === 'on' && this.conf.enabled === 'on';
+        if (want) {
+            this._smart ??= new SmartMenu(this);
+            this._smart.setLight(this._card?.has_style_class_name('aiw-light'));
+        } else {
+            this._smart?.close();
+        }
+    }
+
+    _syncAiIndicator() {
+        const want = this.conf.aiindicator === 'on' && this.conf.enabled === 'on';
+        if (want && !this._ai) {
+            this._ai = new AiIndicator(this);
+            Main.panel.addToStatusArea('aiw-ai', this._ai, 0, 'right');
+            this._ai.setState(this._state, this._speaking);
+        } else if (!want && this._ai) {
+            this._ai.destroy();
+            this._ai = null;
+        }
+    }
+
+    _syncMacBar() {
+        if (!this._macbar) return;
+        this._macbar.disable();
+        if (this.conf.macbar === 'on' && this.conf.enabled === 'on') {
+            this._macbar.setLight(this._card?.has_style_class_name('aiw-light'));
+            this._macbar.enable();
+        }
+    }
+
+    // 4lii's Taste is a settings window of its own (prefs.js), listed with the other Settings apps
+    openTaste() {
+        try {
+            this.openPreferences();
+        } catch (e) {
+            Main.notify("4lii's Taste", `Could not open: ${e.message}`);
+        }
+    }
+
+    // D-Bus, from the settings window: change one setting, run one of its buttons, which voice parts exist
+    Set(key, value) {
+        if (validValue(key, value) && this.conf[key] !== value) this.setSetting(key, value);
+    }
+
+    Action(name) {
+        const actions = {
+            tour: () => this.startTour(),
+            new: () => this.newConversation(),
+            clearhistory: () => this.clearHistory(),
+            forget: () => this.forgetMemory(),
+            update: () => this.runAiw(['update']),
+        };
+        actions[name]?.();
+    }
+
+    Flags() {
+        return JSON.stringify(this._flags ?? {});
+    }
+
     _stopRainbow() {
+        this._stopPanelAccents();
+        this.clearAccents();
         this._injections?.clear();
         this._injections = null;
         if (this._bannerId) Main.messageTray._bannerBin?.disconnect(this._bannerId);
@@ -589,7 +1357,7 @@ export default class ClaudeExtension extends Extension {
     // the screen edges glow softly while Claude works in the background (panel closed) or a reminder rings
     _syncWorkGlow(force = false) {
         const g = this._workGlow;
-        if (!g) return;
+        if (!g || this._holdPreview) return;
         const want = this.conf.rainbowwork === 'on' && this.conf.enabled === 'on' && !this._visible &&
             (force || this.isBusy());
         if (want) {
@@ -614,7 +1382,12 @@ export default class ClaudeExtension extends Extension {
         }
         this._send({type: 'settings'});
         if (key === 'search') this._syncSearch();
+        if (key === 'macbar' || key === 'enabled') this._syncMacBar();
+        if (key === 'aiindicator' || key === 'enabled') this._syncAiIndicator();
+        if (key === 'smartmenu' || key === 'enabled') this._syncSmartMenu();
         if (key === 'rainbowmenus' && value === 'off') this._rainbow?.clear();
+        if (key === 'rainbowaccent' && value === 'off') this.clearAccents();
+        if (['rainbowapps', 'rainbowmotion', 'enabled'].includes(key)) this._syncAppsRainbow();
         if (key === 'rainbowwork' || key === 'enabled') this._syncWorkGlow();
         if (key === 'files') this._syncFilesScript();
         if (key === 'history' && value === 'off') this._saveHistory();
@@ -622,7 +1395,6 @@ export default class ClaudeExtension extends Extension {
             if (value === 'on') this._glow.start();
             else this._glow.stop();
         }
-        this._taste?.toggle.sync();
     }
 
     newConversation() {
@@ -697,14 +1469,21 @@ export default class ClaudeExtension extends Extension {
 
     disable() {
         this._enabled = false;
+        this._ai?.destroy();
+        this._ai = null;
+        this._smart?.destroy();
+        this._smart = null;
+        if (this._welcomeTimer) GLib.source_remove(this._welcomeTimer);
+        this._welcomeTimer = 0;
+        this._stopTourPoll();
+        this._macbar?.disable();
+        this._macbar = null;
         this._stopRainbow();
         if (this._search) Main.overview.searchController.removeProvider(this._search);
         this._search = null;
-        this._taste?.destroy();
-        this._taste = null;
         if (this._poll) GLib.source_remove(this._poll);
         this._poll = 0;
-        this._unblockWindowsKey();
+        this._giveBackWindowsKey();
         if (this._nameId) Gio.bus_unown_name(this._nameId);
         this._nameId = 0;
         this._dbus?.unexport();
@@ -738,6 +1517,10 @@ export default class ClaudeExtension extends Extension {
         this.show(this._hasVoice() && this.conf.autolisten === 'on');
     }
 
+    Welcome() {  // `aiw welcome`
+        this.startTour();
+    }
+
     Remind(text) {  // a reminder Claude set with `aiw remind` is due
         try {
             global.display.get_sound_player().play_from_theme('alarm-clock-elapsed', 'Reminder', null);
@@ -753,7 +1536,6 @@ export default class ClaudeExtension extends Extension {
 
     Restart() {  // `aiw set …` changed a setting
         this.conf = readSettings();
-        this._taste?.toggle.sync();
         this._stopHelper();
         this._restarts = 0;
         this._startHelper();
@@ -762,49 +1544,97 @@ export default class ClaudeExtension extends Extension {
     get Visible() { return this._visible; }
 
     // ---- holding the Windows key
+    // The Windows key, one thing at a time:
+    //  - a tap opens the smart menu (or Zorin's own menu if the smart menu is off), or closes Claude
+    //  - a long hold opens Claude: decided when the key is released, and only if no other key was
+    //    pressed with it (GNOME then reports "overlay-key"), so Windows+E, Windows+Left… never open Claude
+    // Everyone else's Windows-key handlers are paused; a tap is passed on to them when it isn't ours.
+    _takeWindowsKey() {
+        if (this._keyHandler) return;
+        GObject.signal_handlers_block_matched(global.display, {signalId: 'overlay-key'});
+        this._keyHandler = global.display.connect('overlay-key', () => this._windowsKey());
+    }
+
+    _giveBackWindowsKey() {
+        if (!this._keyHandler) return;
+        global.display.disconnect(this._keyHandler);
+        this._keyHandler = 0;
+        GObject.signal_handlers_unblock_matched(global.display, {signalId: 'overlay-key'});
+    }
+
+    _windowsKey() {
+        const now = GLib.get_monotonic_time() / 1000;
+        const held = this._superSince > 0 ? now - this._superSince
+            : now - (this._releasedAt || 0) < 400 ? this._lastHold || 0 : 0;
+        this._stopHoldPreview();
+        const holdMs = HOLD_TIMES[this.conf.holdtime] || HOLD_MS;
+        if (this.conf.enabled === 'on' && this.conf.hold === 'on' && held >= holdMs) {
+            this._smart?.close();
+            this.show(this._hasVoice() && this.conf.autolisten === 'on');
+            return;
+        }
+        if (this._visible) {  // a tap while Claude is open just closes it
+            this.hide();
+            return;
+        }
+        if (this._smart && this.conf.smartmenu === 'on' && this.conf.enabled === 'on') {
+            this._smart.toggle();
+            return;
+        }
+        // not ours: Zorin's menu (or GNOME's overview) gets the tap, exactly once
+        GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
+            this._giveBackWindowsKey();
+            global.display.emit('overlay-key');
+            if (this._enabled) this._takeWindowsKey();
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
     _checkWindowsKey() {
         const [, , mods] = global.get_pointer();
         const others = Clutter.ModifierType.SHIFT_MASK | Clutter.ModifierType.CONTROL_MASK |
             Clutter.ModifierType.MOD1_MASK | Clutter.ModifierType.BUTTON1_MASK |
             Clutter.ModifierType.BUTTON2_MASK | Clutter.ModifierType.BUTTON3_MASK;
         const superDown = (mods & Clutter.ModifierType.MOD4_MASK) !== 0 || (mods & Clutter.ModifierType.SUPER_MASK) !== 0;
+        const now = GLib.get_monotonic_time() / 1000;
         if (!superDown) {
+            if (this._superSince > 0) {
+                this._lastHold = now - this._superSince;
+                this._releasedAt = now;
+            }
             this._superSince = 0;
-            if (this._fired) {
-                this._fired = false;
-                // the key's release opens Zorin's menu: let that pass by first
-                GLib.timeout_add(GLib.PRIORITY_DEFAULT, 250, () => {
-                    this._unblockWindowsKey();
+            if (this._holdPreview) {  // released after a shortcut like Windows+E: no Claude
+                GLib.timeout_add(GLib.PRIORITY_DEFAULT, 300, () => {
+                    this._stopHoldPreview();
                     return GLib.SOURCE_REMOVE;
                 });
             }
             return;
         }
         if (mods & others) {
-            this._superSince = -1;  // a shortcut like Windows+Left: not for us
+            this._superSince = -1;  // Windows+Shift…, Windows+drag: not for us
+            this._stopHoldPreview();
             return;
         }
-        const now = GLib.get_monotonic_time() / 1000;
         if (this._superSince === 0) this._superSince = now;
         const holdMs = HOLD_TIMES[this.conf.holdtime] || HOLD_MS;
-        if (this._superSince > 0 && !this._fired && now - this._superSince >= holdMs &&
-            this.conf.enabled === 'on' && this.conf.hold === 'on') {
-            this._fired = true;
-            this._blockWindowsKey();
-            this.show(this._hasVoice() && this.conf.autolisten === 'on');
+        // while it is held long enough, the edges start to glow: "let go to talk to Claude"
+        if (this._superSince > 0 && !this._holdPreview && !this._visible && now - this._superSince >= holdMs &&
+            this.conf.enabled === 'on' && this.conf.hold === 'on' && this.conf.glow === 'on' && this._workGlow) {
+            this._holdPreview = true;
+            const m = Main.layoutManager.primaryMonitor;
+            if (m) this._workGlow.layoutFor(m);
+            this._workGlow.setMode('listening');
+            this._workGlow.setLevel(0.4);
+            Main.layoutManager.uiGroup.set_child_above_sibling(this._workGlow, null);
+            this._workGlow.start();
         }
     }
 
-    _blockWindowsKey() {
-        if (this._blocked) return;
-        GObject.signal_handlers_block_matched(global.display, {signalId: 'overlay-key'});
-        this._blocked = true;
-    }
-
-    _unblockWindowsKey() {
-        if (!this._blocked) return;
-        GObject.signal_handlers_unblock_matched(global.display, {signalId: 'overlay-key'});
-        this._blocked = false;
+    _stopHoldPreview() {
+        if (!this._holdPreview) return;
+        this._holdPreview = false;
+        this._syncWorkGlow();
     }
 
     _hasVoice() {
@@ -836,6 +1666,25 @@ export default class ClaudeExtension extends Extension {
         this._card.connect('button-press-event', () => Clutter.EVENT_STOP);
         this._card.connect('notify::height', () => this._placeCard());
         this._root.add_child(this._card);
+
+        // the welcome tour (first log-in, or 4lii's Taste › Welcome tour)
+        this._tour = new St.BoxLayout({style_class: 'aiw-tour', vertical: true, visible: false});
+        this._tourCount = new St.Label({style_class: 'aiw-tour-count'});
+        this._tourTitle = new St.Label({style_class: 'aiw-tour-title'});
+        this._tourBody = new St.Label({style_class: 'aiw-tour-body'});
+        this._wrap(this._tourTitle);
+        this._wrap(this._tourBody);
+        this._tourExtra = new St.BoxLayout({style_class: 'aiw-tour-extra', vertical: true});
+        const tourButtons = new St.BoxLayout({style_class: 'aiw-approval-buttons'});
+        this._tourMain = new St.Button({style_class: 'aiw-pill aiw-accent', can_focus: true});
+        this._tourOther = new St.Button({style_class: 'aiw-pill', can_focus: true});
+        this._tourMain.connect('clicked', () => this._tourAction?.main?.());
+        this._tourOther.connect('clicked', () => this._tourAction?.other?.());
+        tourButtons.add_child(this._tourMain);
+        tourButtons.add_child(this._tourOther);
+        for (const child of [this._tourCount, this._tourTitle, this._tourBody, this._tourExtra, tourButtons])
+            this._tour.add_child(child);
+        this._card.add_child(this._tour);
 
         // the conversation: earlier questions and answers stay above, dimmed; scroll up to see them
         this._thread = new St.BoxLayout({style_class: 'aiw-thread', vertical: true});
@@ -873,6 +1722,7 @@ export default class ClaudeExtension extends Extension {
         this._chipItems = {};
 
         const row = new St.BoxLayout({style_class: 'aiw-input-row'});
+        this._inputRow = row;
         const logo = new St.Icon({style_class: 'aiw-logo', icon_size: 26, y_align: Clutter.ActorAlign.CENTER,
             gicon: Gio.File.new_for_path(LOGO).query_exists(null) ? new Gio.FileIcon({file: Gio.File.new_for_path(LOGO)})
                 : new Gio.ThemedIcon({name: 'starred-symbolic'})});
@@ -941,8 +1791,9 @@ export default class ClaudeExtension extends Extension {
             name = this._interface.get_string('accent-color');
         this._accent = ACCENTS[(name || 'blue').toLowerCase()] || ACCENTS.blue;
         this._allow.set_style(`background-color: ${this._accent};`);
+        this._macbar?.setLight(!dark);
+        this._smart?.setLight(!dark);
         this._updateMic();
-        this._taste?.toggle.sync();
     }
 
     _updateMic() {
@@ -1043,6 +1894,7 @@ export default class ClaudeExtension extends Extension {
         if (listen && this._state !== 'thinking' && this._state !== 'working') this._listen();
         this._dbus?.emit_property_changed('Visible', GLib.Variant.new_boolean(true));
         this._syncWorkGlow();
+        this._startPanelAccents();
     }
 
     hide() {
@@ -1062,6 +1914,7 @@ export default class ClaudeExtension extends Extension {
         });
         this._dbus?.emit_property_changed('Visible', GLib.Variant.new_boolean(false));
         this._syncWorkGlow();
+        this._stopPanelAccents();
     }
 
     _listen() {
@@ -1203,6 +2056,7 @@ export default class ClaudeExtension extends Extension {
     _setState(state) {
         this._state = state;
         this._syncWorkGlow();
+        this._ai?.setState(state, this._speaking);
         this._glow.setMode(state === 'listening' ? 'listening'
             : state === 'thinking' || state === 'working' || state === 'transcribing' ? 'thinking' : 'idle');
         const words = {
@@ -1221,16 +2075,22 @@ export default class ClaudeExtension extends Extension {
         case 'ready':
             this._flags = msg;
             this._updateMic();
-            this._taste?.toggle.sync();
-            break;
+                break;
         case 'wake':
             if (this.conf.enabled !== 'on') break;
+            if (this._tourOn && this._tourAt === 3) {
+                this._glow.setMode('speaking');
+                this._setTour(3, 'I heard you! ✓', 'From now on, say «Hey Claude» anytime. · شنیدم!',
+                    ['Next · بعدی', () => this._tourStep(4)]);
+                break;
+            }
             if (this._visible) this._listen();
             else this.show(true);
             break;
         case 'speaking':
             this._speaking = msg.on;
             this._syncWorkGlow();
+            this._ai?.setState(this._state, msg.on);
             this._glow.setMode(msg.on ? 'speaking' : 'idle');
             break;
         case 'state':
@@ -1240,6 +2100,18 @@ export default class ClaudeExtension extends Extension {
             this._glow.setLevel(msg.value);
             break;
         case 'heard':
+            if (this._tourOn && this._tourAt === 2) {
+                if (msg.text) {
+                    this._setTour(2, 'I heard you ✓', `«${msg.text}»`, ['Next · بعدی', () => this._tourStep(3)],
+                        ['Try again · دوباره', () => this._tourStep(2)]);
+                } else {
+                    this._setTour(2, 'I didn’t hear anything',
+                        'Check the microphone in Settings › Sound › Input, then try again.\n' +
+                        'میکروفون را در Settings › Sound › Input بررسی کن.',
+                        ['Try again · دوباره', () => this._tourStep(2)], ['Skip · رد شو', () => this._tourStep(3)]);
+                }
+                break;
+            }
             if (msg.text) {
                 this._newTurn(msg.text);
                 this._clearChips();
