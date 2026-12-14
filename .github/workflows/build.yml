@@ -57,6 +57,7 @@ jobs:
             grep -q "Claude in the desktop: on" status.txt
             grep -q "Voice: on" status.txt
             gsettings get org.gnome.desktop.input-sources sources | grep -q "ir"
+            test ! -e $d/update-log.txt || { echo "the daily update ran during setup"; cat $d/update-log.txt; exit 1; }
             # voice: the real speech engine hears a spoken English sentence
             espeak-ng -v en-us -s 140 -w /tmp/en.wav "Please open the downloads folder"
             heard=$(python3 $d/app/assistant/assistant.py --transcribe /tmp/en.wav)

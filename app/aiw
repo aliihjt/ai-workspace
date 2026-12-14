@@ -31,6 +31,7 @@ case "$cmd" in
         ;;
     update)
         mkdir -p "$DATA"
+        take_lock now || { echo 'AI Workspace is already being set up or updated.'; pause; exit 0; }
         {
             echo "== $(date '+%F %T')"
             tgz="$DATA/update.tar.gz"
@@ -81,7 +82,7 @@ case "$cmd" in
             read -rp 'Remove AI Workspace from this PC? (y/N) ' a
             if [[ $a != [yY]* ]]; then exit 0; fi
         fi
-        systemctl --user disable --now "$TIMER" >/dev/null 2>&1
+        systemctl --user disable --now "$TIMER" aiworkspace-update.service >/dev/null 2>&1
         rm -f "$UNITS/$TIMER" "$UNITS/aiworkspace-update.service"
         systemctl --user daemon-reload 2>/dev/null
         unset_hotkey

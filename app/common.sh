@@ -271,7 +271,7 @@ EOF
     return 1
 }
 
-# Daily at 13:00 and a few minutes after every log-in (a systemd user timer)
+# Daily at 13:00 (or later that day if the PC was off) and at every log-in. Not right now: setup just did it.
 install_timer() {
     mkdir -p "$UNITS"
     cat >"$UNITS/aiworkspace-update.service" <<EOF
@@ -283,6 +283,9 @@ After=network-online.target
 [Service]
 Type=oneshot
 ExecStart=$APP/aiw update
+
+[Install]
+WantedBy=default.target
 EOF
     cat >"$UNITS/$TIMER" <<EOF
 [Unit]
@@ -290,13 +293,14 @@ Description=Check for AI Workspace updates every day and after log-in
 
 [Timer]
 OnCalendar=*-*-* 13:00
-OnStartupSec=3min
 Persistent=true
 
 [Install]
 WantedBy=timers.target
 EOF
-    systemctl --user daemon-reload 2>/dev/null && systemctl --user enable --now "$TIMER" >/dev/null 2>&1
+    systemctl --user daemon-reload 2>/dev/null &&
+        systemctl --user enable aiworkspace-update.service >/dev/null 2>&1 &&
+        systemctl --user enable --now "$TIMER" >/dev/null 2>&1
 }
 
 # Claude in the desktop: a GNOME Shell extension (hold the Windows key). It turns on at the next log-in.
@@ -363,4 +367,12 @@ install_voice() {
     rm -f "$model"
     if voice_ready; then ok 'Voice (Persian and English, works without internet)'; return 0; fi
     return 1
+}
+
+# One setup or update at a time (the daily update must not swap files while setup runs)
+take_lock() {  # wait|now
+    [ -n "${AIW_LOCKED:-}" ] && return 0
+    mkdir -p "$DATA"
+    exec 9>"$DATA/.lock"
+    if [ "$1" = now ]; then flock -n 9; else flock 9; fi && export AIW_LOCKED=1
 }

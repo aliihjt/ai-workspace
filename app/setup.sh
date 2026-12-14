@@ -11,6 +11,7 @@ if [ "$(id -u)" = 0 ]; then
     exit 1
 fi
 mkdir -p "$DATA"
+take_lock wait
 exec > >(tee "$DATA/setup-log.txt") 2>&1
 problems=()
 
