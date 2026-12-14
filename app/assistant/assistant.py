@@ -561,14 +561,46 @@ class Speaker:
 
 # ---------------------------------------------------------------- "Hey Claude"
 
+def as_16k_mono(path):
+    """The keyword spotter wants 16 kHz mono 16-bit; the microphone already gives that, files may not."""
+    with wave.open(path, "rb") as w:
+        rate, channels, width = w.getframerate(), w.getnchannels(), w.getsampwidth()
+        frames = w.readframes(w.getnframes())
+    if (rate, channels, width) == (16000, 1, 2):
+        return path
+    if width != 2:
+        return path
+    data = array.array("h", frames)
+    if channels > 1:
+        data = array.array("h", (int(sum(data[i:i + channels]) / channels) for i in range(0, len(data), channels)))
+    n = int(len(data) * 16000 / rate)
+    step = rate / 16000
+    out = array.array("h", (data[min(len(data) - 1, int(i * step))] for i in range(n)))
+    fd, new = tempfile.mkstemp(prefix="aiw-16k-", suffix=".wav")
+    os.close(fd)
+    with wave.open(new, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(16000)
+        w.writeframes(out.tobytes())
+    return new
+
+
 def heard_wake_word(path):
     files = wake_files()
     if not files:
         return False
-    cmd = [files["bin"], "--encoder=" + files["encoder"], "--decoder=" + files["decoder"],
-           "--joiner=" + files["joiner"], "--tokens=" + files["tokens"], "--keywords-file=" + files["keywords"],
-           "--num-threads=1", "--max-active-paths=4", path]
-    r = subprocess.run(cmd, capture_output=True, text=True, env=voice_env(), timeout=30)
+    audio = as_16k_mono(path)
+    try:
+        cmd = [files["bin"], "--encoder=" + files["encoder"], "--decoder=" + files["decoder"],
+               "--joiner=" + files["joiner"], "--tokens=" + files["tokens"], "--keywords-file=" + files["keywords"],
+               "--num-threads=1", "--max-active-paths=4", "--keywords-threshold=0.20", audio]
+        r = subprocess.run(cmd, capture_output=True, text=True, env=voice_env(), timeout=30)
+    finally:
+        if audio != path:
+            os.unlink(audio)
+    if os.environ.get("AIW_DEBUG"):
+        log("keyword spotter:", r.returncode, (r.stdout + r.stderr)[-1500:])
     return "HEY_CLAUDE" in (r.stdout + r.stderr)
 
 

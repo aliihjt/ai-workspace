@@ -84,6 +84,7 @@ jobs:
             python3 $a --say "Please open the downloads folder" /tmp/other.wav
             w1=$(python3 $a --wake /tmp/hey1.wav); w2=$(python3 $a --wake /tmp/hey2.wav); w0=$(python3 $a --wake /tmp/other.wav)
             echo "wake word: Claude voice=$w1 robot=$w2 other words=$w0"
+            [ "$w1" = yes ] || [ "$w2" = yes ] || AIW_DEBUG=1 python3 $a --wake /tmp/hey1.wav
             [ "$w1" = yes ] || [ "$w2" = yes ]
             [ "$w0" = no ]
             # Claude in the desktop: a real GNOME Shell, with a stand-in Claude (no account here)
