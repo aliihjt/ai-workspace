@@ -17,7 +17,7 @@ MARK='# AI Workspace'
 EXT_UUID='claude@aiworkspace'
 EXTENSIONS="${XDG_DATA_HOME:-$HOME/.local/share}/gnome-shell/extensions"
 VOICE="$DATA/voice"
-SHERPA_VERSION='v2.0.4'   # speech-to-text engine (k2-fsa/sherpa-onnx on GitHub), tested with this version
+SHERPA_VERSION='v1.13.8'   # speech engine (k2-fsa/sherpa-onnx on GitHub); CI tests hearing, talking and the wake word with it
 
 step() { printf '\n\033[1;36m==> %s\033[0m\n' "$*"; }
 ok() { printf '    \033[32mOK: %s\033[0m\n' "$*"; }
@@ -370,15 +370,18 @@ fetch_sherpa() {  # path-in-releases folder
 install_voice() {
     if [ "$(uname -m)" != x86_64 ]; then warn "Voice has no build for $(uname -m) yet: type instead."; return 1; fi
     local tmp="$DATA/unpack" failed=0
-    if ! [ -x "$VOICE/sherpa/bin/sherpa-onnx-offline-tts" ] || ! [ -x "$VOICE/sherpa/bin/sherpa-onnx-keyword-spotter" ] ||
+    if [ "$(cat "$VOICE/sherpa/VERSION" 2>/dev/null)" != "$SHERPA_VERSION" ] ||
+        ! [ -x "$VOICE/sherpa/bin/sherpa-onnx-offline-tts" ] || ! [ -x "$VOICE/sherpa/bin/sherpa-onnx-keyword-spotter" ] ||
         ! [ -x "$VOICE/sherpa/bin/sherpa-onnx-offline" ]; then
-        echo '    Downloading the speech engine (about 45 MB)...'
+        echo '    Downloading the speech engine (about 30 MB)...'
         if fetch_sherpa "$SHERPA_VERSION/sherpa-onnx-$SHERPA_VERSION-linux-x64-shared.tar.bz2" "$tmp"; then
             mkdir -p "$VOICE/sherpa/bin" "$VOICE/sherpa/lib"
+            rm -f "$VOICE"/sherpa/lib/*
             cp "$tmp"/lib/* "$VOICE/sherpa/lib/"
             for b in sherpa-onnx-offline sherpa-onnx-offline-tts sherpa-onnx-keyword-spotter; do
                 cp "$tmp/bin/$b" "$VOICE/sherpa/bin/"
             done
+            echo "$SHERPA_VERSION" >"$VOICE/sherpa/VERSION"
         else
             warn 'The speech engine could not be installed.'
             failed=1
