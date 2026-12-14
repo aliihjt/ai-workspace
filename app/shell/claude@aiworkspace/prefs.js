@@ -9,7 +9,8 @@ import Gtk from 'gi://Gtk';
 
 import {ExtensionPreferences} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
-import {ACTIONS, CHOICES, PAGES, SETTINGS_FILE, readSettings, validValue, writeSettings} from './taste.js';
+import {ACTIONS, CHOICES, PAGES, PRESET_NAMES, PRESETS, SETTINGS_FILE, currentPreset, readSettings, validValue,
+    writeSettings} from './taste.js';
 
 const NAME = 'org.aiworkspace.Claude';
 const PATH = '/org/aiworkspace/Claude';
@@ -43,6 +44,7 @@ export default class TastePreferences extends ExtensionPreferences {
         PAGES.forEach((p, n) => {
             const page = new Adw.PreferencesPage({title: p.title, icon_name: p.icon});
             if (n === 0) page.add(this._header());
+            if (p.simple) page.add(this._presets());
             for (const g of p.groups) {
                 const group = new Adw.PreferencesGroup({title: g.title});
                 for (const [key, title, subtitle] of g.rows) group.add(this._row(key, title, subtitle));
@@ -79,7 +81,7 @@ export default class TastePreferences extends ExtensionPreferences {
             row.add_prefix(image);
         }
         row.connect('notify::active', () => this._set('enabled', row.active ? 'on' : 'off'));
-        this._rows.enabled = row;
+        this._rows.enabled = [row];
         group.add(row);
         return group;
     }
@@ -97,8 +99,48 @@ export default class TastePreferences extends ExtensionPreferences {
             row.connect('notify::active', () => this._set(key, row.active ? 'on' : 'off'));
         }
         if (subtitle) row.set_subtitle(subtitle);
-        this._rows[key] = row;
+        (this._rows[key] ??= []).push(row);  // a setting can be on two pages (Simple and its own)
         return row;
+    }
+
+    // Simple / Balanced / Everything: one tap sets many options
+    _presets() {
+        const group = new Adw.PreferencesGroup({title: 'Start here',
+            description: 'Pick one. You can still change any single option on the other tabs.'});
+        this._presetButtons = {};
+        const box = new Gtk.Box({css_classes: ['linked'], homogeneous: true, margin_top: 4, margin_bottom: 4});
+        for (const [name, label] of PRESET_NAMES) {
+            const button = new Gtk.ToggleButton({label, hexpand: true});
+            button.connect('clicked', () => {
+                if (this._syncing) return;
+                if (!button.active) {  // tapping the chosen one again keeps it chosen
+                    this._sync();
+                    return;
+                }
+                this._preset(name);
+            });
+            box.append(button);
+            this._presetButtons[name] = button;
+        }
+        group.add(box);
+        this._presetInfo = new Gtk.Label({wrap: true, xalign: 0, css_classes: ['dim-label'], margin_top: 6});
+        group.add(this._presetInfo);
+        return group;
+    }
+
+    _preset(name) {
+        if (!PRESETS[name]) return;
+        if (!callDesktop('Preset', new GLib.Variant('(s)', [name]))) {
+            Object.assign(this._conf, PRESETS[name]);
+            try {
+                writeSettings(this._conf);
+            } catch (e) {
+                console.error(`4lii's Taste: ${e.message}`);
+            }
+        } else {
+            Object.assign(this._conf, PRESETS[name]);
+        }
+        this._sync();
     }
 
     _actions() {
@@ -143,10 +185,20 @@ export default class TastePreferences extends ExtensionPreferences {
             hearlang: this._flags.voice === false,
             hearing: this._flags.voice === false || this._flags.accurate === false,
         };
-        for (const [key, row] of Object.entries(this._rows)) {
-            if (key in CHOICES) row.selected = Math.max(0, CHOICES[key].findIndex(([v]) => v === conf[key]));
-            else row.active = conf[key] === 'on' && !missing[key];
-            row.sensitive = key === 'enabled' || (conf.enabled === 'on' && !missing[key]);
+        // the Mac look, the dock and the top bar work whether Claude is on or off
+        const own = ['enabled', 'maclook', 'macdock'];
+        for (const [key, rows] of Object.entries(this._rows)) {
+            for (const row of rows) {
+                if (key in CHOICES) row.selected = Math.max(0, CHOICES[key].findIndex(([v]) => v === conf[key]));
+                else row.active = conf[key] === 'on' && !missing[key];
+                row.sensitive = own.includes(key) || (conf.enabled === 'on' && !missing[key]);
+            }
+        }
+        const preset = currentPreset(conf);
+        for (const [name, button] of Object.entries(this._presetButtons ?? {})) button.active = name === preset;
+        if (this._presetInfo) {
+            this._presetInfo.label = preset ? PRESET_NAMES.find(([n]) => n === preset)[2]
+                : 'Your own mix. Pick one above to start over.';
         }
         this._syncing = false;
     }

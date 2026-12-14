@@ -154,11 +154,11 @@ case "$cmd" in
         key="${1:-}"
         value="${2:-}"
         usage="Usage: aiw set KEY VALUE   (the same settings as the 4lii's Taste window)
-  enabled|hold|wake|autolisten|speak|screen|glow|selection|memory|aiindicator|files|history|search|rainbowmenus|rainbowwork|rainbowaccent|rainbowapps|macbar|smartmenu  on|off
+  enabled|hold|wake|autolisten|speak|screen|glow|selection|memory|aiindicator|files|history|search|rainbowmenus|rainbowwork|rainbowaccent|rainbowapps|macbar|smartmenu|maclook|macdock  on|off
   rainbowmotion  gentle|lively|active   access  smart|ask|full (Claude's freedom)
   holdtime  short|normal|long   voice|hearlang  auto|fa|en   hearing  accurate|fast   answers  short|detailed"
         case "$key" in
-            enabled | hold | wake | autolisten | speak | screen | glow | selection | memory | aiindicator | files | history | search | rainbowmenus | rainbowwork | rainbowaccent | rainbowapps | macbar | smartmenu)
+            enabled | hold | wake | autolisten | speak | screen | glow | selection | memory | aiindicator | files | history | search | rainbowmenus | rainbowwork | rainbowaccent | rainbowapps | macbar | smartmenu | maclook | macdock)
                 [[ $value =~ ^(on|off)$ ]] ;;
             holdtime) [[ $value =~ ^(short|normal|long)$ ]] ;;
             voice | hearlang) [[ $value =~ ^(auto|fa|en)$ ]] ;;
@@ -169,8 +169,11 @@ case "$cmd" in
             *) false ;;
         esac || { echo "$usage"; exit 1; }
         set_setting "$key" "$value"
+        # the desktop applies it at once (Set); an older desktop only knows Restart
         gdbus call --session --dest org.aiworkspace.Claude --object-path /org/aiworkspace/Claude \
-            --method org.aiworkspace.Claude.Restart >/dev/null 2>&1
+            --method org.aiworkspace.Claude.Set "$key" "$value" >/dev/null 2>&1 ||
+            gdbus call --session --dest org.aiworkspace.Claude --object-path /org/aiworkspace/Claude \
+                --method org.aiworkspace.Claude.Restart >/dev/null 2>&1
         echo "$key: $value"
         ;;
     undo)
@@ -185,6 +188,7 @@ case "$cmd" in
         remove_extension
         for f in "$REMINDERS"/aiw-remind-*; do [ -f "$f" ] && remove_reminder "$(basename "$f")"; done
         rm -f "${XDG_DATA_HOME:-$HOME/.local/share}/nautilus/scripts/Ask Claude"
+        remove_mac_look  # the look from before and Zorin's taskbar come back
         for v in gtk-3.0 gtk-4.0; do  # the rainbow in apps
             css="${XDG_CONFIG_HOME:-$HOME/.config}/$v/gtk.css"
             [ -f "$css" ] && sed -i "/AI Workspace rainbow/d" "$css"

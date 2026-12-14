@@ -17,7 +17,8 @@ import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import {Extension, InjectionManager} from 'resource:///org/gnome/shell/extensions/extension.js';
 
-import {CHOICES, readSettings, validValue, writeSettings} from './taste.js';
+import {CHOICES, PRESETS, readSettings, validValue, writeSettings} from './taste.js';
+import {MacDock} from './dock.js';
 
 const HOLD_MS = 550;          // how long the Windows key must be held ("normal" in 4lii's Taste)
 const HOLD_TIMES = {short: 350, normal: HOLD_MS, long: 900};
@@ -40,6 +41,7 @@ const DBUS_XML = `<node>
     <method name="Set"><arg type="s" direction="in" name="key"/><arg type="s" direction="in" name="value"/></method>
     <method name="Action"><arg type="s" direction="in" name="name"/></method>
     <method name="Flags"><arg type="s" direction="out" name="json"/></method>
+    <method name="Preset"><arg type="s" direction="in" name="name"/></method>
     <property name="Visible" type="b" access="read"/>
   </interface>
 </node>`;
@@ -56,6 +58,33 @@ const CREDENTIALS = GLib.build_filenamev([GLib.get_home_dir(), '.claude', '.cred
 const ASK_DESKTOP = GLib.build_filenamev([GLib.get_user_data_dir(), 'applications', 'aiworkspace-ask.desktop']);
 const NAUTILUS_SCRIPT = GLib.build_filenamev([GLib.get_user_data_dir(), 'nautilus', 'scripts', 'Ask Claude']);
 const NAUTILUS_SOURCE = GLib.build_filenamev([DATA, 'app', 'nautilus', 'Ask Claude']);
+const TIPS_SEEN = GLib.build_filenamev([DATA, 'tips-seen']);
+
+// the Mac look: a dark macOS-style theme for apps and the Mac cursor (files from Setup, step "Mac look")
+const MAC_DIR = GLib.build_filenamev([DATA, 'mac']);
+const MAC_PREVIOUS = GLib.build_filenamev([MAC_DIR, 'previous']);   // the look before, to put back
+const MAC_GTK4 = GLib.build_filenamev([MAC_DIR, 'gtk4', 'gtk-dark.css']);
+const MAC_MARK = "/* AI Workspace Mac look, 4lii's Taste */";
+const MAC_THEME = 'WhiteSur-Dark';
+const MAC_CURSORS = 'WhiteSur-cursors';
+const TASKBAR = 'zorin-taskbar@zorinos.com';                          // steps aside while the Mac dock is on
+const TASKBAR_FLAG = GLib.build_filenamev([MAC_DIR, 'taskbar-was-on']);
+const EXAMPLES = [
+    ['👀  What’s on my screen?', 'What’s on my screen?'],
+    ['⏰  Remind me in 10 minutes', 'Remind me in 10 minutes to take a break'],
+    ['🌙  Turn on dark mode', 'Turn on dark mode'],
+    ['📂  Open my Downloads', 'Open my Downloads folder'],
+    ['✍️  Help me write an email', 'Help me write a short, friendly email'],
+    ['💡  What can you do?', 'What can you do on this computer? Give me a few examples.'],
+];
+
+function userDir(kind, name) {
+    for (const base of [GLib.get_user_data_dir(), GLib.build_filenamev([GLib.get_home_dir(), `.${kind}`])]) {
+        const dir = GLib.build_filenamev([base, kind, name]);
+        if (GLib.file_test(GLib.build_filenamev([dir, 'index.theme']), GLib.FileTest.EXISTS)) return dir;
+    }
+    return null;
+}
 
 // "Ask Claude: …" as a result when searching (Activities and menus that show GNOME's search results)
 class ClaudeSearchProvider {
@@ -978,6 +1007,8 @@ export default class ClaudeExtension extends Extension {
         this._syncSearch();
         this._syncFilesScript();
         this._loadHistory();
+        this._syncMacLook();
+        this._syncDock();
 
         // started now (not on first use) so it can listen for "Hey Claude"
         this._startHelper();
@@ -1061,6 +1092,8 @@ export default class ClaudeExtension extends Extension {
 
     _syncAppsRainbow() {
         const on = this.conf.enabled === 'on' && this.conf.rainbowapps === 'on';
+        const mac = this.conf.maclook === 'on' && !!userDir('themes', MAC_THEME) &&
+            GLib.file_test(MAC_GTK4, GLib.FileTest.EXISTS);
         const seconds = {gentle: 16, lively: 6, active: 0}[this.conf.rainbowmotion] ?? 16;
         try {
             if (on) {
@@ -1074,9 +1107,13 @@ export default class ClaudeExtension extends Extension {
                     const [ok, bytes] = GLib.file_get_contents(path);
                     if (ok) text = new TextDecoder().decode(bytes);
                 } catch {}
-                const kept = text.split('\n').filter(line => !line.includes(GTK_MARK)).join('\n');
-                const next = on ? `@import url("file://${GTK_CSS}"); ${GTK_MARK}\n${kept}` : kept;
-                if (next !== text && (on || text)) {
+                const kept = text.split('\n').filter(line => !line.includes(GTK_MARK) && !line.includes(MAC_MARK))
+                    .join('\n');
+                const lines = [];
+                if (mac && version === 'gtk-4.0') lines.push(`@import url("file://${MAC_GTK4}"); ${MAC_MARK}`);
+                if (on) lines.push(`@import url("file://${GTK_CSS}"); ${GTK_MARK}`);
+                const next = lines.length ? `${lines.join('\n')}\n${kept}` : kept;
+                if (next !== text && (lines.length || text)) {
                     GLib.mkdir_with_parents(GLib.path_get_dirname(path), 0o755);
                     GLib.file_set_contents(path, next);
                 }
@@ -1119,6 +1156,8 @@ export default class ClaudeExtension extends Extension {
         this._tourOn = true;
         this.show(false);
         this._inputRow.hide();
+        this._help.hide();
+        this._examples.hide();
         this._scroll.hide();
         this._clearChips();
         this._tour.show();
@@ -1130,6 +1169,8 @@ export default class ClaudeExtension extends Extension {
         this._stopTourPoll();
         this._tour.hide();
         this._inputRow.show();
+        this._help.show();
+        this._syncExamples();
         this._scroll.visible = this._thread.get_n_children() > 0;
         if (done) {
             try {
@@ -1335,6 +1376,111 @@ export default class ClaudeExtension extends Extension {
         return JSON.stringify(this._flags ?? {});
     }
 
+    Preset(name) {
+        const preset = PRESETS[name];
+        if (!preset) return;
+        const changes = Object.fromEntries(Object.entries(preset).filter(([k, v]) => this.conf[k] !== v));
+        if (Object.keys(changes).length) this.setSettings(changes);
+    }
+
+    // ---- a short tip the first time something is used (never again after that)
+    tip(id, title, body) {
+        let seen = '';
+        try {
+            const [ok, bytes] = GLib.file_get_contents(TIPS_SEEN);
+            if (ok) seen = new TextDecoder().decode(bytes);
+        } catch {}
+        if (seen.split('\n').includes(id)) return false;
+        try {
+            GLib.mkdir_with_parents(DATA, 0o755);
+            GLib.file_set_contents(TIPS_SEEN, `${seen}${id}\n`);
+        } catch {}
+        if (title) Main.notify(`💡 ${title}`, body);
+        return true;
+    }
+
+    // ---- the Mac look: theme for apps, Mac cursor, dark; the look before is saved and put back when it's off
+    _syncMacLook() {
+        const iface = this._interface;
+        const theme = userDir('themes', MAC_THEME);
+        const want = this.conf.maclook === 'on' && !!theme;
+        try {
+            const saved = GLib.file_test(MAC_PREVIOUS, GLib.FileTest.EXISTS);
+            if (want) {
+                if (!saved) {
+                    GLib.mkdir_with_parents(MAC_DIR, 0o755);
+                    const keys = ['gtk-theme', 'cursor-theme', 'color-scheme'];
+                    GLib.file_set_contents(MAC_PREVIOUS,
+                        keys.map(k => `${k}=${iface.get_string(k)}`).join('\n') + '\n');
+                }
+                if (iface.get_string('gtk-theme') !== MAC_THEME) iface.set_string('gtk-theme', MAC_THEME);
+                if (userDir('icons', MAC_CURSORS) && iface.get_string('cursor-theme') !== MAC_CURSORS)
+                    iface.set_string('cursor-theme', MAC_CURSORS);
+                if (iface.get_string('color-scheme') !== 'prefer-dark') iface.set_string('color-scheme', 'prefer-dark');
+            } else if (saved) {
+                const [, bytes] = GLib.file_get_contents(MAC_PREVIOUS);
+                for (const line of new TextDecoder().decode(bytes).split('\n')) {
+                    const i = line.indexOf('=');
+                    if (i > 0) iface.set_string(line.slice(0, i), line.slice(i + 1));
+                }
+                GLib.unlink(MAC_PREVIOUS);
+            }
+        } catch (e) {
+            console.error(`Claude (AI Workspace): Mac look: ${e.message}`);
+        }
+        this._syncAppsRainbow();  // the Mac look for GTK 4 apps goes in the same gtk.css
+    }
+
+    // ---- the Mac dock; Zorin's taskbar steps aside while it's on, and comes back when it's off
+    _syncDock() {
+        const want = this.conf.macdock === 'on';
+        if (want && !this._dock) {
+            this._setTaskbar(false);
+            this._dock = new MacDock(this, LOGO);
+            this._dock.enable();
+            this._dock.setLight(this._card?.has_style_class_name('aiw-light'));
+            this._tipTimer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 8, () => {
+                this._tipTimer = 0;
+                this.tip('dock', 'Your dock', 'Click an app to open it. Right-click it to keep it in the dock or ' +
+                    'remove it. Move the pointer over the dock to zoom.');
+                return GLib.SOURCE_REMOVE;
+            });
+        } else if (!want && this._dock) {
+            this._dock.disable();
+            this._dock = null;
+            this._setTaskbar(true);
+        }
+    }
+
+    _setTaskbar(on) {
+        const manager = Main.extensionManager;
+        try {
+            if (!on) {
+                const enabled = global.settings.get_strv('enabled-extensions').includes(TASKBAR) &&
+                    !global.settings.get_strv('disabled-extensions').includes(TASKBAR);
+                if (!manager.lookup(TASKBAR) || !enabled) return;
+                GLib.mkdir_with_parents(MAC_DIR, 0o755);
+                GLib.file_set_contents(TASKBAR_FLAG, 'on\n');
+                manager.disableExtension(TASKBAR);
+            } else if (GLib.file_test(TASKBAR_FLAG, GLib.FileTest.EXISTS)) {
+                GLib.unlink(TASKBAR_FLAG);
+                manager.enableExtension(TASKBAR);
+            } else {
+                return;
+            }
+        } catch (e) {
+            console.error(`Claude (AI Workspace): Zorin taskbar: ${e.message}`);
+            return;
+        }
+        // GNOME's own top bar comes back (or goes): put the Mac top bar in the right place again
+        this._barTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 600, () => {
+            this._barTimer = 0;
+            this._syncMacBar();
+            this._placeCard();
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
     _stopRainbow() {
         this._stopPanelAccents();
         this.clearAccents();
@@ -1369,13 +1515,23 @@ export default class ClaudeExtension extends Extension {
     get accent() { return this._accent || ACCENTS.blue; }
 
     setSetting(key, value) {
-        this.conf[key] = value;
+        this.setSettings({[key]: value});
+    }
+
+    setSettings(changes) {
+        Object.assign(this.conf, changes);
         try {
             writeSettings(this.conf);
         } catch (e) {
             console.error(`Claude (AI Workspace): settings: ${e.message}`);
         }
         this._send({type: 'settings'});
+        for (const [key, value] of Object.entries(changes)) this._applySetting(key, value);
+    }
+
+    _applySetting(key, value) {
+        if (key === 'maclook') this._syncMacLook();
+        if (key === 'macdock') this._syncDock();
         if (key === 'search') this._syncSearch();
         if (key === 'macbar' || key === 'enabled') this._syncMacBar();
         if (key === 'aiindicator' || key === 'enabled') this._syncAiIndicator();
@@ -1402,6 +1558,7 @@ export default class ClaudeExtension extends Extension {
         this._turn = null;
         this._setActivity('');
         this._scrollDown();
+        this._syncExamples();
     }
 
     clearHistory() {
@@ -1473,6 +1630,13 @@ export default class ClaudeExtension extends Extension {
         this._stopTourPoll();
         this._macbar?.disable();
         this._macbar = null;
+        // the dock goes with the lock screen; Zorin's taskbar stays aside (the dock is back after unlocking)
+        this._dock?.disable();
+        this._dock = null;
+        for (const id of ['_tipTimer', '_barTimer']) {
+            if (this[id]) GLib.source_remove(this[id]);
+            this[id] = 0;
+        }
         this._stopRainbow();
         if (this._search) Main.overview.searchController.removeProvider(this._search);
         this._search = null;
@@ -1574,6 +1738,8 @@ export default class ClaudeExtension extends Extension {
         }
         if (this._smart && this.conf.smartmenu === 'on' && this.conf.enabled === 'on') {
             this._smart.toggle();
+            this.tip('smartmenu', 'The smart menu', 'Type to find apps and files. Type a question and press Enter ' +
+                'to ask Claude, or a sum like 12*3 to calculate. Hold the Windows key instead to talk to Claude.');
             return;
         }
         // not ours: Zorin's menu (or GNOME's overview) gets the tap, exactly once
@@ -1697,8 +1863,12 @@ export default class ClaudeExtension extends Extension {
         this._approvalDetail = new St.Label({style_class: 'aiw-approval-detail'});
         this._wrap(this._approvalDetail);
         const buttons = new St.BoxLayout({style_class: 'aiw-approval-buttons'});
-        this._allow = new St.Button({style_class: 'aiw-pill aiw-accent', label: 'Allow', can_focus: true});
-        this._deny = new St.Button({style_class: 'aiw-pill', label: "Don't allow", can_focus: true});
+        this._allow = new St.Button({style_class: 'aiw-pill aiw-accent', label: '✓  Allow', can_focus: true});
+        this._deny = new St.Button({style_class: 'aiw-pill', label: "✕  Don't allow", can_focus: true});
+        this._approvalHint = new St.Label({style_class: 'aiw-approval-hint', visible: false,
+            text: 'Claude asks before changing things on your PC. You decide how much it may do on its own in ' +
+                '4lii’s Taste › Claude’s freedom.'});
+        this._wrap(this._approvalHint);
         this._allow.connect('clicked', () => this._decide(true));
         this._deny.connect('clicked', () => this._decide(false));
         buttons.add_child(this._allow);
@@ -1706,6 +1876,7 @@ export default class ClaudeExtension extends Extension {
         this._approval.add_child(this._approvalTitle);
         this._approval.add_child(this._approvalDetail);
         this._approval.add_child(buttons);
+        this._approval.add_child(this._approvalHint);
         this._card.add_child(this._approval);
 
         this._activity = new St.Label({style_class: 'aiw-activity', visible: false});
@@ -1715,6 +1886,24 @@ export default class ClaudeExtension extends Extension {
         this._chips = new St.BoxLayout({style_class: 'aiw-chips', visible: false});
         this._card.add_child(this._chips);
         this._chipItems = {};
+
+        // things to try, while the panel is empty
+        this._examples = new St.BoxLayout({style_class: 'aiw-examples', vertical: true, visible: false});
+        const examplesTitle = new St.Label({style_class: 'aiw-examples-title', text: 'Try asking'});
+        this._examples.add_child(examplesTitle);
+        const grid = new St.BoxLayout({vertical: true, style_class: 'aiw-examples-grid'});
+        for (let i = 0; i < EXAMPLES.length; i += 2) {
+            const line = new St.BoxLayout({style_class: 'aiw-examples-line'});
+            line.layout_manager.homogeneous = true;
+            for (const [label, question] of EXAMPLES.slice(i, i + 2)) {
+                const b = new St.Button({style_class: 'aiw-example', label, x_expand: true, can_focus: true});
+                b.connect('clicked', () => this._ask(question));
+                line.add_child(b);
+            }
+            grid.add_child(line);
+        }
+        this._examples.add_child(grid);
+        this._card.add_child(this._examples);
 
         const row = new St.BoxLayout({style_class: 'aiw-input-row'});
         this._inputRow = row;
@@ -1731,6 +1920,7 @@ export default class ClaudeExtension extends Extension {
         this._entry.clutter_text.connect('text-changed', () => {
             if (this._entry.get_text() && this._state === 'listening') this._send({type: 'cancel'});
             this._updateMic();
+            this._syncExamples();
         });
         row.add_child(this._entry);
         this._micIcon = new St.Icon({icon_name: 'audio-input-microphone-symbolic', icon_size: 18});
@@ -1739,6 +1929,9 @@ export default class ClaudeExtension extends Extension {
         this._mic.connect('clicked', () => this._micClicked());
         row.add_child(this._mic);
         this._card.add_child(row);
+        this._help = new St.Label({style_class: 'aiw-help', x_align: Clutter.ActorAlign.CENTER,
+            text: 'Enter to send   ·   🎙 to talk   ·   Esc to close'});
+        this._card.add_child(this._help);
 
         Main.uiGroup.add_child(this._root);
         this._layout();
@@ -1787,6 +1980,7 @@ export default class ClaudeExtension extends Extension {
         this._accent = ACCENTS[(name || 'blue').toLowerCase()] || ACCENTS.blue;
         this._allow.set_style(`background-color: ${this._accent};`);
         this._macbar?.setLight(!dark);
+        this._dock?.setLight(!dark);
         this._smart?.setLight(!dark);
         this._updateMic();
     }
@@ -1872,6 +2066,7 @@ export default class ClaudeExtension extends Extension {
         if (!this._root) return;
         if (!this._visible) {
             this._grabSelection();
+            this._syncExamples();
             this._layout();
             Main.uiGroup.set_child_above_sibling(this._root, null);
             this._root.show();
@@ -2020,6 +2215,7 @@ export default class ClaudeExtension extends Extension {
         this._send({type: 'approve', id: this._pendingApproval.id, allow});
         this._pendingApproval = null;
         this._approval.hide();
+        this._syncExamples();
         this._entry.grab_key_focus();
         this._placeCard();
     }
@@ -2028,9 +2224,21 @@ export default class ClaudeExtension extends Extension {
         this._approvalTitle.text = req.title || 'Claude wants to make a change';
         this._approvalDetail.text = req.detail || '';
         this._approvalDetail.visible = !!req.detail;
+        this._approvalHint.visible = this.tip('approval');
         this._approval.show();
+        this._syncExamples();
         this._setActivity('');
         this._allow.grab_key_focus();
+        this._placeCard();
+    }
+
+    // example questions show while nothing else is in the panel
+    _syncExamples() {
+        if (!this._examples) return;
+        const empty = !this._turn && !this._entry.get_text() && !this._approval.visible && !this._tourOn &&
+            ['idle', 'ready'].includes(this._state ?? 'idle');
+        if (this._examples.visible === empty) return;
+        this._examples.visible = empty;
         this._placeCard();
     }
 
@@ -2062,6 +2270,7 @@ export default class ClaudeExtension extends Extension {
         if (words[state]) this._setActivity(words[state]);
         else if (state === 'idle') this._setActivity('');
         this._updateMic();
+        this._syncExamples();
     }
 
     // ---- the helper process

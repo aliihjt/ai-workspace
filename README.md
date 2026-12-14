@@ -6,6 +6,9 @@
   **Talk** (Persian or English) or **type**. Shortcuts like Windows+E never open Claude by mistake.
 - 🔍 **Smart menu**: a short tap of the Windows key opens a new menu: search apps and files, a calculator, your pinned and
   suggested apps, recent files, and **Ask Claude** (questions go straight to Claude). Zorin's own menu stays on its taskbar button.
+- 🖥️ **Mac dock**: your apps in a floating dock at the bottom that zooms under the pointer, with Claude and the Trash. Right-click an app to keep it there or remove it. Zorin's taskbar steps aside while the dock is on.
+- 🌑 **Mac look**: a dark macOS-style theme for your apps and the Mac cursor ([WhiteSur](https://github.com/vinceliuice/WhiteSur-gtk-theme) by Vince Liu).
+- 🙂 **Friendly**: Claude's panel has bigger text, example questions to tap, and a help line; short tips show the first time you use something.
 - 🍎 **Top bar like macOS**: a 4lii menu (About, Settings, App Store, Sleep, Restart, Shut Down, Lock), the app you're using in bold, Claude, Control Center and the clock.
 - 🤖 **"AI" in the top bar**: a rainbow sparkle shows Claude is built in, and what it's doing (Listening… Thinking… Talking…).
 - 👋 **Welcome tour**: the first time you log in, Claude says hello and sets up sign-in, the microphone, "Hey Claude" and your taste with you.
@@ -82,7 +85,9 @@ Click the power icon › **Log Out**, then log in again. This turns on Claude in
 | Remove AI Workspace | app menu › **Undo AI Workspace** |
 
 ## ⚙️ 4lii's Taste
-Open the apps menu and click **4lii's Taste** (it is with the Settings apps; you can also search "Taste", or use the ✦ menu at the top left, or type `aiw taste`). It looks like GNOME's own Settings, with three tabs: **Claude** (on/off, calling Claude, voice), **Privacy** (what Claude can use) and **Look** (rainbow, top bar). Changes work at once:
+Open the apps menu and click **4lii's Taste** (it is with the Settings apps; you can also search "Taste", or use the ✦ menu at the top left, or type `aiw taste`). It looks like GNOME's own Settings, with four tabs: **Simple** (start here), **Claude** (calling Claude, voice), **Privacy** (what Claude can use) and **Look** (Mac style, rainbow, top bar). Changes work at once.
+
+**Simple** has three one-tap choices: **Simple** (the basics; Claude asks before every change), **Balanced** (recommended) and **Everything** (every feature on). Below them are the options people change most. The other tabs have every option:
 
 The options are in five groups that fold open:
 
@@ -109,9 +114,11 @@ The options are in five groups that fold open:
 | | Buttons, switches and sliders | the accent colour becomes a moving rainbow in the system menus and Claude's panel |
 | | In apps too | the same in apps (Settings, Files…); apps pick it up the next time they open |
 | | Motion | Gentle (always, slow) / Lively / Only when Claude works |
+| **Mac style** | Mac look | a dark macOS-style theme for apps and the Mac cursor; off puts your old look back |
+| | Dock at the bottom | the Mac dock; off brings Zorin's taskbar back |
+| | Top bar like macOS | the 4lii menu, the app name in bold, Claude, Control Center and the clock at the top |
 | **Look and panel** | Show AI in the top bar | the rainbow sparkle and "AI" next to the clock |
 | | Smart menu (tap the Windows key) | the new menu; off: a tap opens Zorin's menu as before |
-| | Top bar like macOS | the 4lii menu, the app name in bold, Claude, Control Center and the clock at the top |
 | | Keep history | keep the last 30 questions and answers between log-ins |
 
 And five buttons: **Welcome tour**, **New conversation**, **Clear history**, **Forget what Claude remembers**, **Update AI Workspace**.
@@ -124,6 +131,8 @@ Reminders in a terminal: `aiw remind --in 10m "tea"`, `aiw remind --at "17:30" "
 |---|---|
 | Setup says something "had problems" | Check the internet, then run `bash ~/Downloads/AI-Workspace/Setup.sh` again. It only redoes what's missing. |
 | `aiw` or `claude`: "command not found" | Close Terminal and open it again (or log out and in once). |
+| I want Zorin's taskbar back | 4lii's Taste › Look › turn off **Dock at the bottom**. |
+| I want my old look back | 4lii's Taste › Look › turn off **Mac look**. |
 | Holding the Windows key does nothing | Log out and in once after Setup. Still nothing: open the **Extensions** app and turn on **Claude**. |
 | A reminder didn't come | `aiw reminders` lists them. They need you to be logged in; a missed one shows after you log in. |
 | Search doesn't show Ask Claude | It shows in the Activities search. If Zorin's menu search doesn't list it, use the Activities search (Windows key + A) or hold the Windows key. |
@@ -146,6 +155,8 @@ Reminders in a terminal: `aiw remind --in 10m "tea"`, `aiw remind --at "17:30" "
 | Screen | When Claude opens, a picture of the screen is saved to `~/AI/.screen/now.png` (replaced each time). It leaves your PC only if Claude looks at it for a question about the screen. |
 | 4lii's Taste | the extension's settings window (`prefs.js`, options in `taste.js`); settings in `~/.config/aiworkspace/settings` |
 | Claude chat window | A Chromium-type browser's app window if you have one, otherwise a separate Firefox profile with its toolbars hidden |
+| Mac dock | [`dock.js`](app/shell/claude@aiworkspace/dock.js) in the extension; Zorin's taskbar extension is turned off while it's on and back on after |
+| Mac look | [WhiteSur](https://github.com/vinceliuice/WhiteSur-gtk-theme) dark (ready-made release files, no installer script) in `~/.local/share/themes`, the WhiteSur cursors in `~/.local/share/icons`; the look before is saved and put back by turning it off or **Undo** |
 | Daily updates | a systemd user timer, `aiworkspace-update.timer` |
 | Build | Every push runs the full setup on Ubuntu 24.04 (Zorin OS 18's base), checks the voice, and tests the desktop part on a real GNOME Shell with pictures (Actions › run › **screenshots**). `main` publishes `AI-Workspace.tar.gz`. |
 

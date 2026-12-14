@@ -31,6 +31,12 @@
   to Zorin's menu when the smart menu is off. Also: MacBar (top bar like macOS; own bar when Zorin's taskbar is at the
   bottom), AiIndicator ("AI" in the top bar), the welcome tour ($DATA/welcome-done), and Claude's freedom
   (access=smart|ask|full; full = --permission-mode bypassPermissions).
+  Mac style (owner's wish, dark): MacDock (dock.js; disables zorin-taskbar@zorinos.com while on, flag
+  $DATA/mac/taskbar-was-on) and the Mac look (WhiteSur-Dark release archive + WhiteSur cursors from GitHub, unpacked
+  only — never run their install.sh; GTK 4 styles extracted from the gresource to $DATA/mac/gtk4 and imported in
+  ~/.config/gtk-4.0/gtk.css; the old look saved in $DATA/mac/previous; `aiw undo` puts it all back).
+  Friendlier (owner's wish): presets Simple/Balanced/Everything (taste.js PRESETS, D-Bus Preset), example
+  questions + help line in the panel, one-time tips ($DATA/tips-seen).
   tools/desktop-test.sh tests it on a headless GNOME Shell and takes screenshots.
 - CI runs the whole setup on ubuntu-24.04; only `main` publishes
   releases/download/linux-latest/AI-Workspace.tar.gz, which installed PCs update from daily.

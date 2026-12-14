@@ -12,11 +12,18 @@ shots=$(cd "$shots" && pwd)
 export XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=GNOME LIBGL_ALWAYS_SOFTWARE=1
 export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-$(mktemp -d)}"
 prefix=''
+# the light run keeps Zorin's own look (the Mac look is dark); the dark run tests the Mac look
+settings="${XDG_CONFIG_HOME:-$HOME/.config}/aiworkspace/settings"
+mkdir -p "$(dirname "$settings")"
+touch "$settings"
+sed -i '/^maclook=/d' "$settings"
 if [ -n "${AIW_TEST_DARK:-}" ]; then
     prefix='dark-'
     gsettings set org.gnome.desktop.interface color-scheme prefer-dark
+    echo 'maclook=on' >>"$settings"
 else
     gsettings reset org.gnome.desktop.interface color-scheme
+    echo 'maclook=off' >>"$settings"
 fi
 # a GNOME Shell from an earlier run must be gone first (it owns the org.gnome.Shell name until it exits)
 for _ in $(seq 1 30); do
@@ -279,6 +286,57 @@ shot 18-macbar-own.png
 [[ $(ev "!!$ext._macbar._bar") == *"'true'"* ]] || fail 'the macOS-style bar did not appear without a GNOME top bar'
 ev "Main.layoutManager.panelBox.show(); $ext.setSetting('macbar', 'off'); $ext.setSetting('macbar', 'on'); 'ok'" >/dev/null
 sleep 0.8
+
+# 16) the Mac dock: at the bottom, icons zoom under the pointer, off and on again
+# shellcheck disable=SC2016  # JavaScript, not shell
+[[ $(ev "!!$ext._dock && $ext._dock.actor.get_n_children() > 3") == *"'true'"* ]] || fail 'no Mac dock'
+[[ $(ev "const b = $ext._dock.actor, m = Main.layoutManager.primaryMonitor, [, y] = b.get_transformed_position();
+    m.y + m.height - (y + b.height) < 20") == *"'true'"* ]] || fail 'the dock is not at the bottom'
+shot 21-dock.png
+ev "const C = imports.gi.Clutter; globalThis._aiwPtr ??= C.get_default_backend().get_default_seat()
+    .create_virtual_device(C.InputDeviceType.POINTER_DEVICE);
+    const b = $ext._dock.actor, [x, y] = b.get_transformed_position();
+    _aiwPtr.notify_absolute_motion(GLib.get_monotonic_time(), x + b.width * 0.35, y + b.height / 2); 'ok'" >/dev/null
+sleep 1
+shot 22-dock-zoom.png
+[[ $(ev "$ext._dock._items.some(i => i.icon.scale_x > 1.2)") == *"'true'"* ]] || fail 'the dock icons did not zoom'
+ev "_aiwPtr.notify_absolute_motion(GLib.get_monotonic_time(), 400, 300); 'ok'" >/dev/null
+claude Set macdock off
+sleep 0.5
+[[ $(ev "!!$ext._dock") == *"'false'"* ]] || fail 'the dock did not go away when turned off'
+claude Set macdock on
+sleep 0.5
+[[ $(ev "!!$ext._dock") == *"'true'"* ]] || fail 'the dock did not come back'
+# the panel sits above the dock, with things to try
+ev "$ext.newConversation(); $ext.show(false); 'ok'" >/dev/null
+sleep 1.2
+shot 23-panel-examples.png
+[[ $(ev "$ext._examples.visible") == *"'true'"* ]] || fail 'no example questions in a new conversation'
+ev "$ext.hide(); 'ok'" >/dev/null
+sleep 0.5
+
+# 17) the Mac look (dark run): the Mac theme for apps, then Zorin's look back when it's off
+if [ -n "${AIW_TEST_DARK:-}" ] && [ -f "${XDG_DATA_HOME:-$HOME/.local/share}/themes/WhiteSur-Dark/index.theme" ]; then
+    [[ $(sleep 0.5; gsettings get org.gnome.desktop.interface gtk-theme) == *WhiteSur-Dark* ]] || fail 'the Mac look is not on'
+    grep -q 'AI Workspace Mac look' "${XDG_CONFIG_HOME:-$HOME/.config}/gtk-4.0/gtk.css" ||
+        fail 'GTK 4 apps do not get the Mac look'
+    gjs -m "$here/gtk-test.js" 4 >/dev/null 2>&1 &
+    app=$!
+    sleep 3
+    shot 24-mac-look-app.png
+    kill "$app" 2>/dev/null
+    wait "$app" 2>/dev/null
+    claude Set maclook off
+    sleep 0.5
+    [[ $(sleep 0.5; gsettings get org.gnome.desktop.interface gtk-theme) != *WhiteSur* ]] || fail 'the look from before did not come back'
+    grep -q 'AI Workspace Mac look' "${XDG_CONFIG_HOME:-$HOME/.config}/gtk-4.0/gtk.css" &&
+        fail 'the Mac look stayed in GTK 4 apps'
+    claude Set maclook on
+    sleep 0.5
+    [[ $(sleep 0.5; gsettings get org.gnome.desktop.interface gtk-theme) == *WhiteSur-Dark* ]] || fail 'the Mac look did not come back on'
+elif [ -n "${AIW_TEST_DARK:-}" ]; then
+    echo 'note: the Mac look files are not installed here; skipped its check'
+fi
 
 # 15) the welcome tour, step by step
 gdbus call --session --dest org.aiworkspace.Claude --object-path /org/aiworkspace/Claude \
