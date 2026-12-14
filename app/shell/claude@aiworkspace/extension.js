@@ -122,7 +122,7 @@ class TasteToggle extends QuickMenuToggle {
             ? new Gio.FileIcon({file: Gio.File.new_for_path(SYMBOLIC)}) : new Gio.ThemedIcon({name: 'starred-symbolic'});
         super._init({title: "4lii's Taste", gicon, toggleMode: true});
         this._ext = ext;
-        this.menu.setHeader(gicon, "4lii's Taste", 'Claude in the desktop · Claude در دسکتاپ');
+        this.menu.setHeader(gicon, "4lii's Taste", 'Claude in the desktop');
         this.connect('clicked', () => ext.setSetting('enabled', this.checked ? 'on' : 'off'));
 
         this._switches = {};
@@ -160,8 +160,7 @@ class TasteToggle extends QuickMenuToggle {
         const conf = this._ext.conf;
         const flags = this._ext.flags;
         this.checked = conf.enabled === 'on';
-        this.subtitle = conf.enabled !== 'on' ? 'Off' : conf.wake === 'on' && flags.can_wake !== false
-            ? 'Hold ⊞ · "Hey Claude"' : 'Hold ⊞';
+        this.subtitle = conf.enabled === 'on' ? 'On' : 'Off';
         for (const [key, item] of Object.entries(this._switches)) item.setToggleState(conf[key] === 'on');
         for (const [key, row] of Object.entries(this._choices)) {
             row.setValue(conf[key]);
