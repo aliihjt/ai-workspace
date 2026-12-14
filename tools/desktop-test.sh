@@ -161,25 +161,37 @@ sleep 1.2
 ev 'Main.overview.hide(); Main.extensionManager.lookup("claude@aiworkspace").stateObj.setSetting("smartmenu", "on"); "ok"' >/dev/null
 sleep 1
 
-# 6) 4lii's Taste in the top-right system menu: the tile, its menu, and a switch that saves
-taste='Main.extensionManager.lookup("claude@aiworkspace").stateObj._taste.toggle'
-ev 'Main.panel.statusArea.quickSettings.menu.open(); "ok"' >/dev/null
-sleep 1
-shot 6-system-menu.png
-ev "$taste.menu.open(); 'ok'" >/dev/null
-sleep 1
-shot 7-4liis-taste.png
-[[ $(ev 'Main.layoutManager.uiGroup.get_children().filter(a => a.constructor.name === "St_DrawingArea" && a.visible).length') == *'"0"'* ]] &&
-    fail 'no rainbow edge on the open menu'
+ext='Main.extensionManager.lookup("claude@aiworkspace").stateObj'
+# 6) 4lii's Taste: its own settings window (Settings › 4lii's Taste), no longer a tile in the top-right menu
 # shellcheck disable=SC2016  # JavaScript, not shell
-ev "const subs = $taste.menu._getMenuItems().filter(i => i.menu && i.setSubmenuShown);
-    subs[1].setSubmenuShown(true); subs.length + ' groups'"
-sleep 1
-shot 8-4liis-taste-voice.png
-ev "$taste._switches.glow.toggle(); 'ok'" >/dev/null
+[[ $(ev 'let n = 0; const walk = a => { if (typeof a.title === "string" && a.title.includes("Taste")) n++;
+    a.get_children?.().forEach(walk); }; walk(Main.panel.statusArea.quickSettings.menu.box); `${n}`') == *'"0"'* ]] ||
+    fail "4lii's Taste is still in the top-right menu"
+# the settings window is a separate app the desktop starts: give it the screen this test runs on
+gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus \
+    --method org.freedesktop.DBus.UpdateActivationEnvironment \
+    "{'XDG_RUNTIME_DIR': '$XDG_RUNTIME_DIR', 'WAYLAND_DISPLAY': 'wayland-0', 'XDG_SESSION_TYPE': 'wayland',
+      'HOME': '$HOME', 'XDG_CONFIG_HOME': '${XDG_CONFIG_HOME:-$HOME/.config}',
+      'XDG_DATA_HOME': '${XDG_DATA_HOME:-$HOME/.local/share}'}" >/dev/null
+ev "$ext.openTaste(); 'ok'" >/dev/null
+for _ in $(seq 1 30); do
+    [[ $(ev 'global.get_window_actors().some(a => a.meta_window.title?.includes("Taste"))') == *"'true'"* ]] && break
+    sleep 1
+done
+sleep 2
+shot 7-4liis-taste.png
+[[ $(ev 'global.get_window_actors().some(a => a.meta_window.title?.includes("Taste"))') == *"'true'"* ]] ||
+    fail "the 4lii's Taste window did not open"
+# a change from the window (D-Bus Set) is saved and applied at once
+claude Set glow off
 sleep 0.5
 grep -q '^glow=off' "${XDG_CONFIG_HOME:-$HOME/.config}/aiworkspace/settings" || fail "4lii's Taste did not save a setting"
-ev "$taste._switches.glow.toggle(); Main.panel.statusArea.quickSettings.menu.close(); 'ok'" >/dev/null
+[[ $(ev "$ext.conf.glow") == *off* ]] || fail "4lii's Taste did not apply a setting"
+claude Set glow on
+[[ $(gdbus call --session --dest org.aiworkspace.Claude --object-path /org/aiworkspace/Claude \
+    --method org.aiworkspace.Claude.Flags) == *'{'* ]] || fail 'no voice flags for the settings window'
+ev 'global.get_window_actors().forEach(a => a.meta_window.title?.includes("Taste") &&
+    a.meta_window.delete(global.get_current_time())); "ok"' >/dev/null
 sleep 1
 
 # 7) selected text goes with the next question (a chip shows it)
@@ -219,7 +231,6 @@ shot 13-reminder.png
 sleep 4
 
 # 11) Claude working in the background (panel closed): soft rainbow at the screen edges
-ext='Main.extensionManager.lookup("claude@aiworkspace").stateObj'
 ev "$ext._setState('thinking'); 'ok'" >/dev/null
 sleep 1.5
 shot 14-claude-working.png
@@ -230,13 +241,18 @@ sleep 0.5
 [[ $(ev "$ext._workGlow.visible") == *"'false'"* ]] || fail 'the glow stayed after Claude finished'
 
 # 12) the rainbow on accent colours: switched-on tiles, switches and sliders in the system menu
+# (one tile is switched on for the picture: Dark Style)
+# shellcheck disable=SC2016  # JavaScript, not shell
+ev 'const walk = a => [a, ...(a.get_children?.() ?? []).flatMap(walk)];
+    globalThis._aiwTile = walk(Main.panel.statusArea.quickSettings.menu.box).find(a => a.title === "Dark Style");
+    if (globalThis._aiwTile) { globalThis._aiwWas = _aiwTile.checked; _aiwTile.checked = true; } "ok"' >/dev/null
 ev 'Main.panel.statusArea.quickSettings.menu.open(); "ok"' >/dev/null
 sleep 1.5
 shot 15-rainbow-accents.png
 # shellcheck disable=SC2016  # JavaScript, not shell
 [[ $(ev 'let n = 0; const walk = a => { if (a.get_style?.()?.includes("background-gradient-start")) n++; a.get_children().forEach(walk); };
     walk(Main.panel.statusArea.quickSettings.menu.box); `${n}`') != *'"0"'* ]] || fail 'no rainbow on the switched-on tiles'
-ev 'Main.panel.statusArea.quickSettings.menu.close(); "ok"' >/dev/null
+ev 'Main.panel.statusArea.quickSettings.menu.close(); if (globalThis._aiwTile) _aiwTile.checked = _aiwWas; "ok"' >/dev/null
 sleep 0.8
 
 # 13) the rainbow in apps (GTK 4 and GTK 3)

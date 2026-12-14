@@ -15,8 +15,9 @@
   (stdlib only; Claude Code stream-json with --permission-prompt-tool stdio; offline voice with sherpa-onnx Whisper).
   Also: "Hey Claude" (offline keyword spotter, app/assistant/wake-words.txt), talking back (Piper fa/en), and a
   screen picture (~/AI/.screen/now.png) offered to Claude. All options live in "4lii's Taste" (owner's name for it),
-  a Quick Settings tile in the top-right system menu (grouped submenus); settings file ~/.config/aiworkspace/settings,
-  also `aiw set`. More: Whisper small for Persian ("Hearing: Accurate"), selected text (PRIMARY) and right-click files
+  the extension's own settings window (prefs.js, libadwaita; options in taste.js), listed with the Settings apps
+  (aiworkspace-taste.desktop › `aiw taste`) — NOT in the top-right menu (the owner's choice); it talks to the
+  extension over D-Bus (Set / Action / Flags); settings file ~/.config/aiworkspace/settings, also `aiw set`. More: Whisper small for Persian ("Hearing: Accurate"), selected text (PRIMARY) and right-click files
   (app/nautilus/Ask Claude) as context, reminders (`aiw remind`, persistent systemd user timers), memory
   (~/AI/memory.md in the system prompt), quick actions (--allowedTools list in assistant.py), panel history
   ($DATA/history.json), an in-shell search provider ("Ask Claude: …"), and the rainbow (owner's wish): RainbowLayer

@@ -15,8 +15,9 @@ import Cairo from 'cairo';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
-import {QuickMenuToggle, SystemIndicator} from 'resource:///org/gnome/shell/ui/quickSettings.js';
 import {Extension, InjectionManager} from 'resource:///org/gnome/shell/extensions/extension.js';
+
+import {CHOICES, readSettings, validValue, writeSettings} from './taste.js';
 
 const HOLD_MS = 550;          // how long the Windows key must be held ("normal" in 4lii's Taste)
 const HOLD_TIMES = {short: 350, normal: HOLD_MS, long: 900};
@@ -36,6 +37,9 @@ const DBUS_XML = `<node>
     <method name="AskAbout"><arg type="as" direction="in" name="paths"/></method>
     <method name="Remind"><arg type="s" direction="in" name="text"/></method>
     <method name="Welcome"/>
+    <method name="Set"><arg type="s" direction="in" name="key"/><arg type="s" direction="in" name="value"/></method>
+    <method name="Action"><arg type="s" direction="in" name="name"/></method>
+    <method name="Flags"><arg type="s" direction="out" name="json"/></method>
     <property name="Visible" type="b" access="read"/>
   </interface>
 </node>`;
@@ -45,7 +49,6 @@ const HELPER = GLib.build_filenamev([DATA, 'app', 'assistant', 'assistant.py']);
 const VOICE_BIN = GLib.build_filenamev([DATA, 'voice', 'sherpa', 'bin', 'sherpa-onnx-offline']);
 const LOGO = GLib.build_filenamev([DATA, 'app', 'assets', 'ai-workspace.svg']);
 const SYMBOLIC = GLib.build_filenamev([DATA, 'app', 'assets', 'claude-symbolic.svg']);
-const SETTINGS_FILE = GLib.build_filenamev([GLib.get_user_config_dir(), 'aiworkspace', 'settings']);
 const AIW = GLib.build_filenamev([GLib.get_home_dir(), '.local', 'bin', 'aiw']);
 const HISTORY_FILE = GLib.build_filenamev([DATA, 'history.json']);
 const WELCOME_DONE = GLib.build_filenamev([DATA, 'welcome-done']);
@@ -53,185 +56,6 @@ const CREDENTIALS = GLib.build_filenamev([GLib.get_home_dir(), '.claude', '.cred
 const ASK_DESKTOP = GLib.build_filenamev([GLib.get_user_data_dir(), 'applications', 'aiworkspace-ask.desktop']);
 const NAUTILUS_SCRIPT = GLib.build_filenamev([GLib.get_user_data_dir(), 'nautilus', 'scripts', 'Ask Claude']);
 const NAUTILUS_SOURCE = GLib.build_filenamev([DATA, 'app', 'nautilus', 'Ask Claude']);
-
-// "4lii's Taste": every setting, shared with the assistant and `aiw set` (one "key=value" per line)
-const DEFAULTS = {
-    enabled: 'on', hold: 'on', wake: 'on', speak: 'on', screen: 'on', glow: 'on', autolisten: 'on',
-    selection: 'on', memory: 'on', files: 'on', history: 'on', search: 'on', aiindicator: 'on',
-    rainbowmenus: 'on', rainbowwork: 'on', rainbowaccent: 'on', rainbowapps: 'on', macbar: 'on', smartmenu: 'on',
-    holdtime: 'normal', voice: 'auto', answers: 'short', hearing: 'accurate', hearlang: 'auto', rainbowmotion: 'gentle',
-    access: 'smart',
-};
-const CHOICES = {
-    holdtime: [['short', 'Short'], ['normal', 'Normal'], ['long', 'Long']],
-    voice: [['auto', 'Automatic'], ['fa', 'Persian · فارسی'], ['en', 'English']],
-    answers: [['short', 'Short'], ['detailed', 'Detailed']],
-    hearing: [['accurate', 'Accurate'], ['fast', 'Fast']],
-    hearlang: [['auto', 'Automatic'], ['fa', 'Persian · فارسی'], ['en', 'English']],
-    rainbowmotion: [['gentle', 'Gentle'], ['lively', 'Lively'], ['active', 'Only when Claude works']],
-    access: [['smart', 'Smart'], ['ask', 'Ask first'], ['full', 'Full access']],
-};
-
-function readSettings() {
-    const conf = {...DEFAULTS};
-    try {
-        const [ok, bytes] = GLib.file_get_contents(SETTINGS_FILE);
-        if (ok) {
-            for (const line of new TextDecoder().decode(bytes).split('\n')) {
-                const i = line.indexOf('=');
-                if (i < 0) continue;
-                const key = line.slice(0, i).trim();
-                const value = line.slice(i + 1).trim().toLowerCase();
-                if (key in DEFAULTS) conf[key] = ['off', '0', 'no', 'false'].includes(value) ? 'off' : value;
-            }
-        }
-    } catch {}
-    for (const [key, options] of Object.entries(CHOICES)) {
-        if (!options.some(([v]) => v === conf[key])) conf[key] = DEFAULTS[key];
-    }
-    return conf;
-}
-
-function writeSettings(conf) {
-    GLib.mkdir_with_parents(GLib.path_get_dirname(SETTINGS_FILE), 0o700);
-    const text = Object.entries(conf).map(([k, v]) => `${k}=${v}`).join('\n') + '\n';
-    GLib.file_set_contents(SETTINGS_FILE, text);
-}
-
-// A switch row that stays in the open menu (GNOME's own closes the menu)
-const StaySwitch = GObject.registerClass(
-class StaySwitch extends PopupMenu.PopupSwitchMenuItem {
-    activate(_event) {
-        if (this._switch.mapped) this.toggle();
-    }
-});
-
-// A row that shows a value and moves to the next one when clicked: "Hold time    Normal"
-const ChoiceRow = GObject.registerClass(
-class ChoiceRow extends PopupMenu.PopupBaseMenuItem {
-    _init(label, options, onPick) {
-        super._init();
-        this._options = options;
-        this._onPick = onPick;
-        this.add_child(new St.Label({text: label, x_expand: true, y_align: Clutter.ActorAlign.CENTER}));
-        this._value = new St.Label({style_class: 'aiw-choice-value', y_align: Clutter.ActorAlign.CENTER});
-        this.add_child(this._value);
-    }
-
-    setValue(value) {
-        this._current = value;
-        this._value.text = (this._options.find(([v]) => v === value) || this._options[0])[1];
-    }
-
-    activate(_event) {
-        const i = this._options.findIndex(([v]) => v === this._current);
-        const next = this._options[(i + 1) % this._options.length][0];
-        this.setValue(next);
-        this._onPick(next);
-    }
-});
-
-// The "4lii's Taste" tile in the top-right system menu (next to Wi-Fi and Bluetooth)
-const TasteToggle = GObject.registerClass(
-class TasteToggle extends QuickMenuToggle {
-    _init(ext) {
-        const gicon = Gio.File.new_for_path(SYMBOLIC).query_exists(null)
-            ? new Gio.FileIcon({file: Gio.File.new_for_path(SYMBOLIC)}) : new Gio.ThemedIcon({name: 'starred-symbolic'});
-        super._init({title: "4lii's Taste", gicon, toggleMode: true});
-        this._ext = ext;
-        this.menu.setHeader(gicon, "4lii's Taste", 'Claude in the desktop');
-        this.connect('clicked', () => ext.setSetting('enabled', this.checked ? 'on' : 'off'));
-
-        this._switches = {};
-        this._choices = {};
-        // the options in four groups that fold open, so the menu stays short
-        const group = (title, icon) => {
-            const sub = new PopupMenu.PopupSubMenuMenuItem(title, true);
-            sub.icon.icon_name = icon;
-            this.menu.addMenuItem(sub);
-            return sub.menu;
-        };
-        const sw = (menu, key, label) => {
-            const item = new StaySwitch(label, false);
-            item.connect('toggled', (_i, state) => ext.setSetting(key, state ? 'on' : 'off'));
-            menu.addMenuItem(item);
-            this._switches[key] = item;
-        };
-        const choice = (menu, key, label) => {
-            const row = new ChoiceRow(label, CHOICES[key], value => ext.setSetting(key, value));
-            menu.addMenuItem(row);
-            this._choices[key] = row;
-        };
-        const calling = group('Calling Claude', 'input-keyboard-symbolic');
-        sw(calling, 'hold', 'Hold the Windows key');
-        choice(calling, 'holdtime', 'Hold time');
-        sw(calling, 'wake', 'Say "Hey Claude"');
-        sw(calling, 'search', 'Search from the menu');
-        sw(calling, 'files', 'Right-click a file');
-
-        const voice = group('Voice', 'audio-input-microphone-symbolic');
-        sw(voice, 'autolisten', 'Listen when it opens');
-        choice(voice, 'hearing', 'Hearing');
-        choice(voice, 'hearlang', 'I speak');
-        sw(voice, 'speak', 'Talk back');
-        choice(voice, 'voice', "Claude's voice");
-
-        const uses = group('What Claude can use', 'view-reveal-symbolic');
-        sw(uses, 'screen', 'See the screen');
-        sw(uses, 'selection', 'Selected text');
-        sw(uses, 'memory', 'Remember me');
-        choice(uses, 'access', 'Claude\u2019s freedom');
-        choice(uses, 'answers', 'Answers');
-
-        const rainbow = group('Rainbow · رنگین‌کمان', 'weather-clear-symbolic');
-        sw(rainbow, 'glow', 'Glowing edges on the panel');
-        sw(rainbow, 'rainbowmenus', 'Menus and notifications');
-        sw(rainbow, 'rainbowwork', 'Screen edges while Claude works');
-        sw(rainbow, 'rainbowaccent', 'Buttons, switches and sliders');
-        sw(rainbow, 'rainbowapps', 'In apps too');
-        choice(rainbow, 'rainbowmotion', 'Motion');
-
-        const panel = group('Look and panel', 'view-paged-symbolic');
-        sw(panel, 'aiindicator', 'Show AI in the top bar');
-        sw(panel, 'smartmenu', 'Smart menu (tap the Windows key)');
-        sw(panel, 'macbar', 'Top bar like macOS');
-        sw(panel, 'history', 'Keep history');
-
-        this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
-        this.menu.addAction('Welcome tour · آشنایی', () => ext.startTour());
-        this.menu.addAction('New conversation · گفتگوی تازه', () => ext.newConversation());
-        this.menu.addAction('Clear history', () => ext.clearHistory());
-        this.menu.addAction('Forget what Claude remembers', () => ext.forgetMemory());
-        this.menu.addAction('Update AI Workspace', () => ext.runAiw(['update']));
-        this.sync();
-    }
-
-    sync() {
-        const conf = this._ext.conf;
-        const flags = this._ext.flags;
-        this.checked = conf.enabled === 'on';
-        this.subtitle = conf.enabled === 'on' ? 'On' : 'Off';
-        for (const [key, item] of Object.entries(this._switches)) item.setToggleState(conf[key] === 'on');
-        for (const [key, row] of Object.entries(this._choices)) {
-            row.setValue(conf[key]);
-            row._value.set_style(`color: ${this._ext.accent};`);
-        }
-        // voice parts that aren't installed can't be turned on
-        const off = (key, missing) => {
-            this._switches[key].setSensitive(!missing);
-            if (missing) this._switches[key].setToggleState(false);
-        };
-        off('wake', flags.can_wake === false);
-        off('speak', flags.can_speak === false);
-        off('autolisten', flags.voice === false);
-        this._choices.voice.setSensitive(flags.can_speak !== false);
-        this._choices.hearing.setSensitive(flags.accurate !== false && flags.voice !== false);
-        this._choices.hearlang.setSensitive(flags.voice !== false);
-        this.menu._getMenuItems().forEach(item => {
-            if (item instanceof PopupMenu.PopupSubMenuMenuItem) item.visible = conf.enabled === 'on';
-        });
-    }
-});
 
 // "Ask Claude: …" as a result when searching (Activities and menus that show GNOME's search results)
 class ClaudeSearchProvider {
@@ -275,20 +99,6 @@ class ClaudeSearchProvider {
         this._ext.askLater(terms.join(' '));
     }
 }
-
-const TasteIndicator = GObject.registerClass(
-class TasteIndicator extends SystemIndicator {
-    _init(ext) {
-        super._init();
-        this.toggle = new TasteToggle(ext);
-        this.quickSettingsItems.push(this.toggle);
-    }
-
-    destroy() {
-        this.quickSettingsItems.forEach(item => item.destroy());
-        super.destroy();
-    }
-});
 
 // ------------------------------------------------------------------ the glow around the screen
 
@@ -1041,7 +851,9 @@ class MacBar {
         const tracker = Shell.WindowTracker.get_default();
         const update = () => {
             const app = tracker.focus_app;
-            label.text = app ? app.get_name() : 'Desktop';
+            // the settings window runs inside GNOME's "Extensions" helper: show it by its own name
+            const title = global.display.focus_window?.get_title?.() ?? '';
+            label.text = title === "4lii's Taste" ? title : app ? app.get_name() : 'Desktop';
             button._app = app;
         };
         this._ids.push([tracker, tracker.connect('notify::focus-app', update)]);
@@ -1149,8 +961,6 @@ export default class ClaudeExtension extends Extension {
         this._nameId = Gio.bus_own_name_on_connection(Gio.DBus.session, 'org.aiworkspace.Claude',
             Gio.BusNameOwnerFlags.REPLACE, null, null);
 
-        this._taste = new TasteIndicator(this);
-        Main.panel.statusArea.quickSettings.addExternalIndicator(this._taste);
         this._startRainbow();
         this._macbar = new MacBar(this);
         this._syncMacBar();
@@ -1247,7 +1057,6 @@ export default class ClaudeExtension extends Extension {
             } catch {}
         }
         if (_root === undefined || this.conf.rainbowaccent !== 'on') this._styled?.clear();
-        this._taste?.toggle.sync();
     }
 
     _syncAppsRainbow() {
@@ -1433,8 +1242,8 @@ export default class ClaudeExtension extends Extension {
                 return button;
             };
             this._setTour(4, 'Your taste · سلیقهٔ تو',
-                'Tap to change. All of this is also in the top-right menu › 4lii’s Taste.\n' +
-                'برای تغییر بزن. همه‌اش در منوی بالا سمت راست › 4lii’s Taste هم هست.',
+                'Tap to change. Everything else is in Settings › 4lii’s Taste (in the apps menu).\n' +
+                'برای تغییر بزن. بقیه در تنظیمات › 4lii’s Taste است (در منوی برنامه‌ها).',
                 ['Next · بعدی', next], null,
                 [pick('speak', 'Talk back'), pick('voice', 'Claude’s voice'), pick('answers', 'Answers'),
                     pick('rainbowmotion', 'Rainbow')]);
@@ -1442,7 +1251,7 @@ export default class ClaudeExtension extends Extension {
         }
         default:
             this._setTour(5, 'All set ✨ · همه چیز آماده است',
-                'Hold the Windows key or say «Hey Claude» anytime. Everything else is in the top-right menu › ' +
+                'Hold the Windows key or say «Hey Claude» anytime. Everything else is in Settings › ' +
                 '4lii’s Taste.\nهر وقت خواستی دکمهٔ ویندوز را نگه دار یا بگو «Hey Claude».',
                 ['Start using Claude · شروع', () => this._endTour(true)]);
         }
@@ -1502,11 +1311,33 @@ export default class ClaudeExtension extends Extension {
         }
     }
 
+    // 4lii's Taste is a settings window of its own (prefs.js), listed with the other Settings apps
     openTaste() {
-        GLib.timeout_add(GLib.PRIORITY_DEFAULT, 250, () => {
-            this._taste?.toggle.menu.open();
-            return GLib.SOURCE_REMOVE;
-        });
+        try {
+            this.openPreferences();
+        } catch (e) {
+            Main.notify("4lii's Taste", `Could not open: ${e.message}`);
+        }
+    }
+
+    // D-Bus, from the settings window: change one setting, run one of its buttons, which voice parts exist
+    Set(key, value) {
+        if (validValue(key, value) && this.conf[key] !== value) this.setSetting(key, value);
+    }
+
+    Action(name) {
+        const actions = {
+            tour: () => this.startTour(),
+            new: () => this.newConversation(),
+            clearhistory: () => this.clearHistory(),
+            forget: () => this.forgetMemory(),
+            update: () => this.runAiw(['update']),
+        };
+        actions[name]?.();
+    }
+
+    Flags() {
+        return JSON.stringify(this._flags ?? {});
     }
 
     _stopRainbow() {
@@ -1564,7 +1395,6 @@ export default class ClaudeExtension extends Extension {
             if (value === 'on') this._glow.start();
             else this._glow.stop();
         }
-        this._taste?.toggle.sync();
     }
 
     newConversation() {
@@ -1651,8 +1481,6 @@ export default class ClaudeExtension extends Extension {
         this._stopRainbow();
         if (this._search) Main.overview.searchController.removeProvider(this._search);
         this._search = null;
-        this._taste?.destroy();
-        this._taste = null;
         if (this._poll) GLib.source_remove(this._poll);
         this._poll = 0;
         this._giveBackWindowsKey();
@@ -1708,7 +1536,6 @@ export default class ClaudeExtension extends Extension {
 
     Restart() {  // `aiw set …` changed a setting
         this.conf = readSettings();
-        this._taste?.toggle.sync();
         this._stopHelper();
         this._restarts = 0;
         this._startHelper();
@@ -1967,7 +1794,6 @@ export default class ClaudeExtension extends Extension {
         this._macbar?.setLight(!dark);
         this._smart?.setLight(!dark);
         this._updateMic();
-        this._taste?.toggle.sync();
     }
 
     _updateMic() {
@@ -2249,8 +2075,7 @@ export default class ClaudeExtension extends Extension {
         case 'ready':
             this._flags = msg;
             this._updateMic();
-            this._taste?.toggle.sync();
-            break;
+                break;
         case 'wake':
             if (this.conf.enabled !== 'on') break;
             if (this._tourOn && this._tourAt === 3) {

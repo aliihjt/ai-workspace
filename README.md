@@ -25,7 +25,7 @@
   sliders, main buttons) turns into a moving rainbow, in apps too, and the screen edges glow softly while Claude works in the background.
 - 🔎 **Search**: type a question in the search (Activities) and choose **Ask Claude**.
 - 🎙️ **All voice works on your PC**: hearing (an accurate model for Persian), speaking and "Hey Claude" run offline (no Google, no cloud).
-- ⚙️ **4lii's Taste**: every option in the top-right system menu, next to Wi-Fi and Bluetooth.
+- ⚙️ **4lii's Taste**: every option in its own settings window, with the other Settings apps (apps menu › Settings › **4lii's Taste**).
 - 💬 **Claude app**: Claude in its own window, without tabs or address bar.
 - 🇮🇷 **Persian ready**: Persian keyboard (switch with **Super+Space**) and the Vazirmatn font.
 - 🔄 **Updates itself** every day and after every log-in. Claude Code updates with it.
@@ -74,7 +74,7 @@ Click the power icon › **Log Out**, then log in again. This turns on Claude in
 | Ask Claude to do something | **Hold the Windows key**, then talk or type (or **Ctrl+Alt+A**) |
 | Ask without touching anything | say **"Hey Claude"** |
 | Stop talking / close | **Esc**, or click outside |
-| Change how Claude works | top-right system menu › **4lii's Taste** (the arrow opens all options) |
+| Change how Claude works | apps menu › **4lii's Taste** (or search "Taste", or the ✦ menu at the top left) |
 | Chat with Claude | **Claude** on the Desktop or in the app menu |
 | Type in Persian | **Super+Space** switches the keyboard |
 | Update now | app menu › **AI Workspace update** |
@@ -82,7 +82,7 @@ Click the power icon › **Log Out**, then log in again. This turns on Claude in
 | Remove AI Workspace | app menu › **Undo AI Workspace** |
 
 ## ⚙️ 4lii's Taste
-Open the top-right system menu (where Wi-Fi and the battery are) › **4lii's Taste**. The tile turns Claude on or off; the arrow opens every option:
+Open the apps menu and click **4lii's Taste** (it is with the Settings apps; you can also search "Taste", or use the ✦ menu at the top left, or type `aiw taste`). It looks like GNOME's own Settings, with three tabs: **Claude** (on/off, calling Claude, voice), **Privacy** (what Claude can use) and **Look** (rainbow, top bar). Changes work at once:
 
 The options are in five groups that fold open:
 
@@ -144,7 +144,7 @@ Reminders in a terminal: `aiw remind --in 10m "tea"`, `aiw remind --at "17:30" "
 | The assistant behind it | [`app/assistant/assistant.py`](app/assistant/assistant.py): talks to Claude Code (stream-json, with your Allow / Don't allow) and listens to the microphone |
 | Voice | [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) from GitHub, in `~/.local/share/aiworkspace/voice`: Whisper *base* (hearing), Piper voices *fa_IR amir* and *en_US amy* (talking), a keyword spotter with [`wake-words.txt`](app/assistant/wake-words.txt) ("Hey Claude"). All offline. |
 | Screen | When Claude opens, a picture of the screen is saved to `~/AI/.screen/now.png` (replaced each time). It leaves your PC only if Claude looks at it for a question about the screen. |
-| 4lii's Taste | the system-menu tile in the extension; settings in `~/.config/aiworkspace/settings` |
+| 4lii's Taste | the extension's settings window (`prefs.js`, options in `taste.js`); settings in `~/.config/aiworkspace/settings` |
 | Claude chat window | A Chromium-type browser's app window if you have one, otherwise a separate Firefox profile with its toolbars hidden |
 | Daily updates | a systemd user timer, `aiworkspace-update.timer` |
 | Build | Every push runs the full setup on Ubuntu 24.04 (Zorin OS 18's base), checks the voice, and tests the desktop part on a real GNOME Shell with pictures (Actions › run › **screenshots**). `main` publishes `AI-Workspace.tar.gz`. |

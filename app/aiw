@@ -92,6 +92,10 @@ case "$cmd" in
         done
         exec x-terminal-emulator -e "$LOCALBIN/claude"
         ;;
+    taste)
+        # 4lii's Taste: the settings window (the extension's preferences)
+        gnome-extensions prefs claude@aiworkspace 2>/dev/null || echo 'Log out and in once first.'
+        ;;
     welcome)
         gdbus call --session --dest org.aiworkspace.Claude --object-path /org/aiworkspace/Claude \
             --method org.aiworkspace.Claude.Welcome >/dev/null 2>&1 || echo 'Log out and in once first.'
@@ -149,7 +153,7 @@ case "$cmd" in
     set)
         key="${1:-}"
         value="${2:-}"
-        usage="Usage: aiw set KEY VALUE   (the same settings as 4lii's Taste in the top-right menu)
+        usage="Usage: aiw set KEY VALUE   (the same settings as the 4lii's Taste window)
   enabled|hold|wake|autolisten|speak|screen|glow|selection|memory|aiindicator|files|history|search|rainbowmenus|rainbowwork|rainbowaccent|rainbowapps|macbar|smartmenu  on|off
   rainbowmotion  gentle|lively|active   access  smart|ask|full (Claude's freedom)
   holdtime  short|normal|long   voice|hearlang  auto|fa|en   hearing  accurate|fast   answers  short|detailed"
@@ -204,6 +208,7 @@ aiw show        open Claude in the desktop (same as holding the Windows key)
 aiw ask         ask Claude in this terminal
 aiw claude      open Claude in its own window
 aiw login       sign in to Claude          aiw welcome     the welcome tour again
+aiw taste       open 4lii's Taste (all settings)
 aiw set KEY VALUE   change a 4lii's Taste setting (aiw set with nothing after it lists them)
 aiw remind --in 10m "text"  |  --at "17:30" "text"  |  --cancel ID      aiw reminders   list them
 aiw undo        remove AI Workspace from this PC (keeps your AI folder)
