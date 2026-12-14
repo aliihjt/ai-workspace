@@ -285,12 +285,17 @@ class ContextTest(unittest.TestCase):
         self.h.send(type="files", paths=["/home/x/report.pdf"])
         self.assertEqual(self.ask("summarize it"), "You chose a file.")
 
-    def test_quick_actions_follow_the_setting(self):
-        tools = self.ask("which tools")
+    def test_freedom_follows_the_setting(self):
+        tools = self.ask("which tools")  # "Smart" (the default)
         self.assertIn("Bash(wpctl set-volume:*)", tools)
+        self.assertIn("Write(~/**)", tools)
+        self.assertIn("Bash(flatpak install --user:*)", tools)
         self.assertIn("Bash(aiw remind:*)", tools)
         self.assertIn("Edit(~/AI/memory.md)", tools)
-        self.settings("quick=off\nmemory=off\n")
+        self.assertNotIn("bypassPermissions", self.ask("which mode"))
+        self.settings("access=full\n")
+        self.assertIn("bypassPermissions", self.ask("which mode"))
+        self.settings("access=ask\nmemory=off\n")
         tools = self.ask("which tools")
         self.assertNotIn("wpctl", tools)
         self.assertNotIn("memory.md", tools)

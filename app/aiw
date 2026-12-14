@@ -81,6 +81,21 @@ case "$cmd" in
     claude)
         open_claude
         ;;
+    login)
+        # a terminal with Claude Code, to sign in with /login (the welcome tour opens it)
+        init_ai_folder
+        hint="echo; echo '  Type /login and press Enter, then sign in in the browser.'; echo '  بنویس /login و Enter بزن'; echo; exec '$LOCALBIN/claude'"
+        for t in gnome-terminal kgx ptyxis; do
+            if command -v "$t" >/dev/null; then
+                exec "$t" --title='Sign in to Claude' --working-directory="$AI" -- bash -c "$hint"
+            fi
+        done
+        exec x-terminal-emulator -e "$LOCALBIN/claude"
+        ;;
+    welcome)
+        gdbus call --session --dest org.aiworkspace.Claude --object-path /org/aiworkspace/Claude \
+            --method org.aiworkspace.Claude.Welcome >/dev/null 2>&1 || echo 'Log out and in once first.'
+        ;;
     remind)
         # aiw remind --in 10m "text"   |   aiw remind --at "17:30" "text"   |   aiw remind --cancel ID
         case "${1:-}" in
@@ -135,15 +150,16 @@ case "$cmd" in
         key="${1:-}"
         value="${2:-}"
         usage="Usage: aiw set KEY VALUE   (the same settings as 4lii's Taste in the top-right menu)
-  enabled|hold|wake|autolisten|speak|screen|glow|selection|memory|quick|files|history|search|rainbowmenus|rainbowwork  on|off
-  rainbowmotion  gentle|lively|active
+  enabled|hold|wake|autolisten|speak|screen|glow|selection|memory|aiindicator|files|history|search|rainbowmenus|rainbowwork|rainbowaccent|rainbowapps|macbar|smartmenu  on|off
+  rainbowmotion  gentle|lively|active   access  smart|ask|full (Claude's freedom)
   holdtime  short|normal|long   voice|hearlang  auto|fa|en   hearing  accurate|fast   answers  short|detailed"
         case "$key" in
-            enabled | hold | wake | autolisten | speak | screen | glow | selection | memory | quick | files | history | search | rainbowmenus | rainbowwork)
+            enabled | hold | wake | autolisten | speak | screen | glow | selection | memory | aiindicator | files | history | search | rainbowmenus | rainbowwork | rainbowaccent | rainbowapps | macbar | smartmenu)
                 [[ $value =~ ^(on|off)$ ]] ;;
             holdtime) [[ $value =~ ^(short|normal|long)$ ]] ;;
             voice | hearlang) [[ $value =~ ^(auto|fa|en)$ ]] ;;
             hearing) [[ $value =~ ^(accurate|fast)$ ]] ;;
+            access) [[ $value =~ ^(smart|ask|full)$ ]] ;;
             rainbowmotion) [[ $value =~ ^(gentle|lively|active)$ ]] ;;
             answers) [[ $value =~ ^(short|detailed)$ ]] ;;
             *) false ;;
@@ -165,6 +181,10 @@ case "$cmd" in
         remove_extension
         for f in "$REMINDERS"/aiw-remind-*; do [ -f "$f" ] && remove_reminder "$(basename "$f")"; done
         rm -f "${XDG_DATA_HOME:-$HOME/.local/share}/nautilus/scripts/Ask Claude"
+        for v in gtk-3.0 gtk-4.0; do  # the rainbow in apps
+            css="${XDG_CONFIG_HOME:-$HOME/.config}/$v/gtk.css"
+            [ -f "$css" ] && sed -i "/AI Workspace rainbow/d" "$css"
+        done
         desk=$(desktop_dir)
         rm -f "$desk/aiworkspace-ask.desktop" "$desk/aiworkspace-claude.desktop" "$APPS"/aiworkspace-*.desktop
         update-desktop-database "$APPS" >/dev/null 2>&1
@@ -183,6 +203,7 @@ aiw update      get the newest AI Workspace and Claude Code now
 aiw show        open Claude in the desktop (same as holding the Windows key)
 aiw ask         ask Claude in this terminal
 aiw claude      open Claude in its own window
+aiw login       sign in to Claude          aiw welcome     the welcome tour again
 aiw set KEY VALUE   change a 4lii's Taste setting (aiw set with nothing after it lists them)
 aiw remind --in 10m "text"  |  --at "17:30" "text"  |  --cancel ID      aiw reminders   list them
 aiw undo        remove AI Workspace from this PC (keeps your AI folder)

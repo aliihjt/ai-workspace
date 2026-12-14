@@ -37,7 +37,7 @@ jobs:
         run: |
           sudo apt-get update -q
           sudo apt-get install -y -q dconf-gsettings-backend dconf-cli gnome-settings-daemon-common \
-            gsettings-desktop-schemas xdg-user-dirs desktop-file-utils dbus-x11 gnome-shell espeak-ng
+            gsettings-desktop-schemas xdg-user-dirs desktop-file-utils dbus-x11 gnome-shell espeak-ng gjs
       - name: Run the setup like a person would (Setup.sh), then check it
         run: |
           dbus-run-session -- bash -ec '

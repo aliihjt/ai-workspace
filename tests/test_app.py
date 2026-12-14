@@ -176,12 +176,13 @@ class DesktopTest(unittest.TestCase):
         keys = re.search(r"const DEFAULTS = \{(.*?)\};", js, re.S).group(1)
         names = set(re.findall(r"(\w+): '", keys))
         self.assertEqual(names, {"enabled", "hold", "wake", "speak", "screen", "glow", "autolisten", "selection",
-                                 "memory", "quick", "files", "history", "search",
+                                 "memory", "access", "aiindicator", "files", "history", "search",
                                  "holdtime", "voice", "answers", "hearing", "hearlang",
-                                 "rainbowmenus", "rainbowwork", "rainbowmotion"})
+                                 "rainbowmenus", "rainbowwork", "rainbowmotion", "rainbowaccent", "rainbowapps",
+                                 "macbar", "smartmenu"})
         for name in names:
             self.assertIn(name, aiw)
-        for name in ("enabled", "speak", "wake", "screen", "voice", "answers", "selection", "memory", "quick",
+        for name in ("enabled", "speak", "wake", "screen", "voice", "answers", "selection", "memory", "access",
                      "hearing", "hearlang"):
             self.assertIn(f'"{name}"', py)
         self.assertIn("'aiworkspace', 'settings'", js)

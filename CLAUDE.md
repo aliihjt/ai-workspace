@@ -21,7 +21,13 @@
   (~/AI/memory.md in the system prompt), quick actions (--allowedTools list in assistant.py), panel history
   ($DATA/history.json), an in-shell search provider ("Ask Claude: …"), and the rainbow (owner's wish): RainbowLayer
   draws moving rainbow edges on every shell PopupMenu (InjectionManager on open) and notification banner, plus a
-  background EdgeGlow while Claude works with the panel closed.
+  background EdgeGlow while Claude works with the panel closed; the accent colour as a moving rainbow (shell: inline styles
+  on checked tiles/switches/sliders while menus are open; apps: $DATA/rainbow/gtk.css imported from ~/.config/gtk-{3,4}.0).
+  The Windows key: the extension owns "overlay-key" (others' handlers blocked); a long hold opens Claude on release
+  (only when GNOME reports overlay-key, so Windows+E etc. never open it); a tap opens the SmartMenu, or is re-emitted
+  to Zorin's menu when the smart menu is off. Also: MacBar (top bar like macOS; own bar when Zorin's taskbar is at the
+  bottom), AiIndicator ("AI" in the top bar), the welcome tour ($DATA/welcome-done), and Claude's freedom
+  (access=smart|ask|full; full = --permission-mode bypassPermissions).
   tools/desktop-test.sh tests it on a headless GNOME Shell and takes screenshots.
 - CI runs the whole setup on ubuntu-24.04; only `main` publishes
   releases/download/linux-latest/AI-Workspace.tar.gz, which installed PCs update from daily.
