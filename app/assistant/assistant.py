@@ -193,6 +193,8 @@ class Claude:
         self.last_used = 0.0
         self.counter = 0
         self.screen = None     # (path, time) of the screenshot taken when the panel opened
+        self.clip = None       # text picked from clipboard history
+        self.area = None       # a picture of the part of the screen they chose
         self.spoken = False    # the question was spoken: answer out loud
         self.on_done = None
 
@@ -249,10 +251,15 @@ class Claude:
                 context.append(f"text they had selected when they called you: «{self.selection}»")
             if self.files:
                 context.append("files they chose in the Files app (right-click › Ask Claude): " + ", ".join(self.files))
+            if self.clip:
+                context.append(f"text they copied earlier and picked from their clipboard history: «{self.clip}»")
+            if self.area and os.path.exists(self.area):
+                context.append(f"a picture of the part of the screen they selected is at {self.area}; the question is "
+                               "about it, so look at it with the Read tool first")
             if self.screen and time.time() - self.screen[1] < 600 and os.path.exists(self.screen[0]):
                 context.append(f"a screenshot of their screen from the moment they called you is at {self.screen[0]} "
                                "(look at it with the Read tool only if the question is about what is on the screen)")
-            self.selection = self.files = None  # these belong to this one question
+            self.selection = self.files = self.clip = self.area = None  # these belong to this one question
             if context:
                 text = ("(Context from AI Workspace, not from the person:\n- " + "\n- ".join(context) + ")\n\n" + text)
             self._write({"type": "user", "message": {"role": "user", "content": text},
@@ -998,6 +1005,12 @@ def main():
         elif kind == "selection":
             text = (msg.get("text") or "").strip()
             claude.selection = text[:4000] if conf["selection"] and text else None
+        elif kind == "clip":  # chosen in clipboard history (Windows+V) › ✦
+            text = (msg.get("text") or "").strip()
+            claude.clip = text[:8000] if text else None
+        elif kind == "area":  # Windows+Shift+S: a picture of the part of the screen they chose
+            path = msg.get("path") or ""
+            claude.area = path if os.path.exists(path) else None
         elif kind == "files":
             claude.files = [p for p in msg.get("paths") or [] if isinstance(p, str)][:20] or None
         elif kind == "say":  # a reminder is due: read it out if Claude talks back

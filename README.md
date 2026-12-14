@@ -9,6 +9,9 @@
 - 🖥️ **Mac dock**: your apps in a floating dock at the bottom that zooms under the pointer, with Claude and the Trash. Right-click an app to keep it there or remove it. Zorin's taskbar steps aside while the dock is on.
 - 🌑 **Mac look**: a dark macOS-style theme for your apps and the Mac cursor ([WhiteSur](https://github.com/vinceliuice/WhiteSur-gtk-theme) by Vince Liu).
 - 🙂 **Friendly**: Claude's panel has bigger text, example questions to tap, and a help line; short tips show the first time you use something.
+- 🎛️ **Control Center like macOS**: the top-right menu as big rounded modules: Wi-Fi and Bluetooth, Focus (no pop-ups), Dark Style, Display and Sound sliders, and Claude. **More controls…** opens GNOME's full menu.
+- 📋 **Clipboard history**: **Windows+V** shows the last 30 things you copied. Enter pastes; ✦ asks Claude about it. Kept in memory only: gone when you lock or log out.
+- ⬚ **Ask about part of the screen**: **Windows+Shift+S**, drag a box around anything, and Claude opens with a picture of it.
 - 🍎 **Top bar like macOS**: a 4lii menu (About, Settings, App Store, Sleep, Restart, Shut Down, Lock), the app you're using in bold, Claude, Control Center and the clock.
 - 🤖 **"AI" in the top bar**: a rainbow sparkle shows Claude is built in, and what it's doing (Listening… Thinking… Talking…).
 - 👋 **Welcome tour**: the first time you log in, Claude says hello and sets up sign-in, the microphone, "Hey Claude" and your taste with you.
@@ -116,9 +119,11 @@ The options are in five groups that fold open:
 | | Buttons, switches and sliders | the accent colour becomes a moving rainbow in the system menus and Claude's panel |
 | | In apps too | the same in apps (Settings, Files…); apps pick it up the next time they open |
 | | Motion | Gentle (always, slow) / Lively / Only when Claude works |
+| **Tools** | Clipboard history | Windows+V: the last 30 things you copied (Windows+M still opens notifications) |
 | **Mac style** | Mac look | a dark macOS-style theme for apps and the Mac cursor; off puts your old look back |
 | | Dock at the bottom | the Mac dock; off brings Zorin's taskbar back |
 | | Top bar like macOS | the 4lii menu, the app name in bold, Claude, Control Center and the clock at the top |
+| | Control Center like macOS | the top-right menu as Mac-style modules; off: GNOME's menu as before |
 | **Look and panel** | Show AI in the top bar | the rainbow sparkle and "AI" next to the clock |
 | | Smart menu (tap the Windows key) | the new menu; off: a tap opens Zorin's menu as before |
 | | Keep history | keep the last 30 questions and answers between log-ins |

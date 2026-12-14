@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.aiworkspace" path="/org/gnome/shell/extensions/aiworkspace/">
+    <key name="clipboard-history" type="as">
+      <default><![CDATA[['<Super>v']]]></default>
+      <summary>Clipboard history</summary>
+    </key>
+    <key name="ask-area" type="as">
+      <default><![CDATA[['<Super><Shift>s']]]></default>
+      <summary>Ask Claude about part of the screen</summary>
+    </key>
+  </schema>
+</schemalist>

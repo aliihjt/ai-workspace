@@ -202,7 +202,8 @@ class DesktopTest(unittest.TestCase):
                                  "memory", "access", "aiindicator", "files", "history", "search",
                                  "holdtime", "voice", "answers", "hearing", "hearlang",
                                  "rainbowmenus", "rainbowwork", "rainbowmotion", "rainbowaccent", "rainbowapps",
-                                 "macbar", "smartmenu", "maclook", "macdock", "wakeword", "wakesense"})
+                                 "macbar", "smartmenu", "maclook", "macdock", "wakeword", "wakesense",
+                                 "maccc", "clipboard"})
         for name in names:
             self.assertIn(name, aiw)
         # every setting has a row in the window (the Claude switch is the header)

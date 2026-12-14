@@ -253,7 +253,7 @@ sleep 0.5
 ev 'const walk = a => [a, ...(a.get_children?.() ?? []).flatMap(walk)];
     globalThis._aiwTile = walk(Main.panel.statusArea.quickSettings.menu.box).find(a => a.title === "Dark Style");
     if (globalThis._aiwTile) { globalThis._aiwWas = _aiwTile.checked; _aiwTile.checked = true; } "ok"' >/dev/null
-ev 'Main.panel.statusArea.quickSettings.menu.open(); "ok"' >/dev/null
+ev "$ext.openGnomeQuickSettings(); 'ok'" >/dev/null  # GNOME's own menu (the Mac Control Center opens otherwise)
 sleep 1.5
 shot 15-rainbow-accents.png
 # shellcheck disable=SC2016  # JavaScript, not shell
@@ -308,7 +308,7 @@ claude Set macdock on
 sleep 0.5
 [[ $(ev "!!$ext._dock") == *"'true'"* ]] || fail 'the dock did not come back'
 # the panel sits above the dock, with things to try
-ev "$ext.newConversation(); $ext.show(false); 'ok'" >/dev/null
+ev "$ext.newConversation(); $ext._clearChips(); $ext.show(false); 'ok'" >/dev/null
 sleep 1.2
 shot 23-panel-examples.png
 [[ $(ev "$ext._examples.visible") == *"'true'"* ]] || fail 'no example questions in a new conversation'
@@ -337,6 +337,47 @@ if [ -n "${AIW_TEST_DARK:-}" ] && [ -f "${XDG_DATA_HOME:-$HOME/.local/share}/the
 elif [ -n "${AIW_TEST_DARK:-}" ]; then
     echo 'note: the Mac look files are not installed here; skipped its check'
 fi
+
+# 18) clipboard history (Windows+V): keeps what you copy, opens with the list
+ev "imports.gi.St.Clipboard.get_default().set_text(imports.gi.St.ClipboardType.CLIPBOARD, 'Copied for the test'); 'ok'" >/dev/null
+sleep 0.6
+[[ $(ev "$ext._clip.items.includes('Copied for the test')") == *"'true'"* ]] || fail 'clipboard history did not keep a copy'
+claude Clipboard
+sleep 1
+shot 25-clipboard.png
+[[ $(ev "$ext._clip.open") == *"'true'"* ]] || fail 'clipboard history did not open'
+ev "$ext._clip._popup.close(); 'ok'" >/dev/null
+[[ $(sleep 0.3; gsettings get org.gnome.shell.keybindings toggle-message-tray) != *'<Super>v'* ]] ||
+    fail 'Windows+V still opens the notification list'
+
+# 19) ask about part of the screen (Windows+Shift+S): drag a box, Claude opens with a picture of it
+claude AskArea
+sleep 0.6
+[[ $(ev "!!$ext._areaPicker") == *"'true'"* ]] || fail 'the screen picker did not open'
+ev "const p = $ext._areaPicker; p._x0 = 330; p._y0 = 180; p._update(760, 440); 'ok'" >/dev/null
+sleep 0.4
+shot 26-area-picker.png
+ev "$ext._areaPicker.pick(330, 180, 430, 260); 'ok'" >/dev/null
+sleep 2
+test -s "$HOME/AI/.screen/area.png" || fail 'no picture of the part of the screen'
+[[ $(ev "!!$ext._chipItems?.area") == *"'true'"* ]] || fail 'no chip for the part of the screen'
+shot 27-ask-area.png
+ev "$ext.hide(); 'ok'" >/dev/null
+sleep 0.5
+
+# 20) the Control Center like macOS opens instead of GNOME's top-right menu
+ev "Main.panel.statusArea.quickSettings.menu.open(); 'ok'" >/dev/null
+sleep 1
+shot 28-control-center.png
+[[ $(ev "$ext._cc.open") == *"'true'"* ]] || fail 'the Mac Control Center did not open'
+[[ $(ev "Main.panel.statusArea.quickSettings.menu.isOpen") == *"'false'"* ]] || fail 'GNOME menu opened as well'
+ev "$ext._cc.close(); 'ok'" >/dev/null
+claude Set maccc off
+ev "Main.panel.statusArea.quickSettings.menu.open(); 'ok'" >/dev/null
+sleep 0.5
+[[ $(ev "Main.panel.statusArea.quickSettings.menu.isOpen") == *"'true'"* ]] || fail 'GNOME menu did not come back'
+ev "Main.panel.statusArea.quickSettings.menu.close(); 'ok'" >/dev/null
+claude Set maccc on
 
 # 15) the welcome tour, step by step
 gdbus call --session --dest org.aiworkspace.Claude --object-path /org/aiworkspace/Claude \

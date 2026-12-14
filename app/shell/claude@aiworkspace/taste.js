@@ -9,7 +9,7 @@ export const DEFAULTS = {
     enabled: 'on', hold: 'on', wake: 'on', speak: 'on', screen: 'on', glow: 'on', autolisten: 'on',
     selection: 'on', memory: 'on', files: 'on', history: 'on', search: 'on', aiindicator: 'on',
     rainbowmenus: 'on', rainbowwork: 'on', rainbowaccent: 'on', rainbowapps: 'on', macbar: 'on', smartmenu: 'on',
-    maclook: 'on', macdock: 'on',
+    maclook: 'on', macdock: 'on', maccc: 'on', clipboard: 'on',
     holdtime: 'normal', voice: 'auto', answers: 'short', hearing: 'accurate', hearlang: 'auto', rainbowmotion: 'gentle',
     access: 'smart', wakeword: 'hey', wakesense: 'normal',
 };
@@ -48,6 +48,9 @@ export const PAGES = [
             ['search', 'Search from the menu', '“Ask Claude: …” in the search results'],
             ['files', 'Right-click a file', 'Files › Scripts › Ask Claude'],
         ]},
+        {title: 'Tools', rows: [
+            ['clipboard', 'Clipboard history', 'Windows+V: the last 30 things you copied. Forgotten when you lock or log out.'],
+        ]},
         {title: 'Voice', rows: [
             ['autolisten', 'Listen when it opens'],
             ['hearing', 'Hearing', 'Accurate understands Persian better'],
@@ -79,6 +82,7 @@ export const PAGES = [
             ['maclook', 'Mac look', 'A dark macOS-style look for apps, and the Mac cursor'],
             ['macdock', 'Dock at the bottom', 'Right-click an app in the dock to keep it there or remove it'],
             ['macbar', 'Top bar like macOS'],
+            ['maccc', 'Control Center like macOS', 'The top-right menu as Mac-style modules. More controls opens GNOME’s.'],
         ]},
         {title: 'Look and panel', rows: [
             ['aiindicator', 'Show AI in the top bar'],

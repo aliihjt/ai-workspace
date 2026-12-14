@@ -288,6 +288,12 @@ mac_look_files() {  # tmp
     echo "$MAC_TAG" >"$DATA/mac/VERSION"
     ok "Mac look (WhiteSur $MAC_TAG)"
 }
+restore_shortcuts() {  # Windows+V opens the notification list again, as GNOME has it
+    if [ -f "$DATA/super-v-was-notifications" ]; then
+        gsettings set org.gnome.shell.keybindings toggle-message-tray "['<Super>v', '<Super>m']" 2>/dev/null
+        rm -f "$DATA/super-v-was-notifications"
+    fi
+}
 remove_mac_look() {  # puts back the look from before, Zorin's taskbar too
     local line
     if [ -f "$DATA/mac/previous" ]; then
@@ -369,6 +375,8 @@ EOF
 install_extension() {
     mkdir -p "$EXTENSIONS"
     ln -sfn "$APP/shell/$EXT_UUID" "$EXTENSIONS/$EXT_UUID"
+    # the shortcuts (Windows+V, Windows+Shift+S) are settings of the extension: GNOME reads them compiled
+    glib-compile-schemas "$APP/shell/$EXT_UUID/schemas" || return 1
     local list
     list=$(gsettings get org.gnome.shell enabled-extensions 2>/dev/null) || return 1
     if [[ $list != *"'$EXT_UUID'"* ]]; then

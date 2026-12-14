@@ -7,6 +7,7 @@ import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
+import Meta from 'gi://Meta';
 import Pango from 'gi://Pango';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
@@ -19,6 +20,7 @@ import {Extension, InjectionManager} from 'resource:///org/gnome/shell/extension
 
 import {CHOICES, PRESETS, readSettings, validValue, writeSettings} from './taste.js';
 import {MacDock} from './dock.js';
+import {AreaPicker, ClipboardHistory, ControlCenter} from './extras.js';
 
 const HOLD_MS = 550;          // how long the Windows key must be held ("normal" in 4lii's Taste)
 const HOLD_TIMES = {short: 350, normal: HOLD_MS, long: 900};
@@ -42,6 +44,9 @@ const DBUS_XML = `<node>
     <method name="Action"><arg type="s" direction="in" name="name"/></method>
     <method name="Flags"><arg type="s" direction="out" name="json"/></method>
     <method name="Preset"><arg type="s" direction="in" name="name"/></method>
+    <method name="Clipboard"/>
+    <method name="AskArea"/>
+    <method name="ControlCenter"/>
     <property name="Visible" type="b" access="read"/>
   </interface>
 </node>`;
@@ -69,6 +74,8 @@ const MAC_THEME = 'WhiteSur-Dark';
 const MAC_CURSORS = 'WhiteSur-cursors';
 const TASKBAR = 'zorin-taskbar@zorinos.com';                          // steps aside while the Mac dock is on
 const TASKBAR_FLAG = GLib.build_filenamev([MAC_DIR, 'taskbar-was-on']);
+// Windows+V is GNOME's second key for the notification list; it's clipboard history while that's on
+const SUPER_V_FLAG = GLib.build_filenamev([DATA, 'super-v-was-notifications']);
 const EXAMPLES = [
     ['👀  What’s on my screen?', 'What’s on my screen?'],
     ['⏰  Remind me in 10 minutes', 'Remind me in 10 minutes to take a break'],
@@ -1009,6 +1016,14 @@ export default class ClaudeExtension extends Extension {
         this._loadHistory();
         this._syncMacLook();
         this._syncDock();
+        this._syncClipboard();
+        this._syncControlCenter();
+        // Windows+V: clipboard history; Windows+Shift+S: ask about part of the screen
+        this._keys = this.getSettings();
+        const modes = Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW;
+        Main.wm.addKeybinding('clipboard-history', this._keys, Meta.KeyBindingFlags.NONE, modes,
+            () => this.showClipboard());
+        Main.wm.addKeybinding('ask-area', this._keys, Meta.KeyBindingFlags.NONE, modes, () => this.askAboutArea());
 
         // started now (not on first use) so it can listen for "Hey Claude"
         this._startHelper();
@@ -1377,6 +1392,118 @@ export default class ClaudeExtension extends Extension {
         return JSON.stringify(this._flags ?? {});
     }
 
+    // ---- clipboard history (Windows+V)
+    _syncClipboard() {
+        const want = this.conf.clipboard === 'on';
+        if (want && !this._clip) {
+            this._clip = new ClipboardHistory(this);
+            this._clip.enable();
+        } else if (!want && this._clip) {
+            this._clip.disable();
+            this._clip = null;
+        }
+        // GNOME also opens the notification list with Windows+V (and Windows+M): free it while this is on
+        try {
+            const keys = new Gio.Settings({schema_id: 'org.gnome.shell.keybindings'});
+            const tray = keys.get_strv('toggle-message-tray');
+            if (want && tray.includes('<Super>v')) {
+                GLib.file_set_contents(SUPER_V_FLAG, 'yes\n');
+                keys.set_strv('toggle-message-tray', tray.filter(k => k !== '<Super>v'));
+            } else if (!want && GLib.file_test(SUPER_V_FLAG, GLib.FileTest.EXISTS)) {
+                GLib.unlink(SUPER_V_FLAG);
+                if (!tray.includes('<Super>v')) keys.set_strv('toggle-message-tray', ['<Super>v', ...tray]);
+            }
+        } catch (e) {
+            console.error(`Claude (AI Workspace): Windows+V: ${e.message}`);
+        }
+    }
+
+    showClipboard() {
+        if (!this._clip) {
+            Main.notify('Clipboard history is off', 'Turn it on in 4lii’s Taste › Claude › Tools.');
+            return;
+        }
+        if (this.visible) this.hide();
+        this._smart?.close?.();
+        this._clip.toggle();
+        this.tip('clipboard', 'Clipboard history', 'Windows+V shows what you copied. Enter pastes it; ✦ asks Claude ' +
+            'about it. It forgets everything when you lock the screen or log out.');
+    }
+
+    // ---- ask about part of the screen (Windows+Shift+S)
+    askAboutArea() {
+        if (this.conf.enabled !== 'on' || this._areaPicker) return;
+        if (this.visible) this.hide();
+        this._smart?.close?.();
+        this._cc?.close();
+        this._areaPicker = new AreaPicker(path => {
+            this._areaPicker = null;
+            if (!path) return;
+            this.show(false);
+            GLib.timeout_add(GLib.PRIORITY_DEFAULT, 300, () => {
+                this._send({type: 'area', path});
+                this._showChip('area', '⬚  The part of the screen you chose');
+                this._entry?.grab_key_focus();
+                return GLib.SOURCE_REMOVE;
+            });
+        });
+        this._areaPicker.open();
+    }
+
+    // a question about something specific: open Claude with it attached (a chip you can remove)
+    askAbout(kind, text) {
+        this.show(false);
+        GLib.timeout_add(GLib.PRIORITY_DEFAULT, 300, () => {
+            this._send({type: kind, text});
+            this._showChip(kind, `📋 «${text.replace(/\s+/g, ' ')}»`);
+            this._entry?.grab_key_focus();
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    // ---- Control Center like macOS: opens instead of GNOME's top-right menu while it's on
+    _syncControlCenter() {
+        const want = this.conf.maccc === 'on';
+        this._cc ??= new ControlCenter(this);
+        if (want && !this._ccInjections) {
+            const menu = Main.panel.statusArea.quickSettings?.menu;
+            if (!menu) return;
+            this._ccInjections = new InjectionManager();
+            const ext = this;
+            this._ccInjections.overrideMethod(menu, 'open', original => function (...args) {
+                if (ext._ccPass) return original.apply(this, args);
+                ext._cc?.toggle();
+                return undefined;
+            });
+        } else if (!want && this._ccInjections) {
+            this._ccInjections.clear();
+            this._ccInjections = null;
+            this._cc?.close();
+        }
+    }
+
+    openGnomeQuickSettings() {
+        this._ccPass = true;
+        try {
+            Main.panel.statusArea.quickSettings?.menu.open();
+        } finally {
+            this._ccPass = false;
+        }
+    }
+
+    Clipboard() {
+        this.showClipboard();
+    }
+
+    AskArea() {
+        this.askAboutArea();
+    }
+
+    ControlCenter() {
+        if (this.conf.maccc === 'on') this._cc?.toggle();
+        else this.openGnomeQuickSettings();
+    }
+
     // the wake word as you say it (4lii's Taste › Wake word)
     wakeLabel() {
         return CHOICES.wakeword.find(([v]) => v === this.conf.wakeword)?.[1] ?? 'Hey Claude';
@@ -1536,6 +1663,8 @@ export default class ClaudeExtension extends Extension {
     }
 
     _applySetting(key, value) {
+        if (key === 'clipboard') this._syncClipboard();
+        if (key === 'maccc') this._syncControlCenter();
         if (key === 'maclook') this._syncMacLook();
         if (key === 'macdock') this._syncDock();
         if (key === 'search') this._syncSearch();
@@ -1636,6 +1765,17 @@ export default class ClaudeExtension extends Extension {
         this._stopTourPoll();
         this._macbar?.disable();
         this._macbar = null;
+        Main.wm.removeKeybinding('clipboard-history');
+        Main.wm.removeKeybinding('ask-area');
+        this._keys = null;
+        this._clip?.disable();
+        this._clip = null;
+        this._cc?.close();
+        this._cc = null;
+        this._ccInjections?.clear();
+        this._ccInjections = null;
+        this._areaPicker?._close(null);
+        this._areaPicker = null;
         // the dock goes with the lock screen; Zorin's taskbar stays aside (the dock is back after unlocking)
         this._dock?.disable();
         this._dock = null;
@@ -2154,11 +2294,13 @@ export default class ClaudeExtension extends Extension {
             chip.destroy();
             delete this._chipItems[key];
             this._chips.visible = Object.keys(this._chipItems).length > 0;
+            this._syncExamples();
             this._placeCard();
         });
         this._chipItems[key] = chip;
         this._chips.add_child(chip);
         this._chips.show();
+        this._syncExamples();
         this._placeCard();
     }
 
@@ -2166,6 +2308,7 @@ export default class ClaudeExtension extends Extension {
         Object.values(this._chipItems).forEach(c => c.destroy());
         this._chipItems = {};
         this._chips.hide();
+        this._syncExamples();
     }
 
     _grabSelection() {
@@ -2242,6 +2385,7 @@ export default class ClaudeExtension extends Extension {
     _syncExamples() {
         if (!this._examples) return;
         const empty = !this._turn && !this._entry.get_text() && !this._approval.visible && !this._tourOn &&
+            !Object.keys(this._chipItems ?? {}).length &&
             ['idle', 'ready'].includes(this._state ?? 'idle');
         if (this._examples.visible === empty) return;
         this._examples.visible = empty;

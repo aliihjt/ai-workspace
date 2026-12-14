@@ -37,6 +37,10 @@
   ~/.config/gtk-4.0/gtk.css; the old look saved in $DATA/mac/previous; `aiw undo` puts it all back).
   Friendlier (owner's wish): presets Simple/Balanced/Everything (taste.js PRESETS, D-Bus Preset), example
   questions + help line in the panel, one-time tips ($DATA/tips-seen).
+  extras.js (owner's wish): ControlCenter (Mac-style; shows GNOME's own quick toggles/sliders, opens instead of
+  quickSettings.menu via InjectionManager; maccc), ClipboardHistory (Windows+V, memory only; frees <Super>v from
+  toggle-message-tray, flag $DATA/super-v-was-notifications), AreaPicker (Windows+Shift+S › ~/AI/.screen/area.png ›
+  assistant 'area' context). Shortcuts live in the extension's schema (schemas/, compiled by install_extension).
   tools/desktop-test.sh tests it on a headless GNOME Shell and takes screenshots.
 - CI runs the whole setup on ubuntu-24.04; only `main` publishes
   releases/download/linux-latest/AI-Workspace.tar.gz, which installed PCs update from daily.
