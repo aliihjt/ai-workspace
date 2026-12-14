@@ -103,8 +103,8 @@ jobs:
             [ $heard_wake -ge 2 ] || AIW_DEBUG=1 python3 $a --wake /tmp/hey1.wav
             [ $heard_wake -ge 2 ]
             [ "$w0" = no ] && [ "$w00" = no ]
-            # the other wake words (4lii's Taste › Wake word): made into the spotter's word pieces on the PC;
-            # they must match the hand-made Hey Claude list, and "Computer" must be heard
+            # the other wake words (chosen in the settings window): made into word pieces for the keyword
+            # spotter on the PC; they must match the hand-made Hey Claude list, and "Computer" must be heard
             pieces=$(python3 $a --pieces "HEY CLAUDE"); echo "word pieces: $pieces"
             grep -qx "$pieces @HEY_CLAUDE" "$d/app/assistant/wake-words.txt"
             for w in CLAUDE COMPUTER JARVIS; do echo "word pieces for $w: $(python3 $a --pieces "$w")"; done
