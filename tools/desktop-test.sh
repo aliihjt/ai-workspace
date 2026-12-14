@@ -55,7 +55,15 @@ sleep 1
 # shellcheck disable=SC2016  # JavaScript, not shell
 state=$(ev 'const e = Main.extensionManager.lookup("claude@aiworkspace"); e ? `${e.state} ${e.error || ""}` : "missing"')
 echo "extension: $state"
-[[ $state == *'"1 '* ]] || fail "the extension is not running: $state"
+if [[ $state != *'"1 '* ]]; then
+    fail "the extension is not running: $state"
+    # shellcheck disable=SC2016  # JavaScript, not shell
+    ev 'const m = Main.extensionManager; `mode=${Main.sessionMode.currentMode} allow=${Main.sessionMode.allowExtensions}
+        init=${m._initialized} enabled=${m._enabled} known=[${[...m._extensions.keys()]}]
+        userdir=${global.userdatadir} found=${GLib.file_test(global.userdatadir + "/extensions/claude@aiworkspace/metadata.json", GLib.FileTest.EXISTS)}
+        disableUser=${global.settings.get_boolean("disable-user-extensions")} list=${global.settings.get_strv("enabled-extensions")}`'
+    ls -la "${XDG_DATA_HOME:-$HOME/.local/share}/gnome-shell/extensions/"
+fi
 
 # 1) hold the Windows key: Claude opens, Zorin's menu / the overview does not
 key pressed
