@@ -379,6 +379,35 @@ sleep 0.5
 ev "Main.panel.statusArea.quickSettings.menu.close(); 'ok'" >/dev/null
 claude Set maccc on
 
+# 21) voice typing (Windows+H): a pill while it listens, the words are pasted where the cursor is
+[[ $(gsettings get org.gnome.desktop.wm.keybindings minimize) != *'<Super>h'* ]] || fail 'Windows+H still minimizes the window'
+claude VoiceTyping
+sleep 0.3
+[[ $(ev "$ext._dictation.active") == *"'true'"* ]] || fail 'the voice typing pill did not open'
+ev "$ext._dictation.cancel(); 'ok'" >/dev/null  # the pill's close button
+[[ $(sleep 0.3; ev "$ext._dictation.active") == *"'false'"* ]] || fail 'the voice typing pill did not go away'
+sleep 1
+ev "const d = $ext._dictation; d._build(); d.update({type: 'dictation', state: 'listening'});
+    d.update({type: 'dictation', level: 0.6}); 'ok'" >/dev/null
+sleep 0.5
+shot 29-voice-typing.png
+ev "$ext._handle({type: 'dictated', text: 'Typed by voice'}); 'ok'" >/dev/null
+sleep 0.5
+shot 30-voice-typed.png
+[[ $(ev "$ext._clip.items.includes('Typed by voice ')") == *"'true'"* ]] || fail 'voice typing did not paste the words'
+claude Set dictation off
+[[ $(sleep 0.5; gsettings get org.gnome.desktop.wm.keybindings minimize) == *'<Super>h'* ]] ||
+    fail 'Windows+H did not minimize again with voice typing off'
+claude Set dictation on
+
+# 22) PC health check: Claude is asked (the real one runs `aiw health` and explains it)
+claude Action health
+sleep 1.5
+[[ $(ev "$ext._turn?.question ?? ''") == *'health'* ]] || fail 'the PC health check did not ask Claude'
+shot 31-pc-health.png
+ev "$ext.hide(); 'ok'" >/dev/null
+sleep 0.5
+
 # 15) the welcome tour, step by step
 gdbus call --session --dest org.aiworkspace.Claude --object-path /org/aiworkspace/Claude \
     --method org.aiworkspace.Claude.Welcome >/dev/null

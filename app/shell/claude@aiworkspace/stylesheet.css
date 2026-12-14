@@ -315,3 +315,21 @@
   background-color: rgba(30, 30, 34, 0.88); color: #ffffff; border-radius: 12px;
   padding: 9px 16px; font-size: 11pt;
 }
+
+/* voice typing (Windows+H): a small pill at the bottom while it listens */
+.aiw-dictation {
+  background-color: rgba(30, 30, 34, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 24px;
+  padding: 8px 10px 8px 14px;
+  spacing: 12px;
+  color: #f3f3f5;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+}
+.aiw-dictation-mic { color: #ff5c8a; }
+.aiw-dictation-text { font-size: 11pt; font-weight: bold; max-width: 420px; }
+.aiw-dictation-hint { font-size: 8.5pt; color: rgba(243, 243, 245, 0.6); }
+.aiw-dictation-meter { width: 56px; height: 6px; border-radius: 3px; background-color: rgba(255, 255, 255, 0.12); }
+.aiw-dictation-level { border-radius: 3px; background-color: #ff5c8a; }
+.aiw-dictation-close { border-radius: 14px; padding: 6px; background-color: rgba(255, 255, 255, 0.08); }
+.aiw-dictation-close:hover { background-color: rgba(255, 255, 255, 0.2); }

@@ -31,6 +31,11 @@
   to Zorin's menu when the smart menu is off. Also: MacBar (top bar like macOS; own bar when Zorin's taskbar is at the
   bottom), AiIndicator ("AI" in the top bar), the welcome tour ($DATA/welcome-done), and Claude's freedom
   (access=smart|ask|full; full = --permission-mode bypassPermissions).
+  Voice typing (dictation.js, Windows+H, setting `dictation`): the assistant's "dictate" mode sends `dictated` text,
+  pasted with pasteText() in extras.js (clipboard + Ctrl+V by key position, so the Persian layout works; old clipboard
+  put back); Windows+H is freed from GNOME's minimize while on (super-h-was-minimize). PC health check:
+  app/assistant/health.py (`aiw health`, read-only, stdlib), always allowed for Claude (PC_HELP in the system prompt),
+  4lii's Taste action `health`, the "PC Health Check" menu entry (`aiw health ask`).
   Mac style (owner's wish, dark): MacDock (dock.js; disables zorin-taskbar@zorinos.com while on, flag
   $DATA/mac/taskbar-was-on) and the Mac look (WhiteSur-Dark release archive + WhiteSur cursors from GitHub, unpacked
   only — never run their install.sh; GTK 4 styles extracted from the gresource to $DATA/mac/gtk4 and imported in

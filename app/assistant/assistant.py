@@ -5,10 +5,14 @@ The GNOME Shell extension (app/shell/claude@aiworkspace) starts this once and ta
 with one JSON object per line on stdin/stdout.
 
   in:  ask {text}   approve {id, allow}   listen   stop   cancel   reset   quiet   screen {path}
-       selection {text}   files {paths}   forget   settings
+       selection {text}   files {paths}   forget   settings   dictate
   out: ready {voice, speak, wake, screen}   state {state: idle|listening|transcribing|thinking|working}
        level {value 0..1}   heard {text}   text {text}   activity {text}   approve {id, title, detail}
        done {text}   error {text}   speaking {on}   wake
+       dictation {state: listening|transcribing|idle|error, text} or {level}   dictated {text}
+
+"dictate" is voice typing (Windows+H): it listens like "listen", but the words go back as "dictated" for the
+desktop to type where the cursor is, instead of to Claude.
 
 Only the Python standard library is used (Zorin has Python 3; nothing to install).
 Speech-to-text runs on this PC (sherpa-onnx + Whisper from GitHub): no Google, no cloud.
@@ -64,7 +68,15 @@ CHOICES = {"voice": ("auto", "fa", "en"), "answers": ("short", "detailed"),
 MEMORY = os.path.join(AI, "memory.md")
 
 # Always allowed without asking: looking at files, and reminders (they change nothing that can't be undone)
-ALWAYS_ALLOWED = ["Read(~/**)", "Glob", "Grep", "Bash(aiw remind:*)", "Bash(aiw reminders:*)", "Bash(date:*)"]
+ALWAYS_ALLOWED = ["Read(~/**)", "Glob", "Grep", "Bash(aiw remind:*)", "Bash(aiw reminders:*)", "Bash(date:*)",
+                  "Bash(aiw health:*)"]
+# `aiw health` only looks (memory, disk, heat, the NVIDIA driver, what is running): Claude runs it on its own
+PC_HELP = (
+    "When the person asks why the PC is slow, hot, loud, full, freezing or acting strange, or asks you to check "
+    "it, first run `aiw health` (it only looks, changes nothing). Then say in simple words what is wrong, starting "
+    "with what matters most, and give the one or two fixes that help most, as steps they can follow. If all is "
+    "well, say so. Never suggest commands that need the admin password; say which Settings page to open instead."
+)
 # "Claude's freedom: Smart" in 4lii's Taste: everyday things that are easy to undo, without asking
 QUICK_ACTIONS = [
     "Bash(xdg-open:*)", "Bash(gtk-launch:*)", "Bash(gnome-control-center:*)", "Bash(zorin-appearance:*)",
@@ -219,11 +231,14 @@ class Claude:
         os.makedirs(AI, exist_ok=True)
         cmd = [exe, "--output-format", "stream-json", "--verbose", "--input-format", "stream-json",
                "--include-partial-messages", "--permission-prompt-tool", "stdio",
-               "--append-system-prompt", self.style + "\n\n" + memory_prompt(self.memory),
+               "--append-system-prompt", self.style + "\n\n" + PC_HELP + "\n\n" + memory_prompt(self.memory),
                "--allowedTools", ",".join(self.allowed)]
         if self.mode == "full":  # "Full access": no Allow questions (the deny list still blocks disks and sudo)
             cmd += ["--permission-mode", "bypassPermissions"]
         env = dict(os.environ, DISABLE_AUTOUPDATER="1")
+        local_bin = os.path.join(HOME, ".local", "bin")  # `aiw` lives here; the desktop may not have it on PATH
+        if local_bin not in env.get("PATH", "").split(os.pathsep):
+            env["PATH"] = local_bin + os.pathsep + env.get("PATH", "/usr/bin:/bin")
         log("starting", " ".join(cmd[:2]))
         self.proc = subprocess.Popen(cmd, cwd=AI, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                      stderr=sys.stderr, text=True, encoding="utf-8", bufsize=1)
@@ -448,27 +463,53 @@ def transcribe(path, hearing="accurate", language="auto"):
     return ""
 
 
+# what Whisper writes for silence and noise, not words
+NOISE = re.compile(r"[\[(（](?:blank[_ ]audio|silence|music|noise|inaudible|applause|laughter|sound)[^\])）]*[\])）]",
+                   re.IGNORECASE)
+
+
+def clean_heard(text):
+    return re.sub(r"\s+", " ", NOISE.sub(" ", text or "")).strip()
+
+
 class Listener:
     CHUNK = 3200  # 100 ms of 16 kHz 16-bit mono
+    # (seconds of quiet that end it, longest it listens, how long it waits for the first word)
+    LIMITS = {"ask": (1.2, 15, 7), "test": (1.2, 15, 7), "dictate": (1.6, 60, 8)}
 
     def __init__(self, on_text, conf=None):
         self.on_text = on_text
         self.conf = conf if conf is not None else {}
         self.stopping = threading.Event()
         self.discard = False
-        self.ask_after = True  # False for the welcome tour's microphone test
+        self.mode = "ask"  # "ask" Claude, "test" (the welcome tour's microphone test) or "dictate" (voice typing)
         self.thread = None
 
     def busy(self):
         return self.thread is not None and self.thread.is_alive()
 
-    def start(self, ask=True):
+    def _out(self, kind, **fields):
+        """Voice typing has messages of its own, so the Claude panel doesn't react to them."""
+        if self.mode != "dictate":
+            send(kind, **fields)
+        elif kind == "state":
+            send("dictation", state=fields["state"])
+        elif kind == "level":
+            send("dictation", level=fields["value"])
+        elif kind == "heard":
+            send("dictated", text=fields["text"])
+        elif kind == "error":
+            send("dictation", state="error", text=fields["text"])
+
+    def start(self, mode="ask"):
         if self.busy():
+            if mode == "dictate":  # the panel is listening already
+                send("dictation", state="error", text="Claude is listening already.")
             return
-        self.ask_after = ask
+        self.mode = mode if mode in self.LIMITS else "ask"
         cmd = recorder()
         if not cmd or not voice_files():
-            send("error", text="Voice isn't installed. Run AI Workspace's Setup.sh again.")
+            self._out("error", text="Voice isn't installed. Run AI Workspace's Setup.sh again.")
             return
         self.stopping.clear()
         self.discard = False
@@ -485,7 +526,8 @@ class Listener:
         self.stopping.set()
 
     def _run(self, cmd):
-        send("state", state="listening")
+        quiet_end, longest, first_word = self.LIMITS[self.mode]
+        self._out("state", state="listening")
         proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
         audio = bytearray()
         noise = []
@@ -500,7 +542,7 @@ class Listener:
                 audio += chunk
                 samples = array.array("h", chunk[: len(chunk) // 2 * 2])
                 rms = math.sqrt(sum(s * s for s in samples) / max(1, len(samples))) / 32768.0
-                send("level", value=round(min(1.0, rms * 9), 3))
+                self._out("level", value=round(min(1.0, rms * 9), 3))
                 if len(noise) < 4:
                     noise.append(rms)
                     continue
@@ -514,7 +556,7 @@ class Listener:
                     loud = 0
                     quiet += 1
                 elapsed = time.time() - started
-                if (speaking and quiet >= 12) or elapsed > 15 or (not speaking and elapsed > 7):
+                if (speaking and quiet >= quiet_end * 10) or elapsed > longest or (not speaking and elapsed > first_word):
                     break
         finally:
             proc.terminate()
@@ -522,15 +564,15 @@ class Listener:
                 proc.wait(timeout=2)
             except subprocess.TimeoutExpired:
                 proc.kill()
-        send("level", value=0)
+        self._out("level", value=0)
         if self.discard or (self.stopping.is_set() and not speaking and len(audio) < 16000):
-            send("state", state="idle")
+            self._out("state", state="idle")
             return
         if not speaking and not self.stopping.is_set():
-            send("heard", text="")
-            send("state", state="idle")
+            self._out("heard", text="")
+            self._out("state", state="idle")
             return
-        send("state", state="transcribing")
+        self._out("state", state="transcribing")
         fd, path = tempfile.mkstemp(prefix="aiw-voice-", suffix=".wav")
         os.close(fd)
         try:
@@ -539,19 +581,17 @@ class Listener:
                 w.setsampwidth(2)
                 w.setframerate(16000)
                 w.writeframes(bytes(audio))
-            text = transcribe(path, self.conf.get("hearing", "accurate"), self.conf.get("hearlang", "auto"))
+            text = clean_heard(transcribe(path, self.conf.get("hearing", "accurate"), self.conf.get("hearlang", "auto")))
         except (OSError, subprocess.SubprocessError) as e:
             log("transcribe failed:", e)
             text = ""
         finally:
             os.unlink(path)
-        send("heard", text=text)
-        if text and self.ask_after:
+        self._out("heard", text=text)
+        if text and self.mode == "ask":
             self.on_text(text, True)
-        elif not self.ask_after:
-            send("state", state="idle")
         else:
-            send("state", state="idle")
+            self._out("state", state="idle")
 
 
 # ---------------------------------------------------------------- talking back
@@ -989,7 +1029,10 @@ def main():
             claude.answer(msg.get("id"), bool(msg.get("allow")))
         elif kind == "listen":
             speaker.stop()
-            listener.start(ask=not msg.get("test"))
+            listener.start("test" if msg.get("test") else "ask")
+        elif kind == "dictate":  # voice typing (Windows+H)
+            speaker.stop()
+            listener.start("dictate")
         elif kind == "stop":
             listener.stop()
         elif kind == "cancel":

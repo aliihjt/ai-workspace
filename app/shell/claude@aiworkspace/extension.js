@@ -20,7 +20,8 @@ import {Extension, InjectionManager} from 'resource:///org/gnome/shell/extension
 
 import {CHOICES, PRESETS, readSettings, validValue, writeSettings} from './taste.js';
 import {MacDock} from './dock.js';
-import {AreaPicker, ClipboardHistory, ControlCenter} from './extras.js';
+import {AreaPicker, ClipboardHistory, ControlCenter, forgetKeyboard} from './extras.js';
+import {Dictation} from './dictation.js';
 
 const HOLD_MS = 550;          // how long the Windows key must be held ("normal" in 4lii's Taste)
 const HOLD_TIMES = {short: 350, normal: HOLD_MS, long: 900};
@@ -47,6 +48,7 @@ const DBUS_XML = `<node>
     <method name="Clipboard"/>
     <method name="AskArea"/>
     <method name="ControlCenter"/>
+    <method name="VoiceTyping"/>
     <property name="Visible" type="b" access="read"/>
   </interface>
 </node>`;
@@ -76,11 +78,14 @@ const TASKBAR = 'zorin-taskbar@zorinos.com';                          // steps a
 const TASKBAR_FLAG = GLib.build_filenamev([MAC_DIR, 'taskbar-was-on']);
 // Windows+V is GNOME's second key for the notification list; it's clipboard history while that's on
 const SUPER_V_FLAG = GLib.build_filenamev([DATA, 'super-v-was-notifications']);
+// Windows+H minimizes the window in GNOME; it's voice typing while that's on (as in Windows 11)
+const SUPER_H_FLAG = GLib.build_filenamev([DATA, 'super-h-was-minimize']);
+const HEALTH_QUESTION = 'Check my PC’s health: is anything making it slow, hot or full? Tell me what to fix first.';
 const EXAMPLES = [
     ['👀  What’s on my screen?', 'What’s on my screen?'],
     ['⏰  Remind me in 10 minutes', 'Remind me in 10 minutes to take a break'],
     ['🌙  Turn on dark mode', 'Turn on dark mode'],
-    ['📂  Open my Downloads', 'Open my Downloads folder'],
+    ['🩺  Why is my PC slow?', HEALTH_QUESTION],
     ['✍️  Help me write an email', 'Help me write a short, friendly email'],
     ['💡  What can you do?', 'What can you do on this computer? Give me a few examples.'],
 ];
@@ -689,7 +694,8 @@ class SmartMenu {
         }
         this._section('Claude');
         const chips = [['✨ Ask Claude', () => this._ext.show(false)],
-            ['👀 What’s on my screen?', () => this._ext.Ask('What is on my screen?')]];
+            ['👀 What’s on my screen?', () => this._ext.Ask('What is on my screen?')],
+            ['🩺 Check my PC', () => this._ext.checkHealth()]];
         const reminders = this._ext.reminderCount();
         chips.push([reminders ? `⏰ ${reminders} reminder${reminders > 1 ? 's' : ''}` : '⏰ Set a reminder',
             () => this._ext.Ask(reminders ? 'What reminders do I have?' : 'Help me set a reminder.')]);
@@ -1024,6 +1030,9 @@ export default class ClaudeExtension extends Extension {
         Main.wm.addKeybinding('clipboard-history', this._keys, Meta.KeyBindingFlags.NONE, modes,
             () => this.showClipboard());
         Main.wm.addKeybinding('ask-area', this._keys, Meta.KeyBindingFlags.NONE, modes, () => this.askAboutArea());
+        // Windows+H: voice typing
+        this._dictation = new Dictation(this);
+        this._syncDictation();
 
         // started now (not on first use) so it can listen for "Hey Claude"
         this._startHelper();
@@ -1382,8 +1391,9 @@ export default class ClaudeExtension extends Extension {
             new: () => this.newConversation(),
             clearhistory: () => this.clearHistory(),
             forget: () => this.forgetMemory(),
-            update: () => this.runAiw(['update']),
+            update: () => this.runAiw(['update'], 'Updating AI Workspace in the background…'),
             waketest: () => this.runAiw(['wake-test', 'window']),
+            health: () => this.checkHealth(),
         };
         actions[name]?.();
     }
@@ -1428,6 +1438,71 @@ export default class ClaudeExtension extends Extension {
         this._clip.toggle();
         this.tip('clipboard', 'Clipboard history', 'Windows+V shows what you copied. Enter pastes it; ✦ asks Claude ' +
             'about it. It forgets everything when you lock the screen or log out.');
+    }
+
+    // ---- voice typing (Windows+H): speak, and the words are typed where the cursor is
+    _syncDictation() {
+        if (!this._keys) return;
+        const want = this.conf.dictation === 'on' && this.conf.enabled === 'on';
+        // GNOME minimizes the window with Windows+H: free it while voice typing is on, give it back when it's off
+        try {
+            const wm = new Gio.Settings({schema_id: 'org.gnome.desktop.wm.keybindings'});
+            const minimize = wm.get_strv('minimize');
+            if (want && minimize.includes('<Super>h')) {
+                GLib.file_set_contents(SUPER_H_FLAG, 'yes\n');
+                wm.set_strv('minimize', minimize.filter(k => k !== '<Super>h'));
+            } else if (!want && GLib.file_test(SUPER_H_FLAG, GLib.FileTest.EXISTS)) {
+                GLib.unlink(SUPER_H_FLAG);
+                if (!minimize.includes('<Super>h')) wm.set_strv('minimize', ['<Super>h', ...minimize]);
+            }
+        } catch (e) {
+            console.error(`Claude (AI Workspace): Windows+H: ${e.message}`);
+        }
+        if (want && !this._dictationKey) {
+            Main.wm.addKeybinding('voice-typing', this._keys, Meta.KeyBindingFlags.NONE,
+                Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW, () => this.toggleDictation());
+            this._dictationKey = true;
+        } else if (!want && this._dictationKey) {
+            Main.wm.removeKeybinding('voice-typing');
+            this._dictationKey = false;
+            this._dictation?.cancel();
+        }
+    }
+
+    toggleDictation() {
+        if (this.conf.enabled !== 'on' || !this._dictation) return;
+        if (this.conf.dictation !== 'on') {
+            Main.notify('Voice typing is off', 'Turn it on in 4lii’s Taste › Claude › Tools.');
+            return;
+        }
+        if (this._visible) {  // the panel is open: speak to Claude instead
+            this._listen();
+            return;
+        }
+        if (!this._dictation.active && !this._hasVoice()) {
+            Main.notify('Voice typing', 'Voice is not installed. Run AI Workspace update (4lii’s Taste › Update).');
+            return;
+        }
+        this._smart?.close?.();
+        this._cc?.close();
+        this._dictation.toggle();
+        this.tip('dictation', 'Voice typing', 'Press Windows+H anywhere and speak, in Persian or English: your words ' +
+            'are typed where the cursor is. It stops when you stop talking, or press Windows+H again.');
+    }
+
+    VoiceTyping() {
+        this.toggleDictation();
+    }
+
+    // ---- PC health check: Claude runs `aiw health` (it only looks) and explains it in simple words
+    checkHealth() {
+        if (this.conf.enabled !== 'on') {
+            this.runAiw(['health', 'window']);
+            return;
+        }
+        this._smart?.close?.();
+        this._cc?.close();
+        this.Ask(HEALTH_QUESTION);
     }
 
     // ---- ask about part of the screen (Windows+Shift+S)
@@ -1664,6 +1739,7 @@ export default class ClaudeExtension extends Extension {
 
     _applySetting(key, value) {
         if (key === 'clipboard') this._syncClipboard();
+        if (key === 'dictation' || key === 'enabled') this._syncDictation();
         if (key === 'maccc') this._syncControlCenter();
         if (key === 'maclook') this._syncMacLook();
         if (key === 'macdock') this._syncDock();
@@ -1745,10 +1821,10 @@ export default class ClaudeExtension extends Extension {
         }
     }
 
-    runAiw(args) {
+    runAiw(args, message = null) {
         try {
             Gio.Subprocess.new([AIW, ...args], Gio.SubprocessFlags.NONE);
-            Main.notify("4lii's Taste", 'Updating AI Workspace in the background…');
+            if (message) Main.notify("4lii's Taste", message);
         } catch (e) {
             Main.notify("4lii's Taste", `Could not start: ${e.message}`);
         }
@@ -1767,6 +1843,11 @@ export default class ClaudeExtension extends Extension {
         this._macbar = null;
         Main.wm.removeKeybinding('clipboard-history');
         Main.wm.removeKeybinding('ask-area');
+        if (this._dictationKey) Main.wm.removeKeybinding('voice-typing');
+        this._dictationKey = false;
+        this._dictation?.close();
+        this._dictation = null;
+        forgetKeyboard();
         this._keys = null;
         this._clip?.disable();
         this._clip = null;
@@ -2440,6 +2521,12 @@ export default class ClaudeExtension extends Extension {
             }
             if (this._visible) this._listen();
             else this.show(true);
+            break;
+        case 'dictation':  // voice typing (Windows+H)
+            this._dictation?.update(msg);
+            break;
+        case 'dictated':
+            this._dictation?.typed(msg.text);
             break;
         case 'speaking':
             this._speaking = msg.on;

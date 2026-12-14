@@ -156,6 +156,13 @@ class AssistantTest(unittest.TestCase):
         err, _ = self.h.until("error")
         self.assertIn("Voice", err["text"])
 
+    def test_voice_typing_without_voice_says_so(self):
+        self.h.send(type="dictate")
+        msg, seen = self.h.until("dictation")
+        self.assertEqual(msg["state"], "error")
+        self.assertIn("Voice", msg["text"])
+        self.assertFalse(any(m["type"] == "error" for m in seen), "the panel stays out of voice typing")
+
 
 class VoiceTest(unittest.TestCase):
     def test_listen_hears_then_asks(self):
@@ -172,6 +179,45 @@ class VoiceTest(unittest.TestCase):
             self.assertGreater(max(levels), 0.5, "the glow follows the voice")
             done, _ = h.until("done")
             self.assertIn("Hello", done["text"])
+        finally:
+            h.close()
+
+    def test_voice_typing_types_instead_of_asking(self):
+        """Windows+H: the words come back to be typed where the cursor is; Claude is not asked."""
+        h = Helper(voice=True)
+        try:
+            h.until("ready")
+            h.send(type="dictate")
+            typed, seen = h.until("dictated", timeout=20)
+            self.assertEqual(typed["text"], "hi سلام")
+            states = [m.get("state") for m in seen if m["type"] == "dictation" and "state" in m]
+            self.assertEqual(states[:2], ["listening", "transcribing"])
+            levels = [m["level"] for m in seen if m["type"] == "dictation" and "level" in m]
+            self.assertGreater(max(levels), 0.5, "the pill follows the voice")
+            idle, after = h.until("dictation", timeout=10)
+            self.assertEqual(idle["state"], "idle")
+            # nothing for the Claude panel: no state, level or heard messages, and no question to Claude
+            for m in seen + after:
+                self.assertNotIn(m["type"], ("state", "level", "heard", "text", "done"))
+            h.send(type="ask", text="hi")  # Claude still answers questions afterwards
+            done, _ = h.until("done")
+            self.assertIn("Hello", done["text"])
+        finally:
+            h.close()
+
+    def test_voice_typing_can_be_cancelled(self):
+        h = Helper(voice=True)
+        try:
+            h.until("ready")
+            h.send(type="dictate")
+            h.until("dictation")
+            h.send(type="quiet")  # the pill's ✕
+            msg, seen = h.until("dictation", timeout=10)
+            while "level" in msg:
+                msg, more = h.until("dictation", timeout=10)
+                seen += more
+            self.assertEqual(msg["state"], "idle")
+            self.assertFalse(any(m["type"] == "dictated" for m in seen))
         finally:
             h.close()
 
@@ -301,6 +347,12 @@ class ContextTest(unittest.TestCase):
         self.assertNotIn("wpctl", tools)
         self.assertNotIn("memory.md", tools)
         self.assertIn("Bash(aiw remind:*)", tools)  # reminders always work
+        self.assertIn("Bash(aiw health:*)", tools)  # and the PC health check (it only looks)
+
+    def test_claude_knows_the_health_check(self):
+        prompt = self.ask("show your instructions")
+        self.assertIn("aiw health", prompt)
+        self.assertIn(os.path.join(self.h.home, ".local", "bin"), self.ask("your path").split(os.pathsep))
 
     def test_memory_is_read_and_forgotten(self):
         os.makedirs(os.path.join(self.h.home, "AI"), exist_ok=True)
@@ -325,6 +377,11 @@ class WakeListeningTest(unittest.TestCase):
             "aiw_assistant", os.path.join(os.path.dirname(__file__), "..", "app", "assistant", "assistant.py"))
         self.a = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(self.a)
+
+    def test_noise_whisper_writes_is_left_out(self):
+        self.assertEqual(self.a.clean_heard(" [BLANK_AUDIO] "), "")
+        self.assertEqual(self.a.clean_heard("(music) سلام  دنیا [Silence]"), "سلام دنیا")
+        self.assertEqual(self.a.clean_heard("Open (the) downloads"), "Open (the) downloads")
 
     def test_accents_whisper_writes_down(self):
         for text in ("Hey Claude.", "Hi, cloud!", "Okay klod", "hey clod", "Hey, Claude, what time is it?"):

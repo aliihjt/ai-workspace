@@ -9,7 +9,7 @@ export const DEFAULTS = {
     enabled: 'on', hold: 'on', wake: 'on', speak: 'on', screen: 'on', glow: 'on', autolisten: 'on',
     selection: 'on', memory: 'on', files: 'on', history: 'on', search: 'on', aiindicator: 'on',
     rainbowmenus: 'on', rainbowwork: 'on', rainbowaccent: 'on', rainbowapps: 'on', macbar: 'on', smartmenu: 'on',
-    maclook: 'on', macdock: 'on', maccc: 'on', clipboard: 'on',
+    maclook: 'on', macdock: 'on', maccc: 'on', clipboard: 'on', dictation: 'on',
     holdtime: 'normal', voice: 'auto', answers: 'short', hearing: 'accurate', hearlang: 'auto', rainbowmotion: 'gentle',
     access: 'smart', wakeword: 'hey', wakesense: 'normal',
 };
@@ -50,6 +50,8 @@ export const PAGES = [
         ]},
         {title: 'Tools', rows: [
             ['clipboard', 'Clipboard history', 'Windows+V: the last 30 things you copied. Forgotten when you lock or log out.'],
+            ['dictation', 'Voice typing',
+                'Windows+H: speak, and your words are typed where the cursor is, in any app. Heard on this PC only.'],
         ]},
         {title: 'Voice', rows: [
             ['autolisten', 'Listen when it opens'],
@@ -120,6 +122,7 @@ export function currentPreset(conf) {
 export const ACTIONS = [
     ['tour', 'Welcome tour', 'Show me around again'],
     ['waketest', 'Test “Hey Claude”', 'Checks the microphone and shows what Claude hears'],
+    ['health', 'PC health check', 'Claude looks at memory, disk, heat and the NVIDIA driver, and says what to fix'],
     ['new', 'New conversation', 'Claude starts fresh'],
     ['clearhistory', 'Clear history', 'Remove old questions and answers from the panel'],
     ['forget', 'Forget what Claude remembers', 'Empties ~/AI/memory.md'],

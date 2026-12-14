@@ -5,6 +5,7 @@ A question with "open" in it asks permission for a Bash command first; one with 
 a signed-out Claude Code. It checks the flags the assistant must pass.
 """
 import json
+import os
 import sys
 
 need = ["--output-format", "stream-json", "--input-format", "--permission-prompt-tool", "stdio", "--verbose"]
@@ -54,6 +55,11 @@ for line in sys.stdin:
         elif "which tools" in text:
             tools = sys.argv[sys.argv.index("--allowedTools") + 1]
             out({"type": "result", "subtype": "success", "is_error": False, "result": tools})
+        elif "your instructions" in text:
+            prompt = sys.argv[sys.argv.index("--append-system-prompt") + 1]
+            out({"type": "result", "subtype": "success", "is_error": False, "result": prompt})
+        elif "your path" in text:
+            out({"type": "result", "subtype": "success", "is_error": False, "result": os.environ.get("PATH", "")})
         elif "what do you remember" in text:
             prompt = sys.argv[sys.argv.index("--append-system-prompt") + 1]
             out({"type": "result", "subtype": "success", "is_error": False, "result": prompt.split("What you remember now:")[-1].strip()})

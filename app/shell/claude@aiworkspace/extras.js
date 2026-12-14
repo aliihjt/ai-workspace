@@ -1,5 +1,5 @@
-// More of the OS: a Control Center like macOS, clipboard history (Windows+V) and "Ask about part of the screen"
-// (Windows+Shift+S). All three are in 4lii's Taste.
+// More of the OS: a Control Center like macOS, clipboard history (Windows+V), "Ask about part of the screen"
+// (Windows+Shift+S) and pasting text where the cursor is (voice typing uses it too). All are in 4lii's Taste.
 
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
@@ -174,22 +174,51 @@ export class ClipboardHistory {
     // put it back on the clipboard and paste it where you were typing
     _paste(text) {
         this._popup?.close();
-        St.Clipboard.get_default().set_text(St.ClipboardType.CLIPBOARD, text);
+        pasteText(text);
+    }
+}
+
+// ---- paste text where the cursor is: on the clipboard, then Ctrl+V (Ctrl+Shift+V in a terminal).
+// The keys are sent by position, so it works with the Persian keyboard layout too. restore: put back what was on
+// the clipboard before (voice typing), once the app has taken the text.
+const KEY_LEFTCTRL = 29;
+const KEY_LEFTSHIFT = 42;
+const KEY_V = 47;
+const TERMINALS = /terminal|kgx|ptyxis|console|tilix|kitty|alacritty|konsole|xterm|terminator|wezterm|foot|blackbox/i;
+let keyboard = null;
+
+export function forgetKeyboard() {
+    keyboard = null;
+}
+
+export function pasteText(text, {restore = false} = {}) {
+    const clipboard = St.Clipboard.get_default();
+    const put = previous => {
+        clipboard.set_text(St.ClipboardType.CLIPBOARD, text);
         GLib.timeout_add(GLib.PRIORITY_DEFAULT, 180, () => {
             try {
                 const seat = Clutter.get_default_backend().get_default_seat();
-                this._keyboard ??= seat.create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
-                const t = GLib.get_monotonic_time();
-                this._keyboard.notify_keyval(t, Clutter.KEY_Control_L, Clutter.KeyState.PRESSED);
-                this._keyboard.notify_keyval(t + 10, Clutter.KEY_v, Clutter.KeyState.PRESSED);
-                this._keyboard.notify_keyval(t + 20, Clutter.KEY_v, Clutter.KeyState.RELEASED);
-                this._keyboard.notify_keyval(t + 30, Clutter.KEY_Control_L, Clutter.KeyState.RELEASED);
+                keyboard ??= seat.create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
+                const win = global.display.focus_window;
+                const keys = TERMINALS.test(`${win?.get_wm_class() ?? ''} ${win?.get_wm_class_instance() ?? ''}`)
+                    ? [KEY_LEFTCTRL, KEY_LEFTSHIFT, KEY_V] : [KEY_LEFTCTRL, KEY_V];
+                let t = GLib.get_monotonic_time();
+                for (const key of keys) keyboard.notify_key(t += 10, key, Clutter.KeyState.PRESSED);
+                for (const key of keys.reverse()) keyboard.notify_key(t += 10, key, Clutter.KeyState.RELEASED);
             } catch (e) {
                 console.error(`Claude (AI Workspace): paste: ${e.message}`);
             }
+            if (restore && previous) {
+                GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1200, () => {
+                    clipboard.set_text(St.ClipboardType.CLIPBOARD, previous);
+                    return GLib.SOURCE_REMOVE;
+                });
+            }
             return GLib.SOURCE_REMOVE;
         });
-    }
+    };
+    if (restore) clipboard.get_text(St.ClipboardType.CLIPBOARD, (_c, previous) => put(previous));
+    else put(null);
 }
 
 // ---- Ask about part of the screen: drag a box, Claude gets a picture of it
@@ -383,13 +412,15 @@ export class ControlCenter {
             card.add_child(row);
         }
 
-        // Claude: four buttons, two by two
+        // Claude: six buttons, two by two
         const claude = new St.BoxLayout({style_class: 'aiw-cc-module aiw-cc-claude', vertical: true});
         let pair = null;
         for (const [label, run] of [
             ['✦  Ask Claude', () => this._ext.show(false)],
             ['⬚  Ask about the screen', () => this._ext.askAboutArea()],
             ['📋  Clipboard', () => this._ext.showClipboard()],
+            ['🎙  Voice typing', () => this._ext.toggleDictation()],
+            ['🩺  PC health', () => this._ext.checkHealth()],
             ['⚙  4lii’s Taste', () => this._ext.openTaste()],
         ]) {
             const b = new St.Button({label, style_class: 'aiw-cc-action', x_expand: true, can_focus: true});

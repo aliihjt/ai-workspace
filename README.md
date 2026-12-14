@@ -12,6 +12,8 @@
 - 🎛️ **Control Center like macOS**: the top-right menu as big rounded modules: Wi-Fi and Bluetooth, Focus (no pop-ups), Dark Style, Display and Sound sliders, and Claude. **More controls…** opens GNOME's full menu.
 - 📋 **Clipboard history**: **Windows+V** shows the last 30 things you copied. Enter pastes; ✦ asks Claude about it. Kept in memory only: gone when you lock or log out.
 - ⬚ **Ask about part of the screen**: **Windows+Shift+S**, drag a box around anything, and Claude opens with a picture of it.
+- 🎙️ **Voice typing anywhere**: **Windows+H**, speak Persian or English, and your words are typed where the cursor is, in any app (browser, Telegram, LibreOffice, Terminal). Heard on this PC only. It stops when you stop talking, or press Windows+H again.
+- 🩺 **PC health check**: ask "why is my PC slow?" (or open **PC Health Check** from the app menu). Claude looks at memory, disk space, heat, the NVIDIA driver, what is running and waiting updates, then tells you in simple words what to fix first. It only looks; it changes nothing. In a terminal: `aiw health`.
 - 🍎 **Top bar like macOS**: a 4lii menu (About, Settings, App Store, Sleep, Restart, Shut Down, Lock), the app you're using in bold, Claude, Control Center and the clock.
 - 🤖 **"AI" in the top bar**: a rainbow sparkle shows Claude is built in, and what it's doing (Listening… Thinking… Talking…).
 - 👋 **Welcome tour**: the first time you log in, Claude says hello and sets up sign-in, the microphone, "Hey Claude" and your taste with you.
@@ -120,6 +122,7 @@ The options are in five groups that fold open:
 | | In apps too | the same in apps (Settings, Files…); apps pick it up the next time they open |
 | | Motion | Gentle (always, slow) / Lively / Only when Claude works |
 | **Tools** | Clipboard history | Windows+V: the last 30 things you copied (Windows+M still opens notifications) |
+| | Voice typing | Windows+H: speak, and your words are typed where the cursor is (Windows+H no longer minimizes a window while it's on) |
 | **Mac style** | Mac look | a dark macOS-style theme for apps and the Mac cursor; off puts your old look back |
 | | Dock at the bottom | the Mac dock; off brings Zorin's taskbar back |
 | | Top bar like macOS | the 4lii menu, the app name in bold, Claude, Control Center and the clock at the top |
@@ -144,6 +147,7 @@ Reminders in a terminal: `aiw remind --in 10m "tea"`, `aiw remind --at "17:30" "
 | A reminder didn't come | `aiw reminders` lists them. They need you to be logged in; a missed one shows after you log in. |
 | Search doesn't show Ask Claude | It shows in the Activities search. If Zorin's menu search doesn't list it, use the Activities search (Windows key + A) or hold the Windows key. |
 | "Hey Claude" doesn't work | 4lii's Taste › **Test "Hey Claude"** (or type `aiw wake-test`). It checks everything, shows the microphone level, and tells you after each try whether it heard "Hey Claude". Say it, then pause a moment. |
+| Voice typing typed nothing | Click in a text box first, then press Windows+H. If an app doesn't take the words, they are in your clipboard history: Windows+V. |
 | Claude didn't hear me | Check the microphone in Settings › Sound › Input. Speak after the edges glow; it stops when you pause. |
 | Ctrl+Alt+A does nothing | Check Settings › Keyboard › Keyboard Shortcuts › Custom Shortcuts. |
 | Claude can't connect | Claude needs the same connection you use for claude.ai now. |

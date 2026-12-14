@@ -293,6 +293,10 @@ restore_shortcuts() {  # Windows+V opens the notification list again, as GNOME h
         gsettings set org.gnome.shell.keybindings toggle-message-tray "['<Super>v', '<Super>m']" 2>/dev/null
         rm -f "$DATA/super-v-was-notifications"
     fi
+    if [ -f "$DATA/super-h-was-minimize" ]; then  # and Windows+H minimizes the window again
+        gsettings set org.gnome.desktop.wm.keybindings minimize "['<Super>h']" 2>/dev/null
+        rm -f "$DATA/super-h-was-minimize"
+    fi
 }
 remove_mac_look() {  # puts back the look from before, Zorin's taskbar too
     local line
@@ -375,7 +379,7 @@ EOF
 install_extension() {
     mkdir -p "$EXTENSIONS"
     ln -sfn "$APP/shell/$EXT_UUID" "$EXTENSIONS/$EXT_UUID"
-    # the shortcuts (Windows+V, Windows+Shift+S) are settings of the extension: GNOME reads them compiled
+    # the shortcuts (Windows+V, Windows+Shift+S, Windows+H) are settings of the extension: GNOME reads them compiled
     glib-compile-schemas "$APP/shell/$EXT_UUID/schemas" || return 1
     local list
     list=$(gsettings get org.gnome.shell enabled-extensions 2>/dev/null) || return 1
