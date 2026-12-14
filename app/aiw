@@ -23,6 +23,10 @@ case "$cmd" in
         else echo 'Claude app: web browser'; fi
         if extension_on; then echo 'Claude in the desktop: on (hold the Windows key)'; else echo 'Claude in the desktop: off'; fi
         if voice_ready; then echo 'Voice: on'; else echo 'Voice: off'; fi
+        echo "4lii's Taste: $(tr '\n' ' ' <"$SETTINGS_FILE" 2>/dev/null || echo 'all on')"
+        if speak_ready; then echo "Talks back: $(setting speak)"; else echo 'Talks back: not installed'; fi
+        if wake_ready; then echo "Hey Claude: $(setting wake)"; else echo 'Hey Claude: not installed'; fi
+        echo "Sees the screen: $(setting screen)"
         if [ "$(gsettings get "$KEYS.custom-keybinding:$KEY_PATH" binding 2>/dev/null)" = "'<Control><Alt>a'" ]; then
             echo 'Ctrl+Alt+A: on'
         else
@@ -77,6 +81,24 @@ case "$cmd" in
     claude)
         open_claude
         ;;
+    set)
+        key="${1:-}"
+        value="${2:-}"
+        usage="Usage: aiw set KEY VALUE   (the same settings as 4lii's Taste in the top-right menu)
+  enabled|hold|wake|autolisten|speak|screen|glow  on|off
+  holdtime  short|normal|long      voice  auto|fa|en      answers  short|detailed"
+        case "$key" in
+            enabled | hold | wake | autolisten | speak | screen | glow) [[ $value =~ ^(on|off)$ ]] ;;
+            holdtime) [[ $value =~ ^(short|normal|long)$ ]] ;;
+            voice) [[ $value =~ ^(auto|fa|en)$ ]] ;;
+            answers) [[ $value =~ ^(short|detailed)$ ]] ;;
+            *) false ;;
+        esac || { echo "$usage"; exit 1; }
+        set_setting "$key" "$value"
+        gdbus call --session --dest org.aiworkspace.Claude --object-path /org/aiworkspace/Claude \
+            --method org.aiworkspace.Claude.Restart >/dev/null 2>&1
+        echo "$key: $value"
+        ;;
     undo)
         if [ $wait_flag = 1 ]; then
             read -rp 'Remove AI Workspace from this PC? (y/N) ' a
@@ -105,6 +127,7 @@ aiw update      get the newest AI Workspace and Claude Code now
 aiw show        open Claude in the desktop (same as holding the Windows key)
 aiw ask         ask Claude in this terminal
 aiw claude      open Claude in its own window
+aiw set KEY VALUE   change a 4lii's Taste setting (aiw set with nothing after it lists them)
 aiw undo        remove AI Workspace from this PC (keeps your AI folder)
 EOF
         ;;

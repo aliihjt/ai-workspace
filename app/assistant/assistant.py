@@ -4,14 +4,19 @@
 The GNOME Shell extension (app/shell/claude@aiworkspace) starts this once and talks to it
 with one JSON object per line on stdin/stdout.
 
-  in:  ask {text}   approve {id, allow}   listen   stop   cancel   reset
-  out: ready {voice}   state {state: idle|listening|transcribing|thinking|working}   level {value 0..1}
-       heard {text}   text {text}   activity {text}   approve {id, title, detail}   done {text}   error {text}
+  in:  ask {text}   approve {id, allow}   listen   stop   cancel   reset   quiet   screen {path}
+  out: ready {voice, speak, wake, screen}   state {state: idle|listening|transcribing|thinking|working}
+       level {value 0..1}   heard {text}   text {text}   activity {text}   approve {id, title, detail}
+       done {text}   error {text}   speaking {on}   wake
 
 Only the Python standard library is used (Zorin has Python 3; nothing to install).
 Speech-to-text runs on this PC (sherpa-onnx + Whisper from GitHub): no Google, no cloud.
 
-Also:  assistant.py --transcribe FILE.wav   (prints what it hears; CI uses it)
+It answers out loud when it was asked out loud (offline Piper voices, Persian and English), listens for
+"Hey Claude" (offline keyword spotter), and can look at the screen as it was when Claude was called.
+Settings (~/.config/aiworkspace/settings, "key=on|off"): speak, wake, screen. "aiw set KEY on|off" changes them.
+
+Also (CI uses these):  --transcribe FILE.wav   --say TEXT OUT.wav   --wake FILE.wav
 """
 import array
 import json
@@ -30,8 +35,15 @@ HOME = os.path.expanduser("~")
 DATA = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.join(HOME, ".local", "share"), "aiworkspace")
 AI = os.path.join(HOME, "AI")
 VOICE = os.path.join(DATA, "voice")
+SETTINGS = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.join(HOME, ".config"), "aiworkspace", "settings")
+HERE = os.path.dirname(os.path.abspath(__file__))
 IDLE_SECONDS = 300  # a new question after 5 quiet minutes starts a fresh conversation, like Siri
 
+DETAILED = (
+    "You are speaking through a Siri-like panel that rises from the desktop when the person holds the "
+    "Windows key. They chose detailed answers: explain fully, with short paragraphs or simple lists when they "
+    "help. Answer in the language they used (often Persian). When you do something on the PC, say what you did."
+)
 STYLE = (
     "You are speaking through a Siri-like panel that rises from the desktop when the person holds the "
     "Windows key. Keep answers short: one to three plain sentences, no headings, tables or code blocks "
@@ -40,6 +52,28 @@ STYLE = (
 )
 
 _out_lock = threading.Lock()
+
+
+SWITCHES = ("enabled", "speak", "wake", "screen")
+CHOICES = {"voice": ("auto", "fa", "en"), "answers": ("short", "detailed")}
+
+
+def settings():
+    """The "4lii's Taste" settings (the desktop menu writes them): switches are on unless turned off."""
+    values = dict.fromkeys(SWITCHES, True)
+    values.update({key: options[0] for key, options in CHOICES.items()})
+    try:
+        with open(SETTINGS, encoding="utf-8") as f:
+            for line in f:
+                key, _, value = line.strip().partition("=")
+                value = value.strip().lower()
+                if key in SWITCHES:
+                    values[key] = value not in ("off", "0", "no", "false")
+                elif key in CHOICES and value in CHOICES[key]:
+                    values[key] = value
+    except OSError:
+        pass
+    return values
 
 
 def send(kind, **fields):
@@ -95,12 +129,16 @@ class Claude:
 
     def __init__(self):
         self.proc = None
+        self.style = STYLE
         self.lock = threading.Lock()
         self.pending = {}      # request_id -> tool input, waiting for Allow / Don't allow
         self.text = ""
         self.busy = False
         self.last_used = 0.0
         self.counter = 0
+        self.screen = None     # (path, time) of the screenshot taken when the panel opened
+        self.spoken = False    # the question was spoken: answer out loud
+        self.on_done = None
 
     def _rid(self):
         self.counter += 1
@@ -122,7 +160,7 @@ class Claude:
             raise RuntimeError("Claude Code is not installed. Run AI Workspace's Setup.sh again.")
         os.makedirs(AI, exist_ok=True)
         cmd = [exe, "--output-format", "stream-json", "--verbose", "--input-format", "stream-json",
-               "--include-partial-messages", "--permission-prompt-tool", "stdio", "--append-system-prompt", STYLE]
+               "--include-partial-messages", "--permission-prompt-tool", "stdio", "--append-system-prompt", self.style]
         env = dict(os.environ, DISABLE_AUTOUPDATER="1")
         log("starting", " ".join(cmd[:2]))
         self.proc = subprocess.Popen(cmd, cwd=AI, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
@@ -131,7 +169,8 @@ class Claude:
         self._write({"type": "control_request", "request_id": self._rid(),
                      "request": {"subtype": "initialize", "hooks": None}})
 
-    def ask(self, text):
+    def ask(self, text, spoken=False):
+        self.spoken = spoken
         with self.lock:
             if self.alive() and not self.busy and time.time() - self.last_used > IDLE_SECONDS:
                 self.stop()
@@ -145,6 +184,10 @@ class Claude:
             self.text = ""
             self.last_used = time.time()
             send("state", state="thinking")
+            if self.screen and time.time() - self.screen[1] < 600 and os.path.exists(self.screen[0]):
+                text = ("(Context from AI Workspace, not from the person: a screenshot of their screen from the moment "
+                        f"they called you is at {self.screen[0]} . Look at it with the Read tool only if their "
+                        "question is about what is on the screen.)\n\n" + text)
             self._write({"type": "user", "message": {"role": "user", "content": text},
                          "parent_tool_use_id": None, "session_id": "default"})
 
@@ -238,10 +281,43 @@ class Claude:
                 send("error", text=friendly_error(text or " ".join(map(str, errors))))
             else:
                 send("done", text=text)
+                if self.on_done:
+                    self.on_done(text, self.spoken)
             send("state", state="idle")
 
 
 # ---------------------------------------------------------------- voice
+
+def voice_env():
+    env = dict(os.environ)
+    lib = os.path.join(VOICE, "sherpa", "lib")
+    env["LD_LIBRARY_PATH"] = lib + (":" + env["LD_LIBRARY_PATH"] if env.get("LD_LIBRARY_PATH") else "")
+    return env
+
+
+def tts_files(lang):
+    tts = os.path.join(VOICE, "tts")
+    files = {
+        "bin": os.path.join(VOICE, "sherpa", "bin", "sherpa-onnx-offline-tts"),
+        "model": os.path.join(tts, f"{lang}.onnx"),
+        "tokens": os.path.join(tts, f"{lang}-tokens.txt"),
+        "data": os.path.join(tts, "espeak-ng-data"),
+    }
+    return files if all(os.path.exists(p) for p in files.values()) else None
+
+
+def wake_files():
+    kws = os.path.join(VOICE, "kws")
+    files = {
+        "bin": os.path.join(VOICE, "sherpa", "bin", "sherpa-onnx-keyword-spotter"),
+        "encoder": os.path.join(kws, "encoder.int8.onnx"),
+        "decoder": os.path.join(kws, "decoder.int8.onnx"),
+        "joiner": os.path.join(kws, "joiner.int8.onnx"),
+        "tokens": os.path.join(kws, "tokens.txt"),
+        "keywords": os.path.join(HERE, "wake-words.txt"),
+    }
+    return files if all(os.path.exists(p) for p in files.values()) else None
+
 
 def voice_files():
     sherpa = os.path.join(VOICE, "sherpa")
@@ -274,8 +350,7 @@ def transcribe(path):
     files = voice_files()
     if not files:
         return ""
-    env = dict(os.environ)
-    env["LD_LIBRARY_PATH"] = files["lib"] + (":" + env["LD_LIBRARY_PATH"] if env.get("LD_LIBRARY_PATH") else "")
+    env = voice_env()
     cmd = [files["bin"], "--whisper-encoder=" + files["encoder"], "--whisper-decoder=" + files["decoder"],
            "--tokens=" + files["tokens"], "--whisper-task=transcribe",
            "--num-threads=" + str(max(1, min(4, os.cpu_count() or 2))), path]
@@ -390,18 +465,228 @@ class Listener:
             os.unlink(path)
         send("heard", text=text)
         if text:
-            self.on_text(text)
+            self.on_text(text, True)
         else:
             send("state", state="idle")
+
+
+# ---------------------------------------------------------------- talking back
+
+def player():
+    if os.environ.get("AIW_PLAYER"):  # tests
+        return os.environ["AIW_PLAYER"].split()
+    for cmd in (["pw-play"], ["paplay"], ["aplay", "-q"]):
+        if shutil.which(cmd[0]):
+            return cmd
+    return None
+
+
+def speakable(text):
+    """Plain words to read out: no markdown, no links, not too long."""
+    text = re.sub(r"```.*?```", " ", text, flags=re.S)
+    text = re.sub(r"https?://\S+", " ", text)
+    text = re.sub(r"[*_#`>|~]+", " ", text)
+    text = re.sub(r"\s+", " ", text).strip()
+    return text[:600]
+
+
+def language_of(text):
+    persian = len(re.findall(r"[؀-ۿ]", text))
+    latin = len(re.findall(r"[A-Za-z]", text))
+    return "fa" if persian >= latin else "en"
+
+
+def synthesize(text, out, voice="auto"):
+    lang = language_of(text) if voice == "auto" else voice
+    files = tts_files(lang) or tts_files("fa") or tts_files("en")
+    if not files:
+        return False
+    cmd = [files["bin"], "--vits-model=" + files["model"], "--vits-tokens=" + files["tokens"],
+           "--vits-data-dir=" + files["data"], "--num-threads=2", "--output-filename=" + out, text]
+    r = subprocess.run(cmd, capture_output=True, text=True, env=voice_env(), timeout=120)
+    if r.returncode != 0 or not os.path.exists(out) or os.path.getsize(out) < 1000:
+        log("tts failed:", r.returncode, (r.stdout + r.stderr)[-400:])
+        return False
+    return True
+
+
+class Speaker:
+    def __init__(self):
+        self.proc = None
+        self.voice = "auto"
+        self.generation = 0
+        self.lock = threading.Lock()
+
+    def available(self):
+        return bool((tts_files("fa") or tts_files("en")) and player())
+
+    def busy(self):
+        return self.proc is not None and self.proc.poll() is None
+
+    def speak(self, text):
+        text = speakable(text)
+        if not text or not self.available():
+            return
+        with self.lock:
+            self.generation += 1
+            gen = self.generation
+        threading.Thread(target=self._run, args=(text, gen), daemon=True).start()
+
+    def _run(self, text, gen):
+        fd, path = tempfile.mkstemp(prefix="aiw-say-", suffix=".wav")
+        os.close(fd)
+        try:
+            if not synthesize(text, path, self.voice) or gen != self.generation:
+                return
+            send("speaking", on=True)
+            with self.lock:
+                if gen != self.generation:
+                    return
+                self.proc = subprocess.Popen(player() + [path], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            self.proc.wait()
+        except (OSError, subprocess.SubprocessError) as e:
+            log("speak failed:", e)
+        finally:
+            os.unlink(path)
+            if gen == self.generation:
+                send("speaking", on=False)
+
+    def stop(self):
+        with self.lock:
+            self.generation += 1
+            if self.busy():
+                self.proc.terminate()
+        self.proc = None
+
+
+# ---------------------------------------------------------------- "Hey Claude"
+
+def heard_wake_word(path):
+    files = wake_files()
+    if not files:
+        return False
+    cmd = [files["bin"], "--encoder=" + files["encoder"], "--decoder=" + files["decoder"],
+           "--joiner=" + files["joiner"], "--tokens=" + files["tokens"], "--keywords-file=" + files["keywords"],
+           "--num-threads=1", "--max-active-paths=4", path]
+    r = subprocess.run(cmd, capture_output=True, text=True, env=voice_env(), timeout=30)
+    return "HEY_CLAUDE" in (r.stdout + r.stderr)
+
+
+class WakeWord:
+    """Listens all the time (on this PC only) and says "wake" when it hears "Hey Claude"."""
+    CHUNK = 3200  # 100 ms
+    WINDOW = 22   # look at the last 2.2 s
+
+    def __init__(self, paused):
+        self.paused = paused  # a function: True while listening, speaking or not wanted
+        self.stopping = threading.Event()
+
+    def available(self):
+        return bool(wake_files() and recorder())
+
+    def running(self):
+        return not self.stopping.is_set() and getattr(self, "thread", None) is not None and self.thread.is_alive()
+
+    def start(self):
+        if self.running():
+            return
+        self.stopping = threading.Event()
+        self.thread = threading.Thread(target=self._run, args=(self.stopping,), daemon=True)
+        self.thread.start()
+
+    def stop(self):
+        self.stopping.set()
+
+    def _run(self, stopping):
+        self.stopping = stopping
+        while not self.stopping.is_set():
+            proc = subprocess.Popen(recorder(), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+            try:
+                self._listen(proc)
+            except (OSError, subprocess.SubprocessError) as e:
+                log("wake word:", e)
+            finally:
+                proc.terminate()
+            if not self.stopping.is_set():
+                time.sleep(5)  # the microphone went away (unplugged, asleep): try again soon
+
+    def _listen(self, proc):
+        chunks = []
+        noise = []
+        active = since_check = 0
+        cooldown_until = 0.0
+        while not self.stopping.is_set():
+            chunk = proc.stdout.read(self.CHUNK)
+            if not chunk:
+                return
+            chunks = (chunks + [chunk])[-self.WINDOW:]
+            samples = array.array("h", chunk[: len(chunk) // 2 * 2])
+            rms = math.sqrt(sum(x * x for x in samples) / max(1, len(samples))) / 32768.0
+            if len(noise) < 30:
+                noise.append(rms)
+            floor = sorted(noise)[len(noise) // 2]
+            if rms > max(0.01, floor * 3):
+                active = 8  # someone is talking: keep checking for 0.8 s after
+            elif active:
+                active -= 1
+            if not noise or active == 0 or self.paused() or time.time() < cooldown_until:
+                since_check = 0
+                continue
+            since_check += 1
+            if since_check < 6 or len(chunks) < 10:
+                continue
+            since_check = 0
+            fd, path = tempfile.mkstemp(prefix="aiw-wake-", suffix=".wav")
+            os.close(fd)
+            try:
+                with wave.open(path, "wb") as w:
+                    w.setnchannels(1)
+                    w.setsampwidth(2)
+                    w.setframerate(16000)
+                    w.writeframes(b"".join(chunks))
+                if heard_wake_word(path) and not self.paused():
+                    cooldown_until = time.time() + 3
+                    chunks = []
+                    send("wake")
+            finally:
+                os.unlink(path)
 
 
 def main():
     if len(sys.argv) == 3 and sys.argv[1] == "--transcribe":
         print(transcribe(sys.argv[2]))
         return
+    if len(sys.argv) == 4 and sys.argv[1] == "--say":
+        sys.exit(0 if synthesize(sys.argv[2], sys.argv[3]) else 1)
+    if len(sys.argv) == 3 and sys.argv[1] == "--wake":
+        print("yes" if heard_wake_word(sys.argv[2]) else "no")
+        return
+    conf = settings()
     claude = Claude()
+    speaker = Speaker()
     listener = Listener(claude.ask)
-    send("ready", voice=bool(voice_files() and recorder()))
+    wake = WakeWord(paused=lambda: listener.busy() or speaker.busy())
+
+    def apply(new):
+        """Use the settings now; "4lii's Taste" sends "settings" after every change."""
+        conf.clear()
+        conf.update(new)
+        speaker.voice = conf["voice"]
+        style = DETAILED if conf["answers"] == "detailed" else STYLE
+        if style != claude.style:
+            claude.style = style
+            if not claude.busy:
+                claude.stop()  # the next question starts with the new style
+        if conf["enabled"] and conf["wake"] and wake.available():
+            wake.start()
+        else:
+            wake.stop()
+        send("ready", voice=bool(voice_files() and recorder()), speak=conf["speak"] and speaker.available(),
+             wake=wake.running() or (conf["enabled"] and conf["wake"] and wake.available()), screen=conf["screen"],
+             can_speak=speaker.available(), can_wake=wake.available())
+
+    claude.on_done = lambda text, spoken: speaker.speak(text) if spoken and conf["speak"] else None
+    apply(settings())
     for line in sys.stdin:
         try:
             msg = json.loads(line)
@@ -410,18 +695,31 @@ def main():
         kind = msg.get("type")
         if kind == "ask" and (msg.get("text") or "").strip():
             listener.cancel()
+            speaker.stop()
             threading.Thread(target=claude.ask, args=(msg["text"].strip(),), daemon=True).start()
         elif kind == "approve":
             claude.answer(msg.get("id"), bool(msg.get("allow")))
         elif kind == "listen":
+            speaker.stop()
             listener.start()
         elif kind == "stop":
             listener.stop()
         elif kind == "cancel":
             listener.cancel()
+            speaker.stop()
             claude.cancel()
+        elif kind == "quiet":
+            listener.cancel()
+            speaker.stop()
+        elif kind == "screen":
+            path = msg.get("path") or ""
+            claude.screen = (path, time.time()) if conf["screen"] and os.path.exists(path) else None
         elif kind == "reset":
             claude.stop()
+        elif kind == "settings":
+            apply(settings())
+    wake.stop()
+    speaker.stop()
     claude.stop()
 
 

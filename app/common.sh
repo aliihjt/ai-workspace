@@ -341,32 +341,110 @@ voice_ready() {
         [ -f "$VOICE/whisper/base-decoder.int8.onnx" ] && [ -f "$VOICE/whisper/base-tokens.txt" ]
 }
 
-# Voice: speech-to-text on this PC (sherpa-onnx + OpenAI's Whisper "base" model, both from GitHub). About 250 MB.
+speak_ready() {
+    [ -x "$VOICE/sherpa/bin/sherpa-onnx-offline-tts" ] && [ -f "$VOICE/tts/fa.onnx" ] && [ -f "$VOICE/tts/en.onnx" ] &&
+        [ -d "$VOICE/tts/espeak-ng-data" ]
+}
+
+wake_ready() {
+    [ -x "$VOICE/sherpa/bin/sherpa-onnx-keyword-spotter" ] && [ -f "$VOICE/kws/encoder.int8.onnx" ] &&
+        [ -f "$VOICE/kws/tokens.txt" ]
+}
+
+SHERPA_RELEASES='https://github.com/k2-fsa/sherpa-onnx/releases/download'
+
+# download and unpack a .tar.bz2 from sherpa-onnx's GitHub releases into a fresh folder
+fetch_sherpa() {  # path-in-releases folder
+    local tmp="$DATA/download.tar.bz2"
+    rm -rf "$2" && mkdir -p "$2" &&
+        download "$SHERPA_RELEASES/$1" "$tmp" &&
+        tar -xjf "$tmp" -C "$2" --strip-components=1
+    local rc=$?
+    rm -f "$tmp"
+    return $rc
+}
+
+# Voice, all on this PC (no Google, works offline), from sherpa-onnx's GitHub releases:
+#   hearing: OpenAI's Whisper "base" (about 200 MB), talking back: Piper voices for Persian and English
+#   (about 135 MB), "Hey Claude": a small keyword spotter (about 17 MB).
 install_voice() {
-    if voice_ready; then ok 'Voice'; return 0; fi
     if [ "$(uname -m)" != x86_64 ]; then warn "Voice has no build for $(uname -m) yet: type instead."; return 1; fi
-    local base="https://github.com/k2-fsa/sherpa-onnx/releases/download"
-    local engine="$DATA/sherpa.tar.bz2" model="$DATA/whisper.tar.bz2"
-    mkdir -p "$VOICE/sherpa" "$VOICE/whisper"
-    echo '    Downloading the speech engine (about 45 MB)...'
-    if ! download "$base/$SHERPA_VERSION/sherpa-onnx-$SHERPA_VERSION-linux-x64-shared.tar.bz2" "$engine" ||
-        ! tar -xjf "$engine" -C "$VOICE/sherpa" --strip-components=1 --wildcards '*/bin/sherpa-onnx-offline' '*/lib/*'; then
-        rm -f "$engine"
-        warn 'The speech engine could not be installed.'
-        return 1
+    local tmp="$DATA/unpack" failed=0
+    if ! [ -x "$VOICE/sherpa/bin/sherpa-onnx-offline-tts" ] || ! [ -x "$VOICE/sherpa/bin/sherpa-onnx-keyword-spotter" ] ||
+        ! [ -x "$VOICE/sherpa/bin/sherpa-onnx-offline" ]; then
+        echo '    Downloading the speech engine (about 45 MB)...'
+        if fetch_sherpa "$SHERPA_VERSION/sherpa-onnx-$SHERPA_VERSION-linux-x64-shared.tar.bz2" "$tmp"; then
+            mkdir -p "$VOICE/sherpa/bin" "$VOICE/sherpa/lib"
+            cp "$tmp"/lib/* "$VOICE/sherpa/lib/"
+            for b in sherpa-onnx-offline sherpa-onnx-offline-tts sherpa-onnx-keyword-spotter; do
+                cp "$tmp/bin/$b" "$VOICE/sherpa/bin/"
+            done
+        else
+            warn 'The speech engine could not be installed.'
+            failed=1
+        fi
     fi
-    rm -f "$engine"
-    echo '    Downloading the speech model (about 200 MB, once)...'
-    if ! download "$base/asr-models/sherpa-onnx-whisper-base.tar.bz2" "$model" ||
-        ! tar -xjf "$model" -C "$VOICE/whisper" --strip-components=1 --wildcards \
-            '*/base-encoder.int8.onnx' '*/base-decoder.int8.onnx' '*/base-tokens.txt'; then
-        rm -f "$model"
-        warn 'The speech model could not be installed.'
-        return 1
+    if ! voice_ready; then
+        echo '    Downloading the hearing model (about 200 MB, once)...'
+        if fetch_sherpa asr-models/sherpa-onnx-whisper-base.tar.bz2 "$tmp"; then
+            mkdir -p "$VOICE/whisper"
+            cp "$tmp"/base-encoder.int8.onnx "$tmp"/base-decoder.int8.onnx "$tmp"/base-tokens.txt "$VOICE/whisper/"
+        else
+            failed=1
+        fi
     fi
-    rm -f "$model"
-    if voice_ready; then ok 'Voice (Persian and English, works without internet)'; return 0; fi
+    if ! speak_ready; then
+        echo '    Downloading the Persian and English voices (about 135 MB, once)...'
+        mkdir -p "$VOICE/tts"
+        if fetch_sherpa tts-models/vits-piper-fa_IR-amir-medium.tar.bz2 "$tmp"; then
+            cp "$tmp/fa_IR-amir-medium.onnx" "$VOICE/tts/fa.onnx"
+            cp "$tmp/tokens.txt" "$VOICE/tts/fa-tokens.txt"
+            rm -rf "$VOICE/tts/espeak-ng-data"
+            cp -r "$tmp/espeak-ng-data" "$VOICE/tts/"
+        else
+            failed=1
+        fi
+        if fetch_sherpa tts-models/vits-piper-en_US-amy-medium.tar.bz2 "$tmp"; then
+            cp "$tmp/en_US-amy-medium.onnx" "$VOICE/tts/en.onnx"
+            cp "$tmp/tokens.txt" "$VOICE/tts/en-tokens.txt"
+        else
+            failed=1
+        fi
+    fi
+    if ! wake_ready; then
+        echo '    Downloading "Hey Claude" (about 17 MB, once)...'
+        if fetch_sherpa kws-models/sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01.tar.bz2 "$tmp"; then
+            mkdir -p "$VOICE/kws"
+            for part in encoder decoder joiner; do
+                cp "$tmp/$part-epoch-12-avg-2-chunk-16-left-64.int8.onnx" "$VOICE/kws/$part.int8.onnx"
+            done
+            cp "$tmp/tokens.txt" "$VOICE/kws/tokens.txt"
+        else
+            failed=1
+        fi
+    fi
+    rm -rf "$tmp"
+    voice_ready && ok 'Claude hears you (Persian and English, offline)'
+    speak_ready && ok 'Claude talks back (Persian and English voices, offline)'
+    wake_ready && ok 'Say "Hey Claude" (offline)'
+    if [ $failed = 0 ] && voice_ready && speak_ready && wake_ready; then return 0; fi
+    warn 'Some voice parts could not be downloaded. Run Setup again later.'
     return 1
+}
+
+SETTINGS_FILE="${XDG_CONFIG_HOME:-$HOME/.config}/aiworkspace/settings"
+
+setting() {  # key: prints on|off (everything is on unless turned off)
+    local v
+    v=$(sed -n "s/^$1=//p" "$SETTINGS_FILE" 2>/dev/null | tail -1)
+    case "$v" in off | 0 | no | false) echo off ;; *) echo on ;; esac
+}
+
+set_setting() {  # key on|off
+    mkdir -p "$(dirname "$SETTINGS_FILE")"
+    touch "$SETTINGS_FILE"
+    sed -i "/^$1=/d" "$SETTINGS_FILE"
+    echo "$1=$2" >>"$SETTINGS_FILE"
 }
 
 # One setup or update at a time (the daily update must not swap files while setup runs)

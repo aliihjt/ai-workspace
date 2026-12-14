@@ -111,6 +111,23 @@ class DesktopTest(unittest.TestCase):
         self.assertIn("signal_handlers_unblock_matched(global.display, {signalId: 'overlay-key'})", js)
         self.assertRegex(js, r"const HOLD_MS = [4-9]\d\d;")
 
+    def test_4liis_taste_settings_match(self):
+        """The system menu, the assistant and `aiw set` use the same keys and values."""
+        js, py, aiw = (read("app", "shell", "claude@aiworkspace", "extension.js"),
+                       read("app", "assistant", "assistant.py"), read("app", "aiw"))
+        self.assertIn("4lii's Taste", js)
+        keys = re.search(r"const DEFAULTS = \{(.*?)\};", js, re.S).group(1)
+        names = set(re.findall(r"(\w+): '", keys))
+        self.assertEqual(names, {"enabled", "hold", "wake", "speak", "screen", "glow", "autolisten",
+                                 "holdtime", "voice", "answers"})
+        for name in names:
+            self.assertIn(name, aiw)
+        for name in ("enabled", "speak", "wake", "screen", "voice", "answers"):
+            self.assertIn(f'"{name}"', py)
+        self.assertIn("'aiworkspace', 'settings'", js)
+        self.assertIn('"aiworkspace", "settings"', py)
+        self.assertIn('aiworkspace/settings"', read("app", "common.sh"))
+
     def test_voice_comes_from_github(self):
         common = read("app", "common.sh")
         self.assertIn("https://github.com/k2-fsa/sherpa-onnx/releases/download", common)

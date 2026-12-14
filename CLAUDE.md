@@ -13,6 +13,9 @@
   still opens Zorin's menu), glowing screen edges, a panel at the bottom, voice + typing, Allow / Don't allow.
   It is the GNOME Shell extension app/shell/claude@aiworkspace (GNOME 46 ESM) + app/assistant/assistant.py
   (stdlib only; Claude Code stream-json with --permission-prompt-tool stdio; offline voice with sherpa-onnx Whisper).
+  Also: "Hey Claude" (offline keyword spotter, app/assistant/wake-words.txt), talking back (Piper fa/en), and a
+  screen picture (~/AI/.screen/now.png) offered to Claude. All options live in "4lii's Taste" (owner's name for it),
+  a Quick Settings tile in the top-right system menu; settings file ~/.config/aiworkspace/settings, also `aiw set`.
   tools/desktop-test.sh tests it on a headless GNOME Shell and takes screenshots.
 - CI runs the whole setup on ubuntu-24.04; only `main` publishes
   releases/download/linux-latest/AI-Workspace.tar.gz, which installed PCs update from daily.

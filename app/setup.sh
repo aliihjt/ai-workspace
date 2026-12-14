@@ -45,7 +45,7 @@ elif command -v firefox >/dev/null; then
     ok 'Claude chat window (Firefox)'
 fi
 
-step '4/7  Voice: talk to Claude in Persian or English'
+step '4/7  Voice: Claude hears you, talks back, and answers to "Hey Claude"'
 install_voice || problems+=('voice')
 
 step '5/7  App menu and the Ctrl+Alt+A shortcut'

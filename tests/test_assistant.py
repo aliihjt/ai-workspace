@@ -28,7 +28,16 @@ echo '{"lang": "", "emotion": "", "event": "", "text": " hi سلام", "timestam
 """
 
 
-def fake_voice(home):
+TTS = """#!/bin/sh
+for a in "$@"; do case "$a" in --output-filename=*) out="${a#--output-filename=}";; esac; done
+head -c 4000 /dev/zero > "$out"
+"""
+KWS = """#!/bin/sh
+echo '{"start_time":0.32, "keyword": "HEY_CLAUDE"}'
+"""
+
+
+def fake_voice(home, extras=False):
     """A stand-in speech engine and microphone: the tests check the listening logic, CI checks the real engine."""
     voice = os.path.join(home, "data", "aiworkspace", "voice")
     for d in ("sherpa/bin", "sherpa/lib", "whisper"):
@@ -39,6 +48,17 @@ def fake_voice(home):
     with open(exe, "w") as f:
         f.write(SHERPA)
     os.chmod(exe, 0o755)
+    if extras:  # talking back and "Hey Claude"
+        for d in ("tts", "tts/espeak-ng-data", "kws"):
+            os.makedirs(os.path.join(voice, d), exist_ok=True)
+        for f in ("tts/fa.onnx", "tts/fa-tokens.txt", "tts/en.onnx", "tts/en-tokens.txt", "kws/encoder.int8.onnx",
+                  "kws/decoder.int8.onnx", "kws/joiner.int8.onnx", "kws/tokens.txt"):
+            open(os.path.join(voice, f), "w").close()
+        for name, body in (("sherpa-onnx-offline-tts", TTS), ("sherpa-onnx-keyword-spotter", KWS)):
+            exe = os.path.join(voice, "sherpa", "bin", name)
+            with open(exe, "w") as f:
+                f.write(body)
+            os.chmod(exe, 0o755)
     tone = os.path.join(home, "tone.py")
     with open(tone, "w") as f:
         f.write(TONE)
@@ -46,7 +66,7 @@ def fake_voice(home):
 
 
 class Helper:
-    def __init__(self, voice=False):
+    def __init__(self, voice=False, extras=False, wake=False):
         self.home = tempfile.mkdtemp()
         fake = os.path.join(self.home, "claude")
         with open(fake, "w") as f:
@@ -54,7 +74,13 @@ class Helper:
         os.chmod(fake, 0o755)
         env = dict(os.environ, HOME=self.home, AIW_CLAUDE=fake, XDG_DATA_HOME=os.path.join(self.home, "data"))
         if voice:
-            env["AIW_RECORDER"] = fake_voice(self.home)
+            env["AIW_RECORDER"] = fake_voice(self.home, extras)
+            env["AIW_PLAYER"] = "true"
+            conf = os.path.join(self.home, "config", "aiworkspace")
+            os.makedirs(conf)
+            with open(os.path.join(conf, "settings"), "w") as f:
+                f.write(f"wake={'on' if wake else 'off'}\n")
+            env["XDG_CONFIG_HOME"] = os.path.join(self.home, "config")
         self.proc = subprocess.Popen([sys.executable, HELPER], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                      stderr=subprocess.DEVNULL, text=True, encoding="utf-8", env=env)
         self.q = queue.Queue()
@@ -157,6 +183,73 @@ class VoiceTest(unittest.TestCase):
             h.send(type="ask", text="hi")
             done, seen = h.until("done", timeout=20)
             self.assertFalse(any(m["type"] == "heard" for m in seen))
+        finally:
+            h.close()
+
+
+class TalkBackTest(unittest.TestCase):
+    def test_spoken_question_gets_a_spoken_answer(self):
+        h = Helper(voice=True, extras=True)
+        try:
+            ready, _ = h.until("ready")
+            self.assertTrue(ready["speak"])
+            self.assertFalse(ready["wake"])  # turned off in this test's settings
+            h.send(type="listen")
+            h.until("done", timeout=20)
+            on, _ = h.until("speaking", timeout=10)
+            self.assertTrue(on["on"])
+            off, _ = h.until("speaking", timeout=10)
+            self.assertFalse(off["on"])
+        finally:
+            h.close()
+
+    def test_typed_question_stays_quiet(self):
+        h = Helper(voice=True, extras=True)
+        try:
+            h.until("ready")
+            h.send(type="ask", text="hi")
+            h.until("done")
+            h.send(type="ask", text="hi again")
+            _, seen = h.until("done")
+            self.assertFalse(any(m["type"] == "speaking" for m in seen))
+        finally:
+            h.close()
+
+    def test_hey_claude_wakes(self):
+        h = Helper(voice=True, extras=True, wake=True)
+        try:
+            ready, _ = h.until("ready")
+            self.assertTrue(ready["wake"])
+            h.until("wake", timeout=20)
+        finally:
+            h.close()
+
+    def test_settings_change_live(self):
+        h = Helper(voice=True, extras=True, wake=True)
+        try:
+            ready, _ = h.until("ready")
+            self.assertTrue(ready["wake"])
+            with open(os.path.join(h.home, "config", "aiworkspace", "settings"), "w") as f:
+                f.write("enabled=on\nwake=off\nspeak=off\nvoice=en\nanswers=detailed\n")
+            h.send(type="settings")
+            again, _ = h.until("ready")
+            self.assertFalse(again["wake"])
+            self.assertFalse(again["speak"])
+            self.assertTrue(again["can_wake"])
+        finally:
+            h.close()
+
+    def test_screen_is_offered(self):
+        h = Helper()
+        try:
+            h.until("ready")
+            shot = os.path.join(h.home, "AI", ".screen", "now.png")
+            os.makedirs(os.path.dirname(shot))
+            open(shot, "wb").close()
+            h.send(type="screen", path=shot)
+            h.send(type="ask", text="what is this error?")
+            done, _ = h.until("done")
+            self.assertEqual(done["text"], "I can see your screen.")
         finally:
             h.close()
 

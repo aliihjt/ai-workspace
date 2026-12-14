@@ -48,6 +48,7 @@ jobs:
                      ~/.local/share/applications/aiworkspace-ask.desktop \
                      ~/.local/share/gnome-shell/extensions/claude@aiworkspace/extension.js \
                      $d/voice/sherpa/bin/sherpa-onnx-offline $d/voice/whisper/base-encoder.int8.onnx \
+                     $d/voice/tts/fa.onnx $d/voice/tts/en.onnx $d/voice/kws/encoder.int8.onnx \
                      ~/.config/systemd/user/aiworkspace-update.timer ~/.local/share/fonts/vazirmatn/Vazirmatn-Regular.ttf; do
               test -e "$p" || { echo "missing: $p"; exit 1; }
             done
@@ -56,6 +57,11 @@ jobs:
             grep -q "Ctrl+Alt+A: on" status.txt
             grep -q "Claude in the desktop: on" status.txt
             grep -q "Voice: on" status.txt
+            grep -q "Talks back: on" status.txt
+            grep -q "Hey Claude: on" status.txt
+            ~/.local/bin/aiw set wake off && grep -q "wake=off" ~/.config/aiworkspace/settings
+            ~/.local/bin/aiw status | grep -q "Hey Claude: off"
+            ~/.local/bin/aiw set wake on
             gsettings get org.gnome.desktop.input-sources sources | grep -q "ir"
             test ! -e $d/update-log.txt || { echo "the daily update ran during setup"; cat $d/update-log.txt; exit 1; }
             # voice: the real speech engine hears a spoken English sentence
@@ -65,6 +71,21 @@ jobs:
             echo "$heard" | grep -qi "download"
             espeak-ng -v fa -w /tmp/fa.wav "سلام، پوشه دانلودها را باز کن"
             echo "heard (Persian, robot voice): $(python3 $d/app/assistant/assistant.py --transcribe /tmp/fa.wav)"
+            # talking back: Claude's own voice, heard back by Whisper
+            a=$d/app/assistant/assistant.py
+            python3 $a --say "Please open the downloads folder" /tmp/say-en.wav
+            heard=$(python3 $a --transcribe /tmp/say-en.wav); echo "Claude said, Whisper heard: $heard"
+            echo "$heard" | grep -qi "download"
+            python3 $a --say "سلام، پوشه دانلودها را باز کردم" /tmp/say-fa.wav
+            echo "Claude said in Persian, Whisper heard: $(python3 $a --transcribe /tmp/say-fa.wav)"
+            # "Hey Claude": heard in Claude's voice and a robot voice, and not in other words
+            python3 $a --say "Hey Claude" /tmp/hey1.wav
+            espeak-ng -v en-us -s 130 -w /tmp/hey2.wav "Hey Claude"
+            python3 $a --say "Please open the downloads folder" /tmp/other.wav
+            w1=$(python3 $a --wake /tmp/hey1.wav); w2=$(python3 $a --wake /tmp/hey2.wav); w0=$(python3 $a --wake /tmp/other.wav)
+            echo "wake word: Claude voice=$w1 robot=$w2 other words=$w0"
+            [ "$w1" = yes ] || [ "$w2" = yes ]
+            [ "$w0" = no ]
             # Claude in the desktop: a real GNOME Shell, with a stand-in Claude (no account here)
             printf "#!/bin/sh\nexec python3 $PWD/tests/fake_claude.py \"\$@\"\n" > /tmp/fake-claude && chmod +x /tmp/fake-claude
             AIW_CLAUDE=/tmp/fake-claude bash tools/desktop-test.sh shots

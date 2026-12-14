@@ -86,3 +86,6 @@
 .aiw-round:hover { background-color: rgba(255, 255, 255, 0.18); }
 .aiw-light .aiw-round:hover { background-color: rgba(0, 0, 0, 0.11); }
 .aiw-round.aiw-accent { color: #ffffff; }
+
+/* 4lii's Taste (the system menu) */
+.aiw-choice-value { font-weight: bold; }

@@ -41,7 +41,10 @@ for line in sys.stdin:
     elif msg["type"] == "user":
         assert initialized, "initialize must come first"
         text = msg["message"]["content"]
-        if "login" in text:
+        if "screenshot of their screen" in text:
+            say("I can see your screen.")
+            out({"type": "result", "subtype": "success", "is_error": False, "result": "I can see your screen."})
+        elif "login" in text:
             out({"type": "result", "subtype": "success", "is_error": True,
                  "result": "Invalid API key · Please run /login"})
         elif "open" in text:

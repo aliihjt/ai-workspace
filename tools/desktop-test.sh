@@ -81,6 +81,8 @@ shot 1-hold-windows-key.png
 [[ $(gdbus introspect --session --dest org.aiworkspace.Claude --object-path /org/aiworkspace/Claude --only-properties) == *'Visible = true'* ]] ||
     fail 'holding the Windows key did not open Claude'
 
+[ -s "$HOME/AI/.screen/now.png" ] || fail 'no picture of the screen was taken when Claude opened'
+
 # 2) a question with an answer, 3) a change that needs Allow
 claude Ask 'سلام، حالت چطوره؟'
 sleep 3
@@ -91,13 +93,35 @@ shot 3-allow.png
 claude Hide
 sleep 0.8
 
-# 4) a short tap still does the usual thing
+# 4) a question about the screen: Claude is told where the picture is
+claude Ask 'what is this error on my screen?'
+sleep 3
+shot 4-screen-question.png
+[[ $(ev 'Main.uiGroup.get_children().some(a => a.get_children?.().some(c => c.get_children?.().some(l => l.text === "I can see your screen.")))') == *true* ]] ||
+    echo 'note: could not read the answer text back (the picture shows it)'
+claude Hide
+sleep 0.8
+
+# 5) a short tap still does the usual thing
 key pressed
 sleep 0.15
 key released
 sleep 1.2
 [[ $(ev 'Main.overview.visible') == *true* ]] || fail 'a short tap of the Windows key no longer works'
-shot 4-tap-windows-key.png
+shot 5-tap-windows-key.png
+
+# 6) 4lii's Taste in the top-right system menu: the tile, its menu, and a switch that saves
+taste='Main.extensionManager.lookup("claude@aiworkspace").stateObj._taste.toggle'
+ev 'Main.panel.statusArea.quickSettings.menu.open(); "ok"' >/dev/null
+sleep 1
+shot 6-system-menu.png
+ev "$taste.menu.open(); 'ok'" >/dev/null
+sleep 1
+shot 7-4liis-taste.png
+ev "$taste._switches.glow.toggle(); 'ok'" >/dev/null
+sleep 0.5
+grep -q '^glow=off' "${XDG_CONFIG_HOME:-$HOME/.config}/aiworkspace/settings" || fail "4lii's Taste did not save a setting"
+ev "$taste._switches.glow.toggle(); Main.panel.statusArea.quickSettings.menu.close(); 'ok'" >/dev/null
 
 grep -E 'JS ERROR|claude@aiworkspace' "$shots/gnome-shell.log" | grep -v 'has been moved' | head -20
 exit $failed

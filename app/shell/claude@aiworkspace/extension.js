@@ -1,6 +1,7 @@
 // Claude in the desktop (AI Workspace): hold the Windows key and Claude rises from the screen edges, like Siri.
 // A short tap of the Windows key still opens Zorin's menu. Ctrl+Alt+A and "aiw show" open it too (D-Bus).
-// The talking is done by app/assistant/assistant.py (Claude Code + offline speech-to-text).
+// Saying "Hey Claude" opens it too. Claude answers out loud when it was asked out loud, and can look at the
+// screen as it was when it was called. The talking is done by app/assistant/assistant.py (all voice is offline).
 
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
@@ -12,9 +13,12 @@ import St from 'gi://St';
 import Cairo from 'cairo';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
+import {QuickMenuToggle, SystemIndicator} from 'resource:///org/gnome/shell/ui/quickSettings.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
-const HOLD_MS = 550;          // how long the Windows key must be held
+const HOLD_MS = 550;          // how long the Windows key must be held ("normal" in 4lii's Taste)
+const HOLD_TIMES = {short: 350, normal: HOLD_MS, long: 900};
 const POLL_MS = 50;
 const GLOW = 64;              // glow width at the screen edges, px
 const COLORS = [[1.00, 0.45, 0.25], [1.00, 0.26, 0.60], [0.62, 0.38, 1.00], [0.25, 0.56, 1.00], [0.20, 0.84, 0.80]];
@@ -27,6 +31,7 @@ const DBUS_XML = `<node>
     <method name="Show"><arg type="b" direction="in" name="listen"/></method>
     <method name="Hide"/>
     <method name="Ask"><arg type="s" direction="in" name="text"/></method>
+    <method name="Restart"/>
     <property name="Visible" type="b" access="read"/>
   </interface>
 </node>`;
@@ -35,6 +40,160 @@ const DATA = GLib.build_filenamev([GLib.get_user_data_dir(), 'aiworkspace']);
 const HELPER = GLib.build_filenamev([DATA, 'app', 'assistant', 'assistant.py']);
 const VOICE_BIN = GLib.build_filenamev([DATA, 'voice', 'sherpa', 'bin', 'sherpa-onnx-offline']);
 const LOGO = GLib.build_filenamev([DATA, 'app', 'assets', 'ai-workspace.svg']);
+const SYMBOLIC = GLib.build_filenamev([DATA, 'app', 'assets', 'claude-symbolic.svg']);
+const SETTINGS_FILE = GLib.build_filenamev([GLib.get_user_config_dir(), 'aiworkspace', 'settings']);
+const AIW = GLib.build_filenamev([GLib.get_home_dir(), '.local', 'bin', 'aiw']);
+
+// "4lii's Taste": every setting, shared with the assistant and `aiw set` (one "key=value" per line)
+const DEFAULTS = {
+    enabled: 'on', hold: 'on', wake: 'on', speak: 'on', screen: 'on', glow: 'on', autolisten: 'on',
+    holdtime: 'normal', voice: 'auto', answers: 'short',
+};
+const CHOICES = {
+    holdtime: [['short', 'Short'], ['normal', 'Normal'], ['long', 'Long']],
+    voice: [['auto', 'Automatic'], ['fa', 'Persian · فارسی'], ['en', 'English']],
+    answers: [['short', 'Short'], ['detailed', 'Detailed']],
+};
+
+function readSettings() {
+    const conf = {...DEFAULTS};
+    try {
+        const [ok, bytes] = GLib.file_get_contents(SETTINGS_FILE);
+        if (ok) {
+            for (const line of new TextDecoder().decode(bytes).split('\n')) {
+                const i = line.indexOf('=');
+                if (i < 0) continue;
+                const key = line.slice(0, i).trim();
+                const value = line.slice(i + 1).trim().toLowerCase();
+                if (key in DEFAULTS) conf[key] = ['off', '0', 'no', 'false'].includes(value) ? 'off' : value;
+            }
+        }
+    } catch {}
+    for (const [key, options] of Object.entries(CHOICES)) {
+        if (!options.some(([v]) => v === conf[key])) conf[key] = DEFAULTS[key];
+    }
+    return conf;
+}
+
+function writeSettings(conf) {
+    GLib.mkdir_with_parents(GLib.path_get_dirname(SETTINGS_FILE), 0o700);
+    const text = Object.entries(conf).map(([k, v]) => `${k}=${v}`).join('\n') + '\n';
+    GLib.file_set_contents(SETTINGS_FILE, text);
+}
+
+// A switch row that stays in the open menu (GNOME's own closes the menu)
+const StaySwitch = GObject.registerClass(
+class StaySwitch extends PopupMenu.PopupSwitchMenuItem {
+    activate(_event) {
+        if (this._switch.mapped) this.toggle();
+    }
+});
+
+// A row that shows a value and moves to the next one when clicked: "Hold time    Normal"
+const ChoiceRow = GObject.registerClass(
+class ChoiceRow extends PopupMenu.PopupBaseMenuItem {
+    _init(label, options, onPick) {
+        super._init();
+        this._options = options;
+        this._onPick = onPick;
+        this.add_child(new St.Label({text: label, x_expand: true, y_align: Clutter.ActorAlign.CENTER}));
+        this._value = new St.Label({style_class: 'aiw-choice-value', y_align: Clutter.ActorAlign.CENTER});
+        this.add_child(this._value);
+    }
+
+    setValue(value) {
+        this._current = value;
+        this._value.text = (this._options.find(([v]) => v === value) || this._options[0])[1];
+    }
+
+    activate(_event) {
+        const i = this._options.findIndex(([v]) => v === this._current);
+        const next = this._options[(i + 1) % this._options.length][0];
+        this.setValue(next);
+        this._onPick(next);
+    }
+});
+
+// The "4lii's Taste" tile in the top-right system menu (next to Wi-Fi and Bluetooth)
+const TasteToggle = GObject.registerClass(
+class TasteToggle extends QuickMenuToggle {
+    _init(ext) {
+        const gicon = Gio.File.new_for_path(SYMBOLIC).query_exists(null)
+            ? new Gio.FileIcon({file: Gio.File.new_for_path(SYMBOLIC)}) : new Gio.ThemedIcon({name: 'starred-symbolic'});
+        super._init({title: "4lii's Taste", gicon, toggleMode: true});
+        this._ext = ext;
+        this.menu.setHeader(gicon, "4lii's Taste", 'Claude in the desktop · Claude در دسکتاپ');
+        this.connect('clicked', () => ext.setSetting('enabled', this.checked ? 'on' : 'off'));
+
+        this._switches = {};
+        const sw = (key, label) => {
+            const item = new StaySwitch(label, false);
+            item.connect('toggled', (_i, state) => ext.setSetting(key, state ? 'on' : 'off'));
+            this.menu.addMenuItem(item);
+            this._switches[key] = item;
+        };
+        sw('hold', 'Hold the Windows key');
+        sw('wake', 'Say "Hey Claude"');
+        sw('autolisten', 'Listen when it opens');
+        sw('speak', 'Talk back');
+        sw('screen', 'See the screen');
+        sw('glow', 'Glowing edges');
+
+        this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
+        this._choices = {};
+        const choice = (key, label) => {
+            const row = new ChoiceRow(label, CHOICES[key], value => ext.setSetting(key, value));
+            this.menu.addMenuItem(row);
+            this._choices[key] = row;
+        };
+        choice('holdtime', 'Hold time');
+        choice('voice', "Claude's voice");
+        choice('answers', 'Answers');
+
+        this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
+        this.menu.addAction('New conversation · گفتگوی تازه', () => ext.newConversation());
+        this.menu.addAction('Update AI Workspace', () => ext.runAiw(['update']));
+        this.sync();
+    }
+
+    sync() {
+        const conf = this._ext.conf;
+        const flags = this._ext.flags;
+        this.checked = conf.enabled === 'on';
+        this.subtitle = conf.enabled !== 'on' ? 'Off' : conf.wake === 'on' && flags.can_wake !== false
+            ? 'Hold ⊞ · "Hey Claude"' : 'Hold ⊞';
+        for (const [key, item] of Object.entries(this._switches)) item.setToggleState(conf[key] === 'on');
+        for (const [key, row] of Object.entries(this._choices)) {
+            row.setValue(conf[key]);
+            row._value.set_style(`color: ${this._ext.accent};`);
+        }
+        // voice parts that aren't installed can't be turned on
+        const off = (key, missing) => {
+            this._switches[key].setSensitive(!missing);
+            if (missing) this._switches[key].setToggleState(false);
+        };
+        off('wake', flags.can_wake === false);
+        off('speak', flags.can_speak === false);
+        off('autolisten', flags.voice === false);
+        this._choices.voice.setSensitive(flags.can_speak !== false);
+        for (const key of ['hold', 'wake', 'autolisten', 'speak', 'screen', 'glow'])
+            this._switches[key].visible = conf.enabled === 'on';
+    }
+});
+
+const TasteIndicator = GObject.registerClass(
+class TasteIndicator extends SystemIndicator {
+    _init(ext) {
+        super._init();
+        this.toggle = new TasteToggle(ext);
+        this.quickSettingsItems.push(this.toggle);
+    }
+
+    destroy() {
+        this.quickSettingsItems.forEach(item => item.destroy());
+        super.destroy();
+    }
+});
 
 // ------------------------------------------------------------------ the glow around the screen
 
@@ -45,7 +204,7 @@ class EdgeGlow extends St.Widget {
         this._phase = 0;
         this._level = 0;      // what is drawn (smoothed)
         this._target = 0;     // voice level, 0..1
-        this._mode = 'idle';  // idle | listening | thinking
+        this._mode = 'idle';  // idle | listening | thinking | speaking
         this._fade = 0;
         this._edges = ['top', 'bottom', 'left', 'right'].map(side => {
             const area = new St.DrawingArea({reactive: false});
@@ -90,11 +249,13 @@ class EdgeGlow extends St.Widget {
 
     _tick() {
         const t = GLib.get_monotonic_time() / 1e6;
-        const speed = this._mode === 'thinking' ? 0.010 : this._mode === 'listening' ? 0.006 + this._level * 0.02 : 0.003;
+        const speed = this._mode === 'thinking' ? 0.010 : this._mode === 'speaking' ? 0.008
+            : this._mode === 'listening' ? 0.006 + this._level * 0.02 : 0.003;
         this._phase = (this._phase + speed) % 1;
         let target = 0.30;
         if (this._mode === 'listening') target = 0.45 + this._target * 0.55;
         else if (this._mode === 'thinking') target = 0.55 + 0.25 * Math.sin(t * 4.2);
+        else if (this._mode === 'speaking') target = 0.6 + 0.3 * Math.abs(Math.sin(t * 7.5)) * (0.6 + 0.4 * Math.sin(t * 2.1));
         this._level += (target - this._level) * 0.25;
         this._fade = Math.min(1, this._fade + 0.12);
         for (const [, area] of this._edges)
@@ -143,6 +304,10 @@ export default class ClaudeExtension extends Extension {
         this._state = 'idle';
         this._pendingApproval = null;
         this._queue = [];
+        this._flags = {};
+        this._restarts = 0;
+        this._enabled = true;
+        this.conf = readSettings();
 
         this._buildUi();
         this._interface = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
@@ -160,9 +325,53 @@ export default class ClaudeExtension extends Extension {
         this._dbus.export(Gio.DBus.session, '/org/aiworkspace/Claude');
         this._nameId = Gio.bus_own_name_on_connection(Gio.DBus.session, 'org.aiworkspace.Claude',
             Gio.BusNameOwnerFlags.REPLACE, null, null);
+
+        this._taste = new TasteIndicator(this);
+        Main.panel.statusArea.quickSettings.addExternalIndicator(this._taste);
+
+        // started now (not on first use) so it can listen for "Hey Claude"
+        this._startHelper();
+    }
+
+    get flags() { return this._flags; }
+
+    get accent() { return this._accent || ACCENTS.blue; }
+
+    setSetting(key, value) {
+        this.conf[key] = value;
+        try {
+            writeSettings(this.conf);
+        } catch (e) {
+            console.error(`Claude (AI Workspace): settings: ${e.message}`);
+        }
+        this._send({type: 'settings'});
+        if (key === 'glow' && this._visible) {
+            if (value === 'on') this._glow.start();
+            else this._glow.stop();
+        }
+        this._taste?.toggle.sync();
+    }
+
+    newConversation() {
+        this._send({type: 'reset'});
+        this._heard.hide();
+        this._setAnswer('');
+        this._setActivity('');
+    }
+
+    runAiw(args) {
+        try {
+            Gio.Subprocess.new([AIW, ...args], Gio.SubprocessFlags.NONE);
+            Main.notify("4lii's Taste", 'Updating AI Workspace in the background…');
+        } catch (e) {
+            Main.notify("4lii's Taste", `Could not start: ${e.message}`);
+        }
     }
 
     disable() {
+        this._enabled = false;
+        this._taste?.destroy();
+        this._taste = null;
         if (this._poll) GLib.source_remove(this._poll);
         this._poll = 0;
         this._unblockWindowsKey();
@@ -188,7 +397,16 @@ export default class ClaudeExtension extends Extension {
     Hide() { this.hide(); }
     Ask(text) {
         this.show(false);
-        this._ask(text);
+        if (this._shooting) this._pendingAsk = text;  // asked once the screen picture is ready
+        else this._ask(text);
+    }
+
+    Restart() {  // `aiw set …` changed a setting
+        this.conf = readSettings();
+        this._taste?.toggle.sync();
+        this._stopHelper();
+        this._restarts = 0;
+        this._startHelper();
     }
 
     get Visible() { return this._visible; }
@@ -218,10 +436,12 @@ export default class ClaudeExtension extends Extension {
         }
         const now = GLib.get_monotonic_time() / 1000;
         if (this._superSince === 0) this._superSince = now;
-        if (this._superSince > 0 && !this._fired && now - this._superSince >= HOLD_MS) {
+        const holdMs = HOLD_TIMES[this.conf.holdtime] || HOLD_MS;
+        if (this._superSince > 0 && !this._fired && now - this._superSince >= holdMs &&
+            this.conf.enabled === 'on' && this.conf.hold === 'on') {
             this._fired = true;
             this._blockWindowsKey();
-            this.show(this._hasVoice());
+            this.show(this._hasVoice() && this.conf.autolisten === 'on');
         }
     }
 
@@ -371,6 +591,7 @@ export default class ClaudeExtension extends Extension {
         this._accent = ACCENTS[(name || 'blue').toLowerCase()] || ACCENTS.blue;
         this._allow.set_style(`background-color: ${this._accent};`);
         this._updateMic();
+        this._taste?.toggle.sync();
     }
 
     _updateMic() {
@@ -396,6 +617,61 @@ export default class ClaudeExtension extends Extension {
     }
 
     show(listen = false) {
+        if (!this._root || this._shooting) return;
+        if (!this._visible && this.conf.screen === 'on') {
+            // a picture of the screen as it is now, before Claude covers it ("what's this error?")
+            this._shooting = true;
+            this._captureScreen(() => {
+                this._shooting = false;
+                this._reveal(listen);
+                if (this._pendingAsk) {
+                    const text = this._pendingAsk;
+                    this._pendingAsk = null;
+                    this._ask(text);
+                }
+            });
+            return;
+        }
+        this._reveal(listen);
+    }
+
+    _captureScreen(done) {
+        const dir = GLib.build_filenamev([GLib.get_home_dir(), 'AI', '.screen']);
+        const path = GLib.build_filenamev([dir, 'now.png']);
+        let timer = 0;
+        let finished = false;
+        const finish = () => {
+            if (finished) return;
+            finished = true;
+            if (timer) GLib.source_remove(timer);
+            timer = 0;
+            done();
+        };
+        timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 800, () => {
+            timer = 0;
+            finish();
+            return GLib.SOURCE_REMOVE;
+        });
+        try {
+            GLib.mkdir_with_parents(dir, 0o700);
+            const stream = Gio.File.new_for_path(path).replace(null, false, Gio.FileCreateFlags.NONE, null);
+            new Shell.Screenshot().screenshot(false, stream, (shooter, res) => {
+                try {
+                    shooter.screenshot_finish(res);
+                    stream.close(null);
+                    this._send({type: 'screen', path});
+                } catch (e) {
+                    console.error(`Claude (AI Workspace): screenshot: ${e.message}`);
+                }
+                finish();
+            });
+        } catch (e) {
+            console.error(`Claude (AI Workspace): screenshot: ${e.message}`);
+            finish();
+        }
+    }
+
+    _reveal(listen) {
         if (!this._root) return;
         if (!this._visible) {
             this._layout();
@@ -403,7 +679,7 @@ export default class ClaudeExtension extends Extension {
             this._root.show();
             this._grab = Main.pushModal(this._root, {actionMode: Shell.ActionMode.POPUP});
             this._visible = true;
-            this._glow.start();
+            if (this.conf.glow === 'on') this._glow.start();
             this._card.opacity = 0;
             this._card.translation_y = 30;
             this._card.ease({opacity: 255, translation_y: 0, duration: 260, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
@@ -419,7 +695,7 @@ export default class ClaudeExtension extends Extension {
     hide() {
         if (!this._visible) return;
         this._visible = false;
-        if (this._state === 'listening') this._send({type: 'cancel'});
+        this._send({type: 'quiet'});  // stop listening and stop talking
         Main.popModal(this._grab);
         this._grab = null;
         this._backdrop.ease({opacity: 0, duration: 160, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
@@ -502,6 +778,18 @@ export default class ClaudeExtension extends Extension {
     _handle(msg) {
         switch (msg.type) {
         case 'ready':
+            this._flags = msg;
+            this._updateMic();
+            this._taste?.toggle.sync();
+            break;
+        case 'wake':
+            if (this.conf.enabled !== 'on') break;
+            if (this._visible) this._listen();
+            else this.show(true);
+            break;
+        case 'speaking':
+            this._speaking = msg.on;
+            this._glow.setMode(msg.on ? 'speaking' : 'idle');
             break;
         case 'state':
             this._setState(msg.state);
@@ -574,10 +862,16 @@ export default class ClaudeExtension extends Extension {
         this._stdout = new Gio.DataInputStream({base_stream: this._proc.get_stdout_pipe(), close_base_stream: true});
         const proc = this._proc;
         proc.wait_async(null, () => {
-            if (this._proc === proc) {
-                this._proc = null;
-                this._stdin = null;
-                this._setState('idle');
+            if (this._proc !== proc || !this._enabled) return;
+            this._proc = null;
+            this._stdin = null;
+            this._setState('idle');
+            // keep it running for "Hey Claude", but don't loop if it keeps failing
+            if (this._enabled && this._restarts++ < 5) {
+                GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 5, () => {
+                    if (this._enabled && !this._proc) this._startHelper();
+                    return GLib.SOURCE_REMOVE;
+                });
             }
         });
         this._readLine();
