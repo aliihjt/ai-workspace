@@ -42,7 +42,9 @@ case "$cmd" in
                 warn 'Could not get the newest AI Workspace.'
             fi
             rm -rf "$tgz" "$tmp"
-            install_claude_code
+            # the new version's setup adds anything new (it skips what is already there) and updates Claude Code
+            bash "$APP/setup.sh" >/dev/null 2>&1
+            tail -n 4 "$DATA/setup-log.txt"
         } 2>&1 | tee "$DATA/update-log.txt"
         pause
         ;;
