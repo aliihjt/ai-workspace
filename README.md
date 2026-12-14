@@ -9,7 +9,14 @@
 - 🗣️ **Say "Hey Claude"** instead of holding the key.
 - 🔊 **Claude talks back** when you talk to it (Persian or English voice). When you type, it stays quiet.
 - 👀 **Claude sees the screen**: ask *"what's this error?"* or *"summarize this page"*. It looks only when the question is about the screen.
-- 🎙️ **All voice works on your PC**: hearing, speaking and "Hey Claude" run offline (no Google, no cloud).
+- ✂️ **Selected text**: select any text, then call Claude: *"translate this"*, *"explain this"*, *"reply to this"*.
+- 📄 **Right-click a file** in Files › **Scripts › Ask Claude**: *"summarize this"*, *"rename these"*.
+- ⏰ **Reminders and timers**: *"remind me at 5 to call mom"*, *"timer 10 minutes"*. They survive a restart.
+- 🧠 **Remembers you**: tell Claude a preference once; it keeps it (on your PC, in `~/AI/memory.md`).
+- ⚡ **Quick actions**: volume, brightness, Wi-Fi, dark mode, opening apps happen right away; risky things still ask.
+- 🕘 **History**: scroll up in the panel to see earlier questions and answers.
+- 🔎 **Search**: type a question in the search (Activities) and choose **Ask Claude**.
+- 🎙️ **All voice works on your PC**: hearing (an accurate model for Persian), speaking and "Hey Claude" run offline (no Google, no cloud).
 - ⚙️ **4lii's Taste**: every option in the top-right system menu, next to Wi-Fi and Bluetooth.
 - 💬 **Claude app**: Claude in its own window, without tabs or address bar.
 - 🇮🇷 **Persian ready**: Persian keyboard (switch with **Super+Space**) and the Vazirmatn font.
@@ -35,7 +42,7 @@ Copy this line, paste it into Terminal (**Ctrl+Shift+V**) and press **Enter**:
 cd ~/Downloads && wget -O AI-Workspace.tar.gz https://github.com/aliihjt/ai-workspace/releases/download/linux-latest/AI-Workspace.tar.gz && tar -xzf AI-Workspace.tar.gz && bash AI-Workspace/Setup.sh
 ```
 
-It takes about 15 minutes (it downloads about 600 MB, most of it for voice). Leave the window open.
+It takes about 20 minutes (it downloads about 1.2 GB, most of it for voice). Leave the window open.
 
 ✅ **Done when** the window says **All done** (green).
 
@@ -69,21 +76,32 @@ Click the power icon › **Log Out**, then log in again. This turns on Claude in
 ## ⚙️ 4lii's Taste
 Open the top-right system menu (where Wi-Fi and the battery are) › **4lii's Taste**. The tile turns Claude on or off; the arrow opens every option:
 
-| Option | What it does |
-|---|---|
-| Hold the Windows key | hold the key to call Claude |
-| Say "Hey Claude" | call Claude with your voice (the microphone listens on your PC; GNOME shows a mic icon) |
-| Listen when it opens | start listening right away, or wait for you to type |
-| Talk back | Claude reads its answers aloud when you spoke to it |
-| See the screen | Claude may look at the screen as it was when you called it |
-| Glowing edges | the coloured glow around the screen |
-| Hold time | Short / Normal / Long |
-| Claude's voice | Automatic (follows the answer's language) / Persian / English |
-| Answers | Short / Detailed |
-| New conversation | forget this conversation and start fresh |
-| Update AI Workspace | get the newest version now |
+The options are in four groups that fold open:
+
+| Group | Option | What it does |
+|---|---|---|
+| **Calling Claude** | Hold the Windows key | hold the key to call Claude |
+| | Hold time | Short / Normal / Long |
+| | Say "Hey Claude" | call Claude with your voice (the microphone listens on your PC; GNOME shows a mic icon) |
+| | Search from the menu | "Ask Claude: …" in the search results |
+| | Right-click a file | Files › right-click › Scripts › Ask Claude |
+| **Voice** | Listen when it opens | start listening right away, or wait for you to type |
+| | Hearing | Accurate (best for Persian) / Fast |
+| | I speak | Automatic / Persian / English (telling it helps it hear you) |
+| | Talk back | Claude reads its answers aloud when you spoke to it |
+| | Claude's voice | Automatic (follows the answer's language) / Persian / English |
+| **What Claude can use** | See the screen | Claude may look at the screen as it was when you called it |
+| | Selected text | the text you had selected goes with your question (a ✂ chip shows it; ✕ removes it) |
+| | Remember me | Claude keeps your preferences and facts in `~/AI/memory.md` |
+| | Quick actions, no asking | volume, brightness, Wi-Fi, dark mode, opening apps and folders without Allow |
+| | Answers | Short / Detailed |
+| **Panel** | Glowing edges | the coloured glow around the screen |
+| | Keep history | keep the last 30 questions and answers between log-ins |
+
+And four buttons: **New conversation**, **Clear history**, **Forget what Claude remembers**, **Update AI Workspace**.
 
 In a terminal the same: `aiw set wake off`, `aiw set answers detailed` (type `aiw set` to see them all).
+Reminders in a terminal: `aiw remind --in 10m "tea"`, `aiw remind --at "17:30" "call mom"`, `aiw reminders`.
 
 ## 🛟 Problems
 | Problem | Fix |
@@ -91,6 +109,8 @@ In a terminal the same: `aiw set wake off`, `aiw set answers detailed` (type `ai
 | Setup says something "had problems" | Check the internet, then run `bash ~/Downloads/AI-Workspace/Setup.sh` again. It only redoes what's missing. |
 | `aiw` or `claude`: "command not found" | Close Terminal and open it again (or log out and in once). |
 | Holding the Windows key does nothing | Log out and in once after Setup. Still nothing: open the **Extensions** app and turn on **Claude**. |
+| A reminder didn't come | `aiw reminders` lists them. They need you to be logged in; a missed one shows after you log in. |
+| Search doesn't show Ask Claude | It shows in the Activities search. If Zorin's menu search doesn't list it, use the Activities search (Windows key + A) or hold the Windows key. |
 | "Hey Claude" doesn't work | Check that **Say "Hey Claude"** is on in 4lii's Taste and the microphone works. Say it clearly, then pause a moment. |
 | Claude didn't hear me | Check the microphone in Settings › Sound › Input. Speak after the edges glow; it stops when you pause. |
 | Ctrl+Alt+A does nothing | Check Settings › Keyboard › Keyboard Shortcuts › Custom Shortcuts. |

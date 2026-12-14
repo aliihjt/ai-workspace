@@ -1,0 +1,15 @@
+#!/bin/bash
+# Files (Nautilus) › right-click › Scripts › Ask Claude: opens Claude with the chosen files.
+# AI Workspace links this into ~/.local/share/nautilus/scripts when "Right-click a file" is on in 4lii's Taste.
+paths=()
+while IFS= read -r p; do
+    [ -n "$p" ] && paths+=("$p")
+done <<<"${NAUTILUS_SCRIPT_SELECTED_FILE_PATHS:-}"
+if [ ${#paths[@]} -eq 0 ]; then  # not from Files: take the arguments
+    for p in "$@"; do paths+=("$(readlink -f "$p")"); done
+fi
+[ ${#paths[@]} -eq 0 ] && exit 0
+list=$(python3 -c 'import json, sys; print(json.dumps(sys.argv[1:], ensure_ascii=False))' "${paths[@]}")
+gdbus call --session --dest org.aiworkspace.Claude --object-path /org/aiworkspace/Claude \
+    --method org.aiworkspace.Claude.AskAbout "$list" >/dev/null 2>&1 ||
+    notify-send 'Claude' 'Log out and in once to turn on Claude in the desktop.'

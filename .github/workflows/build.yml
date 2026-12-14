@@ -49,6 +49,7 @@ jobs:
                      ~/.local/share/gnome-shell/extensions/claude@aiworkspace/extension.js \
                      $d/voice/sherpa/bin/sherpa-onnx-offline $d/voice/whisper/base-encoder.int8.onnx \
                      $d/voice/tts/fa.onnx $d/voice/tts/en.onnx $d/voice/kws/encoder.int8.onnx \
+                     $d/voice/whisper-small/small-encoder.int8.onnx \
                      ~/.config/systemd/user/aiworkspace-update.timer ~/.local/share/fonts/vazirmatn/Vazirmatn-Regular.ttf; do
               test -e "$p" || { echo "missing: $p"; exit 1; }
             done
@@ -77,7 +78,16 @@ jobs:
             heard=$(python3 $a --transcribe /tmp/say-en.wav); echo "Claude said, Whisper heard: $heard"
             echo "$heard" | grep -qi "download"
             python3 $a --say "سلام، پوشه دانلودها را باز کردم" /tmp/say-fa.wav
-            echo "Claude said in Persian, Whisper heard: $(python3 $a --transcribe /tmp/say-fa.wav)"
+            echo "Persian, fast hearing: $(python3 $a --transcribe /tmp/say-fa.wav fast)"
+            echo "Persian, accurate hearing: $(python3 $a --transcribe /tmp/say-fa.wav accurate)"
+            echo "Persian, accurate hearing told it is Persian: $(python3 $a --transcribe /tmp/say-fa.wav accurate fa)"
+            heard=$(python3 $a --transcribe /tmp/say-en.wav accurate); echo "English, accurate: $heard"
+            echo "$heard" | grep -qi "download"
+            # reminders: a real systemd timer (if this machine has a user session), then cancelled
+            ~/.local/bin/aiw remind --in 30m "CI test reminder" && ~/.local/bin/aiw reminders | grep -q "CI test" &&
+                ~/.local/bin/aiw remind --cancel "$(~/.local/bin/aiw reminders | awk "/CI test/{print \$1}")" || echo "no user systemd here"
+            # Files: right-click › Scripts › Ask Claude is linked when Claude in the desktop starts
+            test -x "$d/app/nautilus/Ask Claude"
             # "Hey Claude": heard in the Claude voice and a robot voice, and not in other words
             python3 $a --say "Hey Claude" /tmp/hey1.wav
             espeak-ng -v en-us -s 130 -w /tmp/hey2.wav "Hey Claude"

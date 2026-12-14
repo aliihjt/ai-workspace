@@ -32,6 +32,8 @@ const DBUS_XML = `<node>
     <method name="Hide"/>
     <method name="Ask"><arg type="s" direction="in" name="text"/></method>
     <method name="Restart"/>
+    <method name="AskAbout"><arg type="as" direction="in" name="paths"/></method>
+    <method name="Remind"><arg type="s" direction="in" name="text"/></method>
     <property name="Visible" type="b" access="read"/>
   </interface>
 </node>`;
@@ -43,16 +45,23 @@ const LOGO = GLib.build_filenamev([DATA, 'app', 'assets', 'ai-workspace.svg']);
 const SYMBOLIC = GLib.build_filenamev([DATA, 'app', 'assets', 'claude-symbolic.svg']);
 const SETTINGS_FILE = GLib.build_filenamev([GLib.get_user_config_dir(), 'aiworkspace', 'settings']);
 const AIW = GLib.build_filenamev([GLib.get_home_dir(), '.local', 'bin', 'aiw']);
+const HISTORY_FILE = GLib.build_filenamev([DATA, 'history.json']);
+const ASK_DESKTOP = GLib.build_filenamev([GLib.get_user_data_dir(), 'applications', 'aiworkspace-ask.desktop']);
+const NAUTILUS_SCRIPT = GLib.build_filenamev([GLib.get_user_data_dir(), 'nautilus', 'scripts', 'Ask Claude']);
+const NAUTILUS_SOURCE = GLib.build_filenamev([DATA, 'app', 'nautilus', 'Ask Claude']);
 
 // "4lii's Taste": every setting, shared with the assistant and `aiw set` (one "key=value" per line)
 const DEFAULTS = {
     enabled: 'on', hold: 'on', wake: 'on', speak: 'on', screen: 'on', glow: 'on', autolisten: 'on',
-    holdtime: 'normal', voice: 'auto', answers: 'short',
+    selection: 'on', memory: 'on', quick: 'on', files: 'on', history: 'on', search: 'on',
+    holdtime: 'normal', voice: 'auto', answers: 'short', hearing: 'accurate', hearlang: 'auto',
 };
 const CHOICES = {
     holdtime: [['short', 'Short'], ['normal', 'Normal'], ['long', 'Long']],
     voice: [['auto', 'Automatic'], ['fa', 'Persian · فارسی'], ['en', 'English']],
     answers: [['short', 'Short'], ['detailed', 'Detailed']],
+    hearing: [['accurate', 'Accurate'], ['fast', 'Fast']],
+    hearlang: [['auto', 'Automatic'], ['fa', 'Persian · فارسی'], ['en', 'English']],
 };
 
 function readSettings() {
@@ -126,32 +135,54 @@ class TasteToggle extends QuickMenuToggle {
         this.connect('clicked', () => ext.setSetting('enabled', this.checked ? 'on' : 'off'));
 
         this._switches = {};
-        const sw = (key, label) => {
+        this._choices = {};
+        // the options in four groups that fold open, so the menu stays short
+        const group = (title, icon) => {
+            const sub = new PopupMenu.PopupSubMenuMenuItem(title, true);
+            sub.icon.icon_name = icon;
+            this.menu.addMenuItem(sub);
+            return sub.menu;
+        };
+        const sw = (menu, key, label) => {
             const item = new StaySwitch(label, false);
             item.connect('toggled', (_i, state) => ext.setSetting(key, state ? 'on' : 'off'));
-            this.menu.addMenuItem(item);
+            menu.addMenuItem(item);
             this._switches[key] = item;
         };
-        sw('hold', 'Hold the Windows key');
-        sw('wake', 'Say "Hey Claude"');
-        sw('autolisten', 'Listen when it opens');
-        sw('speak', 'Talk back');
-        sw('screen', 'See the screen');
-        sw('glow', 'Glowing edges');
-
-        this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
-        this._choices = {};
-        const choice = (key, label) => {
+        const choice = (menu, key, label) => {
             const row = new ChoiceRow(label, CHOICES[key], value => ext.setSetting(key, value));
-            this.menu.addMenuItem(row);
+            menu.addMenuItem(row);
             this._choices[key] = row;
         };
-        choice('holdtime', 'Hold time');
-        choice('voice', "Claude's voice");
-        choice('answers', 'Answers');
+        const calling = group('Calling Claude', 'input-keyboard-symbolic');
+        sw(calling, 'hold', 'Hold the Windows key');
+        choice(calling, 'holdtime', 'Hold time');
+        sw(calling, 'wake', 'Say "Hey Claude"');
+        sw(calling, 'search', 'Search from the menu');
+        sw(calling, 'files', 'Right-click a file');
+
+        const voice = group('Voice', 'audio-input-microphone-symbolic');
+        sw(voice, 'autolisten', 'Listen when it opens');
+        choice(voice, 'hearing', 'Hearing');
+        choice(voice, 'hearlang', 'I speak');
+        sw(voice, 'speak', 'Talk back');
+        choice(voice, 'voice', "Claude's voice");
+
+        const uses = group('What Claude can use', 'view-reveal-symbolic');
+        sw(uses, 'screen', 'See the screen');
+        sw(uses, 'selection', 'Selected text');
+        sw(uses, 'memory', 'Remember me');
+        sw(uses, 'quick', 'Quick actions, no asking');
+        choice(uses, 'answers', 'Answers');
+
+        const panel = group('Panel', 'view-paged-symbolic');
+        sw(panel, 'glow', 'Glowing edges');
+        sw(panel, 'history', 'Keep history');
 
         this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
         this.menu.addAction('New conversation · گفتگوی تازه', () => ext.newConversation());
+        this.menu.addAction('Clear history', () => ext.clearHistory());
+        this.menu.addAction('Forget what Claude remembers', () => ext.forgetMemory());
         this.menu.addAction('Update AI Workspace', () => ext.runAiw(['update']));
         this.sync();
     }
@@ -175,10 +206,56 @@ class TasteToggle extends QuickMenuToggle {
         off('speak', flags.can_speak === false);
         off('autolisten', flags.voice === false);
         this._choices.voice.setSensitive(flags.can_speak !== false);
-        for (const key of ['hold', 'wake', 'autolisten', 'speak', 'screen', 'glow'])
-            this._switches[key].visible = conf.enabled === 'on';
+        this._choices.hearing.setSensitive(flags.accurate !== false && flags.voice !== false);
+        this._choices.hearlang.setSensitive(flags.voice !== false);
+        this.menu._getMenuItems().forEach(item => {
+            if (item instanceof PopupMenu.PopupSubMenuMenuItem) item.visible = conf.enabled === 'on';
+        });
     }
 });
+
+// "Ask Claude: …" as a result when searching (Activities and menus that show GNOME's search results)
+class ClaudeSearchProvider {
+    constructor(ext) {
+        this._ext = ext;
+        this.id = 'claude@aiworkspace';
+        this.isRemoteProvider = false;
+        this.canLaunchSearch = true;
+        this.appInfo = Gio.DesktopAppInfo.new_from_filename(ASK_DESKTOP);
+    }
+
+    getInitialResultSet(terms) {
+        const q = terms.join(' ').trim();
+        return Promise.resolve(q.length >= 2 ? [`ask:${q}`] : []);
+    }
+
+    getSubsearchResultSet(_previous, terms) {
+        return this.getInitialResultSet(terms);
+    }
+
+    getResultMetas(ids) {
+        const gicon = Gio.File.new_for_path(LOGO).query_exists(null)
+            ? new Gio.FileIcon({file: Gio.File.new_for_path(LOGO)}) : new Gio.ThemedIcon({name: 'starred-symbolic'});
+        return Promise.resolve(ids.map(id => ({
+            id,
+            name: `Ask Claude: ${id.slice(4)}`,
+            description: 'Press Enter · Enter بزن',
+            createIcon: size => new St.Icon({gicon, icon_size: size}),
+        })));
+    }
+
+    filterResults(results, max) {
+        return results.slice(0, max);
+    }
+
+    activateResult(id) {
+        this._ext.askLater(id.slice(4));
+    }
+
+    launchSearch(terms) {
+        this._ext.askLater(terms.join(' '));
+    }
+}
 
 const TasteIndicator = GObject.registerClass(
 class TasteIndicator extends SystemIndicator {
@@ -327,6 +404,9 @@ export default class ClaudeExtension extends Extension {
 
         this._taste = new TasteIndicator(this);
         Main.panel.statusArea.quickSettings.addExternalIndicator(this._taste);
+        this._syncSearch();
+        this._syncFilesScript();
+        this._loadHistory();
 
         // started now (not on first use) so it can listen for "Hey Claude"
         this._startHelper();
@@ -344,6 +424,9 @@ export default class ClaudeExtension extends Extension {
             console.error(`Claude (AI Workspace): settings: ${e.message}`);
         }
         this._send({type: 'settings'});
+        if (key === 'search') this._syncSearch();
+        if (key === 'files') this._syncFilesScript();
+        if (key === 'history' && value === 'off') this._saveHistory();
         if (key === 'glow' && this._visible) {
             if (value === 'on') this._glow.start();
             else this._glow.stop();
@@ -353,9 +436,63 @@ export default class ClaudeExtension extends Extension {
 
     newConversation() {
         this._send({type: 'reset'});
-        this._heard.hide();
-        this._setAnswer('');
+        if (this._thread.get_n_children()) {
+            const line = new St.Label({style_class: 'aiw-divider', text: 'New conversation · گفتگوی تازه',
+                x_align: Clutter.ActorAlign.CENTER});
+            this._thread.add_child(line);
+        }
+        this._turn = null;
         this._setActivity('');
+        this._scrollDown();
+    }
+
+    clearHistory() {
+        this._thread.destroy_all_children();
+        this._turn = null;
+        this._history = [];
+        this._saveHistory();
+        this._scroll.hide();
+        this._placeCard();
+    }
+
+    forgetMemory() {
+        this._send({type: 'forget'});
+        Main.notify("4lii's Taste", 'Claude forgot what it remembered about you.');
+    }
+
+    askLater(text) {  // from search: the overview closes first
+        GLib.timeout_add(GLib.PRIORITY_DEFAULT, 350, () => {
+            this.Ask(text);
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    _syncSearch() {
+        const want = this.conf.search === 'on' && this.conf.enabled === 'on';
+        if (want && !this._search) {
+            const provider = new ClaudeSearchProvider(this);
+            if (!provider.appInfo) return;  // its app-menu entry is made by Setup
+            Main.overview.searchController.addProvider(provider);
+            this._search = provider;
+        } else if (!want && this._search) {
+            Main.overview.searchController.removeProvider(this._search);
+            this._search = null;
+        }
+    }
+
+    _syncFilesScript() {
+        // Files › right-click › Scripts › Ask Claude
+        const link = Gio.File.new_for_path(NAUTILUS_SCRIPT);
+        try {
+            link.delete(null);
+        } catch {}
+        if (this.conf.files !== 'on' || !GLib.file_test(NAUTILUS_SOURCE, GLib.FileTest.EXISTS)) return;
+        try {
+            GLib.mkdir_with_parents(GLib.path_get_dirname(NAUTILUS_SCRIPT), 0o755);
+            link.make_symbolic_link(NAUTILUS_SOURCE, null);
+        } catch (e) {
+            console.error(`Claude (AI Workspace): Files script: ${e.message}`);
+        }
     }
 
     runAiw(args) {
@@ -369,6 +506,8 @@ export default class ClaudeExtension extends Extension {
 
     disable() {
         this._enabled = false;
+        if (this._search) Main.overview.searchController.removeProvider(this._search);
+        this._search = null;
         this._taste?.destroy();
         this._taste = null;
         if (this._poll) GLib.source_remove(this._poll);
@@ -398,6 +537,21 @@ export default class ClaudeExtension extends Extension {
         this.show(false);
         if (this._shooting) this._pendingAsk = text;  // asked once the screen picture is ready
         else this._ask(text);
+    }
+
+    AskAbout(paths) {  // Files › right-click › Scripts › Ask Claude
+        this._files = paths;
+        this._showChip('files', `📄 ${paths.map(p => GLib.path_get_basename(p)).join(', ')}`);
+        this._send({type: 'files', paths});
+        this.show(this._hasVoice() && this.conf.autolisten === 'on');
+    }
+
+    Remind(text) {  // a reminder Claude set with `aiw remind` is due
+        try {
+            global.display.get_sound_player().play_from_theme('alarm-clock-elapsed', 'Reminder', null);
+        } catch {}
+        Main.notify('⏰ Claude', text);
+        this._send({type: 'say', text});
     }
 
     Restart() {  // `aiw set …` changed a setting
@@ -486,19 +640,15 @@ export default class ClaudeExtension extends Extension {
         this._card.connect('notify::height', () => this._placeCard());
         this._root.add_child(this._card);
 
-        this._heard = new St.Label({style_class: 'aiw-heard', visible: false});
-        this._wrap(this._heard);
-        this._card.add_child(this._heard);
-
-        this._answer = new St.Label({style_class: 'aiw-answer'});
-        this._wrap(this._answer);
-        const box = new St.BoxLayout({vertical: true});
-        box.add_child(this._answer);
+        // the conversation: earlier questions and answers stay above, dimmed; scroll up to see them
+        this._thread = new St.BoxLayout({style_class: 'aiw-thread', vertical: true});
         this._scroll = new St.ScrollView({style_class: 'aiw-scroll', visible: false,
             hscrollbar_policy: St.PolicyType.NEVER, vscrollbar_policy: St.PolicyType.AUTOMATIC});
-        if (this._scroll.set_child) this._scroll.set_child(box);
-        else this._scroll.add_actor(box);
+        if (this._scroll.set_child) this._scroll.set_child(this._thread);
+        else this._scroll.add_actor(this._thread);
         this._card.add_child(this._scroll);
+        this._turn = null;
+        this._history = [];
 
         this._approval = new St.BoxLayout({style_class: 'aiw-approval', vertical: true, visible: false});
         this._approvalTitle = new St.Label({style_class: 'aiw-approval-title'});
@@ -519,6 +669,11 @@ export default class ClaudeExtension extends Extension {
 
         this._activity = new St.Label({style_class: 'aiw-activity', visible: false});
         this._card.add_child(this._activity);
+
+        // what goes with the next question: selected text, files from right-click (✕ removes it)
+        this._chips = new St.BoxLayout({style_class: 'aiw-chips', visible: false});
+        this._card.add_child(this._chips);
+        this._chipItems = {};
 
         const row = new St.BoxLayout({style_class: 'aiw-input-row'});
         const logo = new St.Icon({style_class: 'aiw-logo', icon_size: 26, y_align: Clutter.ActorAlign.CENTER,
@@ -673,6 +828,7 @@ export default class ClaudeExtension extends Extension {
     _reveal(listen) {
         if (!this._root) return;
         if (!this._visible) {
+            this._grabSelection();
             this._layout();
             Main.uiGroup.set_child_above_sibling(this._root, null);
             this._root.show();
@@ -714,17 +870,101 @@ export default class ClaudeExtension extends Extension {
             this._setActivity('Voice is not installed: type your question.');
             return;
         }
-        this._heard.hide();
         this._send({type: 'listen'});
+    }
+
+    _newTurn(question) {
+        if (this._turn) this._turn.box.opacity = 150;
+        const box = new St.BoxLayout({style_class: 'aiw-turn', vertical: true});
+        const q = new St.Label({style_class: 'aiw-heard', text: question || '', visible: !!question});
+        const a = new St.Label({style_class: 'aiw-answer', text: '', visible: false});
+        this._wrap(q);
+        this._wrap(a);
+        box.add_child(q);
+        box.add_child(a);
+        this._thread.add_child(box);
+        this._turn = {box, q, a, question: question || ''};
+        this._scroll.show();
+        this._scrollDown();
+        return this._turn;
+    }
+
+    _scrollDown() {
+        GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+            const adj = this._scroll?.vadjustment ?? this._scroll?.get_vscroll_bar?.()?.adjustment;
+            if (adj) adj.value = adj.upper - adj.page_size;
+            this._placeCard();
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    _showChip(key, text) {
+        this._chipItems[key]?.destroy();
+        const chip = new St.Button({style_class: 'aiw-chip', label: `${text.length > 60 ? `${text.slice(0, 57)}…` : text}  ✕`});
+        chip.connect('clicked', () => {
+            this._send({type: key, text: '', paths: []});
+            chip.destroy();
+            delete this._chipItems[key];
+            this._chips.visible = Object.keys(this._chipItems).length > 0;
+            this._placeCard();
+        });
+        this._chipItems[key] = chip;
+        this._chips.add_child(chip);
+        this._chips.show();
+        this._placeCard();
+    }
+
+    _clearChips() {
+        Object.values(this._chipItems).forEach(c => c.destroy());
+        this._chipItems = {};
+        this._chips.hide();
+    }
+
+    _grabSelection() {
+        if (this.conf.selection !== 'on') return;
+        St.Clipboard.get_default().get_text(St.ClipboardType.PRIMARY, (_clip, text) => {
+            text = (text || '').trim();
+            // only a fresh selection: the last one stays in PRIMARY long after it was used
+            if (!text || text === this._lastSelection) return;
+            this._lastSelection = text;
+            this._send({type: 'selection', text});
+            this._showChip('selection', `✂ «${text.replace(/\s+/g, ' ')}»`);
+        });
+    }
+
+    _loadHistory() {
+        if (this.conf.history !== 'on') return;
+        try {
+            const [ok, bytes] = GLib.file_get_contents(HISTORY_FILE);
+            if (!ok) return;
+            this._history = JSON.parse(new TextDecoder().decode(bytes)).slice(-30);
+        } catch {
+            this._history = [];
+        }
+        for (const {q, a} of this._history) {
+            const turn = this._newTurn(q);
+            turn.a.text = a;
+            turn.a.show();
+        }
+        if (this._turn) this._turn.box.opacity = 150;
+        this._turn = null;
+    }
+
+    _saveHistory() {
+        try {
+            if (this.conf.history !== 'on') {
+                Gio.File.new_for_path(HISTORY_FILE).delete(null);
+                return;
+            }
+            GLib.file_set_contents(HISTORY_FILE, JSON.stringify(this._history.slice(-30)));
+        } catch {}
     }
 
     _ask(text) {
         if (this._pendingApproval) this._decide(false);  // a new question replaces an unanswered "Allow?"
         this._entry.set_text('');
-        this._heard.text = text;
-        this._heard.show();
-        this._answer.text = '';
-        this._scroll.hide();
+        this._newTurn(text);
+        this._clearChips();  // selection and files went with this question
         this._send({type: 'ask', text});
     }
 
@@ -754,9 +994,11 @@ export default class ClaudeExtension extends Extension {
     }
 
     _setAnswer(text) {
-        this._answer.text = text || '';
-        this._scroll.visible = !!text;
-        this._placeCard();
+        if (!text) return;
+        const turn = this._turn || this._newTurn('');
+        turn.a.text = text;
+        turn.a.show();
+        this._scrollDown();
     }
 
     _setState(state) {
@@ -798,10 +1040,10 @@ export default class ClaudeExtension extends Extension {
             break;
         case 'heard':
             if (msg.text) {
-                this._heard.text = msg.text;
-                this._heard.show();
+                this._newTurn(msg.text);
+                this._clearChips();
             } else {
-                this._setAnswer("I didn't catch that. Hold the Windows key and try again, or type.");
+                this._setActivity("I didn't catch that. Try again, or type.");
             }
             break;
         case 'text':
@@ -817,6 +1059,10 @@ export default class ClaudeExtension extends Extension {
             break;
         case 'done':
             this._setAnswer(msg.text);
+            if (this._turn && msg.text) {
+                this._history.push({q: this._turn.question, a: msg.text});
+                this._saveHistory();
+            }
             if (!this._visible && msg.text) Main.notify('Claude', msg.text);
             break;
         case 'error':

@@ -82,6 +82,57 @@ class AppTest(unittest.TestCase):
             self.assertNotRegex(read(name), r"(^|[;&|]\s*)sudo ", name)
 
 
+class ReminderTest(unittest.TestCase):
+    """aiw remind / reminders / notify-reminder, with stand-in systemctl, gdbus and notify-send."""
+
+    def setUp(self):
+        import tempfile
+        self.home = tempfile.mkdtemp()
+        fake = os.path.join(self.home, "fakebin")
+        os.makedirs(fake)
+        self.log = os.path.join(self.home, "calls.txt")
+        for name, code in (("systemctl", 0), ("gdbus", 1), ("notify-send", 0)):
+            with open(os.path.join(fake, name), "w") as f:
+                f.write(f'#!/bin/sh\necho "{name} $*" >> "{self.log}"\nexit {code}\n')
+            os.chmod(os.path.join(fake, name), 0o755)
+        self.env = dict(os.environ, HOME=self.home, XDG_DATA_HOME=os.path.join(self.home, "data"),
+                        XDG_CONFIG_HOME=os.path.join(self.home, "config"), PATH=fake + ":" + os.environ["PATH"])
+
+    def aiw(self, *args):
+        r = subprocess.run(["bash", os.path.join(APP, "aiw"), *args], capture_output=True, text=True, env=self.env)
+        return r.returncode, r.stdout + r.stderr
+
+    def test_remind_list_fire(self):
+        code, out = self.aiw("remind", "--in", "10m", "چای را بردار")
+        self.assertEqual(code, 0, out)
+        rid = re.search(r"(aiw-remind-\S+)", out).group(1)
+        units = os.path.join(self.home, "config", "systemd", "user")
+        timer = read_abs(os.path.join(units, rid + ".timer"))
+        self.assertIn("Persistent=true", timer)
+        self.assertRegex(timer, r"OnCalendar=\d{4}-\d\d-\d\d \d\d:\d\d:\d\d")
+        self.assertIn("aiw notify-reminder " + rid, read_abs(os.path.join(units, rid + ".service")))
+        code, out = self.aiw("reminders")
+        self.assertIn("چای را بردار", out)
+        code, out = self.aiw("notify-reminder", rid)  # due: Claude isn't running here, so a plain notification
+        self.assertIn("notify-send -u critical", read_abs(self.log))
+        self.assertFalse(os.path.exists(os.path.join(units, rid + ".timer")))
+        self.assertIn("No reminders", self.aiw("reminders")[1])
+
+    def test_at_and_cancel(self):
+        code, out = self.aiw("remind", "--at", "23:59", "Call mom")
+        self.assertEqual(code, 0, out)
+        rid = re.search(r"(aiw-remind-\S+)", out).group(1)
+        self.assertEqual(self.aiw("remind", "--cancel", rid)[0], 0)
+        self.assertIn("No reminders", self.aiw("reminders")[1])
+        self.assertNotEqual(self.aiw("remind", "--at", "not a time", "x")[0], 0)
+        self.assertNotEqual(self.aiw("remind", "--cancel", "../../etc")[0], 0)
+
+
+def read_abs(path):
+    with open(path, encoding="utf-8") as f:
+        return f.read()
+
+
 class DesktopTest(unittest.TestCase):
     """Claude in the desktop: the GNOME Shell extension and what it relies on."""
 
@@ -124,11 +175,13 @@ class DesktopTest(unittest.TestCase):
         self.assertIn("4lii's Taste", js)
         keys = re.search(r"const DEFAULTS = \{(.*?)\};", js, re.S).group(1)
         names = set(re.findall(r"(\w+): '", keys))
-        self.assertEqual(names, {"enabled", "hold", "wake", "speak", "screen", "glow", "autolisten",
-                                 "holdtime", "voice", "answers"})
+        self.assertEqual(names, {"enabled", "hold", "wake", "speak", "screen", "glow", "autolisten", "selection",
+                                 "memory", "quick", "files", "history", "search",
+                                 "holdtime", "voice", "answers", "hearing", "hearlang"})
         for name in names:
             self.assertIn(name, aiw)
-        for name in ("enabled", "speak", "wake", "screen", "voice", "answers"):
+        for name in ("enabled", "speak", "wake", "screen", "voice", "answers", "selection", "memory", "quick",
+                     "hearing", "hearlang"):
             self.assertIn(f'"{name}"', py)
         self.assertIn("'aiworkspace', 'settings'", js)
         self.assertIn('"aiworkspace", "settings"', py)

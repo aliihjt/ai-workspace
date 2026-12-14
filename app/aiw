@@ -81,16 +81,68 @@ case "$cmd" in
     claude)
         open_claude
         ;;
+    remind)
+        # aiw remind --in 10m "text"   |   aiw remind --at "17:30" "text"   |   aiw remind --cancel ID
+        case "${1:-}" in
+            --cancel)
+                [ -f "$REMINDERS/${2:-x}" ] || { echo "No reminder ${2:-}"; exit 1; }
+                remove_reminder "$2"
+                echo "Cancelled."
+                ;;
+            --in | --at)
+                [ -n "${3:-}" ] || { echo 'Usage: aiw remind --in 10m|1h30m "text"   or   aiw remind --at "17:30" "text"'; exit 1; }
+                if [ "$1" = --in ]; then
+                    span=$(echo "$2" | sed -E 's/([0-9]+)h/\1 hours /; s/([0-9]+)m(in)?/\1 minutes /; s/([0-9]+)s/\1 seconds /')
+                    when=$(date -d "now + $span" '+%Y-%m-%d %H:%M:%S' 2>/dev/null)
+                else
+                    when=$(date -d "$2" '+%Y-%m-%d %H:%M:%S' 2>/dev/null)
+                    # a time of day that has already passed today means tomorrow
+                    if [ -n "$when" ] && [ "$(date -d "$when" +%s)" -le "$(date +%s)" ]; then
+                        when=$(date -d "$2 tomorrow" '+%Y-%m-%d %H:%M:%S' 2>/dev/null)
+                    fi
+                fi
+                [ -n "$when" ] || { echo "I don't understand the time: $2"; exit 1; }
+                if id=$(add_reminder "$when" "$3"); then
+                    echo "Reminder $id at $when: $3"
+                else
+                    echo 'Could not set the reminder (no systemd user session).'
+                    exit 1
+                fi
+                ;;
+            *) echo 'Usage: aiw remind --in 10m "text" | --at "17:30" "text" | --cancel ID'; exit 1 ;;
+        esac
+        ;;
+    reminders)
+        found=0
+        for f in "$REMINDERS"/aiw-remind-*; do
+            [ -f "$f" ] || continue
+            found=1
+            IFS='|' read -r when text <"$f"
+            echo "$(basename "$f")   $when   $text"
+        done
+        [ $found = 1 ] || echo 'No reminders.'
+        ;;
+    notify-reminder)
+        f="$REMINDERS/${1:-x}"
+        [ -f "$f" ] || exit 0
+        IFS='|' read -r _ text <"$f"
+        gdbus call --session --dest org.aiworkspace.Claude --object-path /org/aiworkspace/Claude \
+            --method org.aiworkspace.Claude.Remind "$text" >/dev/null 2>&1 ||
+            notify-send -u critical '⏰ Claude' "$text"
+        remove_reminder "$1"
+        ;;
     set)
         key="${1:-}"
         value="${2:-}"
         usage="Usage: aiw set KEY VALUE   (the same settings as 4lii's Taste in the top-right menu)
-  enabled|hold|wake|autolisten|speak|screen|glow  on|off
-  holdtime  short|normal|long      voice  auto|fa|en      answers  short|detailed"
+  enabled|hold|wake|autolisten|speak|screen|glow|selection|memory|quick|files|history|search  on|off
+  holdtime  short|normal|long   voice|hearlang  auto|fa|en   hearing  accurate|fast   answers  short|detailed"
         case "$key" in
-            enabled | hold | wake | autolisten | speak | screen | glow) [[ $value =~ ^(on|off)$ ]] ;;
+            enabled | hold | wake | autolisten | speak | screen | glow | selection | memory | quick | files | history | search)
+                [[ $value =~ ^(on|off)$ ]] ;;
             holdtime) [[ $value =~ ^(short|normal|long)$ ]] ;;
-            voice) [[ $value =~ ^(auto|fa|en)$ ]] ;;
+            voice | hearlang) [[ $value =~ ^(auto|fa|en)$ ]] ;;
+            hearing) [[ $value =~ ^(accurate|fast)$ ]] ;;
             answers) [[ $value =~ ^(short|detailed)$ ]] ;;
             *) false ;;
         esac || { echo "$usage"; exit 1; }
@@ -109,6 +161,8 @@ case "$cmd" in
         systemctl --user daemon-reload 2>/dev/null
         unset_hotkey
         remove_extension
+        for f in "$REMINDERS"/aiw-remind-*; do [ -f "$f" ] && remove_reminder "$(basename "$f")"; done
+        rm -f "${XDG_DATA_HOME:-$HOME/.local/share}/nautilus/scripts/Ask Claude"
         desk=$(desktop_dir)
         rm -f "$desk/aiworkspace-ask.desktop" "$desk/aiworkspace-claude.desktop" "$APPS"/aiworkspace-*.desktop
         update-desktop-database "$APPS" >/dev/null 2>&1
@@ -128,6 +182,7 @@ aiw show        open Claude in the desktop (same as holding the Windows key)
 aiw ask         ask Claude in this terminal
 aiw claude      open Claude in its own window
 aiw set KEY VALUE   change a 4lii's Taste setting (aiw set with nothing after it lists them)
+aiw remind --in 10m "text"  |  --at "17:30" "text"  |  --cancel ID      aiw reminders   list them
 aiw undo        remove AI Workspace from this PC (keeps your AI folder)
 EOF
         ;;

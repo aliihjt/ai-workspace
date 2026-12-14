@@ -5,6 +5,7 @@ The GNOME Shell extension (app/shell/claude@aiworkspace) starts this once and ta
 with one JSON object per line on stdin/stdout.
 
   in:  ask {text}   approve {id, allow}   listen   stop   cancel   reset   quiet   screen {path}
+       selection {text}   files {paths}   forget   settings
   out: ready {voice, speak, wake, screen}   state {state: idle|listening|transcribing|thinking|working}
        level {value 0..1}   heard {text}   text {text}   activity {text}   approve {id, title, detail}
        done {text}   error {text}   speaking {on}   wake
@@ -54,8 +55,49 @@ STYLE = (
 _out_lock = threading.Lock()
 
 
-SWITCHES = ("enabled", "speak", "wake", "screen")
-CHOICES = {"voice": ("auto", "fa", "en"), "answers": ("short", "detailed")}
+SWITCHES = ("enabled", "speak", "wake", "screen", "selection", "memory", "quick")
+CHOICES = {"voice": ("auto", "fa", "en"), "answers": ("short", "detailed"),
+           "hearing": ("accurate", "fast"), "hearlang": ("auto", "fa", "en")}
+MEMORY = os.path.join(AI, "memory.md")
+
+# Always allowed without asking: looking at files, and reminders (they change nothing that can't be undone)
+ALWAYS_ALLOWED = ["Read(~/**)", "Glob", "Grep", "Bash(aiw remind:*)", "Bash(aiw reminders:*)", "Bash(date:*)"]
+# "Quick actions, no asking" in 4lii's Taste: everyday things that are easy to undo
+QUICK_ACTIONS = [
+    "Bash(xdg-open:*)", "Bash(gtk-launch:*)", "Bash(gnome-control-center:*)", "Bash(zorin-appearance:*)",
+    "Bash(wpctl set-volume:*)", "Bash(wpctl set-mute:*)", "Bash(wpctl get-volume:*)",
+    "Bash(gsettings set org.gnome.desktop.interface color-scheme:*)",
+    "Bash(gsettings set org.gnome.desktop.interface gtk-theme:*)",
+    "Bash(gdbus call --session --dest org.gnome.SettingsDaemon.Power:*)",
+    "Bash(nmcli radio wifi:*)", "Bash(nmcli device wifi list:*)", "Bash(nmcli connection up:*)",
+    "Bash(rfkill unblock:*)", "Bash(playerctl:*)", "Bash(nautilus:*)",
+]
+# Claude's own notes about the person ("Remembers you")
+MEMORY_TOOLS = ["Edit(~/AI/memory.md)", "Write(~/AI/memory.md)"]
+
+
+def memory_prompt(on):
+    if not on:
+        return ("Do not save anything about the person: they turned memory off in 4lii's Taste. "
+                "If they ask you to remember something, tell them to turn on Remembers you in 4lii's Taste.")
+    try:
+        with open(MEMORY, encoding="utf-8") as f:
+            notes = f.read().strip()
+    except OSError:
+        notes = ""
+    return (f"You remember things for this person in {MEMORY} (a short list, one line each). When they tell you "
+            "a lasting fact or preference, or ask you to remember something, add one line there (no need to ask). "
+            "When they ask you to forget something, remove it. Never store passwords or card numbers.\n"
+            "What you remember now:\n" + (notes or "(nothing yet)"))
+
+
+def allowed_tools(conf):
+    tools = list(ALWAYS_ALLOWED)
+    if conf.get("quick"):
+        tools += QUICK_ACTIONS
+    if conf.get("memory"):
+        tools += MEMORY_TOOLS
+    return tools
 
 
 def settings():
@@ -130,6 +172,10 @@ class Claude:
     def __init__(self):
         self.proc = None
         self.style = STYLE
+        self.allowed = list(ALWAYS_ALLOWED)
+        self.memory = True
+        self.selection = None  # text selected when Claude was called
+        self.files = None      # files chosen with right-click › Ask Claude
         self.lock = threading.Lock()
         self.pending = {}      # request_id -> tool input, waiting for Allow / Don't allow
         self.text = ""
@@ -160,7 +206,9 @@ class Claude:
             raise RuntimeError("Claude Code is not installed. Run AI Workspace's Setup.sh again.")
         os.makedirs(AI, exist_ok=True)
         cmd = [exe, "--output-format", "stream-json", "--verbose", "--input-format", "stream-json",
-               "--include-partial-messages", "--permission-prompt-tool", "stdio", "--append-system-prompt", self.style]
+               "--include-partial-messages", "--permission-prompt-tool", "stdio",
+               "--append-system-prompt", self.style + "\n\n" + memory_prompt(self.memory),
+               "--allowedTools", ",".join(self.allowed)]
         env = dict(os.environ, DISABLE_AUTOUPDATER="1")
         log("starting", " ".join(cmd[:2]))
         self.proc = subprocess.Popen(cmd, cwd=AI, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
@@ -184,10 +232,17 @@ class Claude:
             self.text = ""
             self.last_used = time.time()
             send("state", state="thinking")
+            context = []
+            if self.selection:
+                context.append(f"text they had selected when they called you: «{self.selection}»")
+            if self.files:
+                context.append("files they chose in the Files app (right-click › Ask Claude): " + ", ".join(self.files))
             if self.screen and time.time() - self.screen[1] < 600 and os.path.exists(self.screen[0]):
-                text = ("(Context from AI Workspace, not from the person: a screenshot of their screen from the moment "
-                        f"they called you is at {self.screen[0]} . Look at it with the Read tool only if their "
-                        "question is about what is on the screen.)\n\n" + text)
+                context.append(f"a screenshot of their screen from the moment they called you is at {self.screen[0]} "
+                               "(look at it with the Read tool only if the question is about what is on the screen)")
+            self.selection = self.files = None  # these belong to this one question
+            if context:
+                text = ("(Context from AI Workspace, not from the person:\n- " + "\n- ".join(context) + ")\n\n" + text)
             self._write({"type": "user", "message": {"role": "user", "content": text},
                          "parent_tool_use_id": None, "session_id": "default"})
 
@@ -319,18 +374,21 @@ def wake_files():
     return files if all(os.path.exists(p) for p in files.values()) else None
 
 
-def voice_files():
+def voice_files(hearing="accurate"):
+    """The hearing model: "accurate" is Whisper small (much better Persian), "fast" is Whisper base."""
     sherpa = os.path.join(VOICE, "sherpa")
-    model = os.path.join(VOICE, "whisper")
-    files = {
-        "bin": os.path.join(sherpa, "bin", "sherpa-onnx-offline"),
-        "lib": os.path.join(sherpa, "lib"),
-        "encoder": os.path.join(model, "base-encoder.int8.onnx"),
-        "decoder": os.path.join(model, "base-decoder.int8.onnx"),
-        "tokens": os.path.join(model, "base-tokens.txt"),
-    }
-    ok = all(os.path.exists(p) for p in files.values())
-    return files if ok else None
+    for size in (("small", "base") if hearing == "accurate" else ("base", "small")):
+        model = os.path.join(VOICE, "whisper" if size == "base" else "whisper-small")
+        files = {
+            "bin": os.path.join(sherpa, "bin", "sherpa-onnx-offline"),
+            "lib": os.path.join(sherpa, "lib"),
+            "encoder": os.path.join(model, f"{size}-encoder.int8.onnx"),
+            "decoder": os.path.join(model, f"{size}-decoder.int8.onnx"),
+            "tokens": os.path.join(model, f"{size}-tokens.txt"),
+        }
+        if all(os.path.exists(p) for p in files.values()):
+            return files
+    return None
 
 
 def recorder():
@@ -346,14 +404,16 @@ def recorder():
     return None
 
 
-def transcribe(path):
-    files = voice_files()
+def transcribe(path, hearing="accurate", language="auto"):
+    files = voice_files(hearing)
     if not files:
         return ""
     env = voice_env()
     cmd = [files["bin"], "--whisper-encoder=" + files["encoder"], "--whisper-decoder=" + files["decoder"],
-           "--tokens=" + files["tokens"], "--whisper-task=transcribe",
-           "--num-threads=" + str(max(1, min(4, os.cpu_count() or 2))), path]
+           "--tokens=" + files["tokens"], "--whisper-task=transcribe"]
+    if language in ("fa", "en"):
+        cmd.append("--whisper-language=" + language)
+    cmd += ["--num-threads=" + str(max(1, min(4, os.cpu_count() or 2))), path]
     r = subprocess.run(cmd, capture_output=True, text=True, env=env, timeout=120)
     out = r.stdout + "\n" + r.stderr
     for line in out.splitlines():
@@ -372,8 +432,9 @@ def transcribe(path):
 class Listener:
     CHUNK = 3200  # 100 ms of 16 kHz 16-bit mono
 
-    def __init__(self, on_text):
+    def __init__(self, on_text, conf=None):
         self.on_text = on_text
+        self.conf = conf if conf is not None else {}
         self.stopping = threading.Event()
         self.discard = False
         self.thread = None
@@ -457,7 +518,7 @@ class Listener:
                 w.setsampwidth(2)
                 w.setframerate(16000)
                 w.writeframes(bytes(audio))
-            text = transcribe(path)
+            text = transcribe(path, self.conf.get("hearing", "accurate"), self.conf.get("hearlang", "auto"))
         except (OSError, subprocess.SubprocessError) as e:
             log("transcribe failed:", e)
             text = ""
@@ -685,8 +746,8 @@ class WakeWord:
 
 
 def main():
-    if len(sys.argv) == 3 and sys.argv[1] == "--transcribe":
-        print(transcribe(sys.argv[2]))
+    if len(sys.argv) >= 3 and sys.argv[1] == "--transcribe":  # --transcribe FILE [accurate|fast] [auto|fa|en]
+        print(transcribe(*sys.argv[2:5]))
         return
     if len(sys.argv) == 4 and sys.argv[1] == "--say":
         sys.exit(0 if synthesize(sys.argv[2], sys.argv[3]) else 1)
@@ -696,7 +757,7 @@ def main():
     conf = settings()
     claude = Claude()
     speaker = Speaker()
-    listener = Listener(claude.ask)
+    listener = Listener(claude.ask, conf)
     wake = WakeWord(paused=lambda: listener.busy() or speaker.busy())
 
     def apply(new):
@@ -705,15 +766,17 @@ def main():
         conf.update(new)
         speaker.voice = conf["voice"]
         style = DETAILED if conf["answers"] == "detailed" else STYLE
-        if style != claude.style:
-            claude.style = style
+        allowed = allowed_tools(conf)
+        if (style, allowed, conf["memory"]) != (claude.style, claude.allowed, claude.memory):
+            claude.style, claude.allowed, claude.memory = style, allowed, conf["memory"]
             if not claude.busy:
-                claude.stop()  # the next question starts with the new style
+                claude.stop()  # the next question starts with the new settings
         if conf["enabled"] and conf["wake"] and wake.available():
             wake.start()
         else:
             wake.stop()
-        send("ready", voice=bool(voice_files() and recorder()), speak=conf["speak"] and speaker.available(),
+        send("ready", voice=bool(voice_files(conf["hearing"]) and recorder()),
+             accurate=bool(voice_files("accurate") and "small" in voice_files("accurate")["encoder"]), speak=conf["speak"] and speaker.available(),
              wake=wake.running() or (conf["enabled"] and conf["wake"] and wake.available()), screen=conf["screen"],
              can_speak=speaker.available(), can_wake=wake.available())
 
@@ -746,6 +809,21 @@ def main():
         elif kind == "screen":
             path = msg.get("path") or ""
             claude.screen = (path, time.time()) if conf["screen"] and os.path.exists(path) else None
+        elif kind == "selection":
+            text = (msg.get("text") or "").strip()
+            claude.selection = text[:4000] if conf["selection"] and text else None
+        elif kind == "files":
+            claude.files = [p for p in msg.get("paths") or [] if isinstance(p, str)][:20] or None
+        elif kind == "say":  # a reminder is due: read it out if Claude talks back
+            if conf["speak"] and (msg.get("text") or "").strip():
+                speaker.speak(msg["text"])
+        elif kind == "forget":
+            try:
+                with open(MEMORY, "w", encoding="utf-8") as f:
+                    f.write("")
+            except OSError:
+                pass
+            claude.stop()
         elif kind == "reset":
             claude.stop()
         elif kind == "settings":

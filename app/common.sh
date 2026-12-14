@@ -341,6 +341,11 @@ voice_ready() {
         [ -f "$VOICE/whisper/base-decoder.int8.onnx" ] && [ -f "$VOICE/whisper/base-tokens.txt" ]
 }
 
+hearing_accurate_ready() {
+    [ -f "$VOICE/whisper-small/small-encoder.int8.onnx" ] && [ -f "$VOICE/whisper-small/small-decoder.int8.onnx" ] &&
+        [ -f "$VOICE/whisper-small/small-tokens.txt" ]
+}
+
 speak_ready() {
     [ -x "$VOICE/sherpa/bin/sherpa-onnx-offline-tts" ] && [ -f "$VOICE/tts/fa.onnx" ] && [ -f "$VOICE/tts/en.onnx" ] &&
         [ -d "$VOICE/tts/espeak-ng-data" ]
@@ -365,7 +370,8 @@ fetch_sherpa() {  # path-in-releases folder
 }
 
 # Voice, all on this PC (no Google, works offline), from sherpa-onnx's GitHub releases:
-#   hearing: OpenAI's Whisper "base" (about 200 MB), talking back: Piper voices for Persian and English
+#   hearing: OpenAI's Whisper "base" (about 200 MB) and "small" (about 640 MB, much better Persian),
+#   talking back: Piper voices for Persian and English
 #   (about 135 MB), "Hey Claude": a small keyword spotter (about 17 MB).
 install_voice() {
     if [ "$(uname -m)" != x86_64 ]; then warn "Voice has no build for $(uname -m) yet: type instead."; return 1; fi
@@ -392,6 +398,15 @@ install_voice() {
         if fetch_sherpa asr-models/sherpa-onnx-whisper-base.tar.bz2 "$tmp"; then
             mkdir -p "$VOICE/whisper"
             cp "$tmp"/base-encoder.int8.onnx "$tmp"/base-decoder.int8.onnx "$tmp"/base-tokens.txt "$VOICE/whisper/"
+        else
+            failed=1
+        fi
+    fi
+    if ! hearing_accurate_ready; then
+        echo '    Downloading the accurate hearing model for Persian (about 640 MB, once)...'
+        if fetch_sherpa asr-models/sherpa-onnx-whisper-small.tar.bz2 "$tmp"; then
+            mkdir -p "$VOICE/whisper-small"
+            cp "$tmp"/small-encoder.int8.onnx "$tmp"/small-decoder.int8.onnx "$tmp"/small-tokens.txt "$VOICE/whisper-small/"
         else
             failed=1
         fi
@@ -428,9 +443,10 @@ install_voice() {
     fi
     rm -rf "$tmp"
     voice_ready && ok 'Claude hears you (Persian and English, offline)'
+    hearing_accurate_ready && ok 'Accurate hearing for Persian'
     speak_ready && ok 'Claude talks back (Persian and English voices, offline)'
     wake_ready && ok 'Say "Hey Claude" (offline)'
-    if [ $failed = 0 ] && voice_ready && speak_ready && wake_ready; then return 0; fi
+    if [ $failed = 0 ] && voice_ready && hearing_accurate_ready && speak_ready && wake_ready; then return 0; fi
     warn 'Some voice parts could not be downloaded. Run Setup again later.'
     return 1
 }
@@ -456,4 +472,46 @@ take_lock() {  # wait|now
     mkdir -p "$DATA"
     exec 9>"$DATA/.lock"
     if [ "$1" = now ]; then flock -n 9; else flock 9; fi && export AIW_LOCKED=1
+}
+
+# Reminders and timers: a systemd user timer each, kept across restarts (Persistent=true).
+# The text is in $REMINDERS/ID ("when|text"); when it is due, "aiw notify-reminder ID" shows it.
+REMINDERS="$DATA/reminders"
+
+add_reminder() {  # "YYYY-MM-DD HH:MM:SS" text
+    local id
+    id="aiw-remind-$(date +%s)-$RANDOM"
+    mkdir -p "$REMINDERS" "$UNITS"
+    printf '%s|%s\n' "$1" "$2" >"$REMINDERS/$id"
+    cat >"$UNITS/$id.service" <<EOF
+[Unit]
+Description=AI Workspace reminder
+
+[Service]
+Type=oneshot
+ExecStart=$APP/aiw notify-reminder $id
+EOF
+    cat >"$UNITS/$id.timer" <<EOF
+[Unit]
+Description=AI Workspace reminder at $1
+
+[Timer]
+OnCalendar=$1
+Persistent=true
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target
+EOF
+    systemctl --user daemon-reload 2>/dev/null
+    systemctl --user enable --now "$id.timer" >/dev/null 2>&1 || return 1
+    printf '%s\n' "$id"
+}
+
+remove_reminder() {  # id
+    local id="${1:?}"
+    case "$id" in aiw-remind-*) ;; *) return 1 ;; esac
+    systemctl --user disable --now "$id.timer" >/dev/null 2>&1
+    rm -f "${UNITS:?}/$id.timer" "${UNITS:?}/$id.service" "${REMINDERS:?}/$id"
+    systemctl --user daemon-reload 2>/dev/null
 }

@@ -41,7 +41,20 @@ for line in sys.stdin:
     elif msg["type"] == "user":
         assert initialized, "initialize must come first"
         text = msg["message"]["content"]
-        if "screenshot of their screen" in text:
+        if "selected when they called you" in text:
+            answer = "Hello everyone." if "translate" in text else "You selected some text."
+            say(answer)
+            out({"type": "result", "subtype": "success", "is_error": False, "result": answer})
+        elif "files they chose" in text:
+            say("You chose a file.")
+            out({"type": "result", "subtype": "success", "is_error": False, "result": "You chose a file."})
+        elif "which tools" in text:
+            tools = sys.argv[sys.argv.index("--allowedTools") + 1]
+            out({"type": "result", "subtype": "success", "is_error": False, "result": tools})
+        elif "what do you remember" in text:
+            prompt = sys.argv[sys.argv.index("--append-system-prompt") + 1]
+            out({"type": "result", "subtype": "success", "is_error": False, "result": prompt.split("What you remember now:")[-1].strip()})
+        elif "on my screen" in text and "screenshot of their screen" in text:
             say("I can see your screen.")
             out({"type": "result", "subtype": "success", "is_error": False, "result": "I can see your screen."})
         elif "login" in text:

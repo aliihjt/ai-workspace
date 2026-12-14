@@ -118,10 +118,51 @@ shot 6-system-menu.png
 ev "$taste.menu.open(); 'ok'" >/dev/null
 sleep 1
 shot 7-4liis-taste.png
+# shellcheck disable=SC2016  # JavaScript, not shell
+ev "const subs = $taste.menu._getMenuItems().filter(i => i.menu && i.setSubmenuShown);
+    subs[1].setSubmenuShown(true); subs.length + ' groups'"
+sleep 1
+shot 8-4liis-taste-voice.png
 ev "$taste._switches.glow.toggle(); 'ok'" >/dev/null
 sleep 0.5
 grep -q '^glow=off' "${XDG_CONFIG_HOME:-$HOME/.config}/aiworkspace/settings" || fail "4lii's Taste did not save a setting"
 ev "$taste._switches.glow.toggle(); Main.panel.statusArea.quickSettings.menu.close(); 'ok'" >/dev/null
+sleep 1
+
+# 7) selected text goes with the next question (a chip shows it)
+ev 'imports.gi.St.Clipboard.get_default().set_text(imports.gi.St.ClipboardType.PRIMARY, "Bonjour tout le monde"); "ok"' >/dev/null
+claude Show false
+sleep 1.5
+shot 9-selected-text.png
+claude Ask 'translate this'
+sleep 3
+shot 10-history.png
+claude Hide
+sleep 0.8
+
+# 8) right-click a file › Ask Claude
+gdbus call --session --dest org.aiworkspace.Claude --object-path /org/aiworkspace/Claude \
+    --method org.aiworkspace.Claude.AskAbout "['$HOME/Documents/report.pdf']" >/dev/null
+sleep 1.5
+shot 11-file.png
+claude Hide
+sleep 0.8
+
+# 9) search: "Ask Claude: …" in the search results
+ev 'Main.overview.show(); "ok"' >/dev/null
+sleep 1.5
+ev 'Main.overview.searchEntry.set_text("how do I change the wallpaper"); "ok"' >/dev/null
+sleep 2.5
+shot 12-search.png
+[[ $(ev 'Main.overview.searchController._searchResults._providers.some(p => p.id === "claude@aiworkspace")') == *true* ]] ||
+    fail 'Claude is not in the search results'
+ev 'Main.overview.searchEntry.set_text(""); Main.overview.hide(); "ok"' >/dev/null
+sleep 1
+
+# 10) a reminder that is due
+claude Remind 'Call mom · به مامان زنگ بزن'
+sleep 1.5
+shot 13-reminder.png
 
 grep -E 'JS ERROR|claude@aiworkspace' "$shots/gnome-shell.log" | grep -v 'has been moved' | head -20
 exit $failed

@@ -89,3 +89,18 @@
 
 /* 4lii's Taste (the system menu) */
 .aiw-choice-value { font-weight: bold; }
+
+/* conversation history, chips */
+.aiw-thread { spacing: 10px; }
+.aiw-turn { spacing: 2px; }
+.aiw-divider { font-size: 9pt; color: rgba(243, 243, 245, 0.45); padding: 4px 0; }
+.aiw-light .aiw-divider { color: rgba(29, 29, 31, 0.4); }
+.aiw-chips { spacing: 6px; padding: 0 2px; }
+.aiw-chip {
+  border-radius: 999px;
+  padding: 4px 12px;
+  font-size: 9.5pt;
+  background-color: rgba(255, 255, 255, 0.10);
+  color: inherit;
+}
+.aiw-light .aiw-chip { background-color: rgba(0, 0, 0, 0.06); }

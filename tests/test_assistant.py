@@ -247,11 +247,63 @@ class TalkBackTest(unittest.TestCase):
             os.makedirs(os.path.dirname(shot))
             open(shot, "wb").close()
             h.send(type="screen", path=shot)
-            h.send(type="ask", text="what is this error?")
+            h.send(type="ask", text="what is this error on my screen?")
             done, _ = h.until("done")
             self.assertEqual(done["text"], "I can see your screen.")
         finally:
             h.close()
+
+
+class ContextTest(unittest.TestCase):
+    """Selected text, files from right-click, quick actions and memory."""
+
+    def setUp(self):
+        self.h = Helper()
+        self.h.until("ready")
+
+    def tearDown(self):
+        self.h.close()
+
+    def settings(self, text):
+        conf = os.path.join(self.h.home, ".config", "aiworkspace")
+        os.makedirs(conf, exist_ok=True)
+        with open(os.path.join(conf, "settings"), "w") as f:
+            f.write(text)
+        self.h.send(type="settings")
+        self.h.until("ready")
+
+    def ask(self, text):
+        self.h.send(type="ask", text=text)
+        return self.h.until("done")[0]["text"]
+
+    def test_selected_text_goes_with_the_next_question_only(self):
+        self.h.send(type="selection", text="Bonjour tout le monde")
+        self.assertEqual(self.ask("translate this"), "Hello everyone.")
+        self.assertIn("Hello", self.ask("hi"))
+
+    def test_files_from_right_click(self):
+        self.h.send(type="files", paths=["/home/x/report.pdf"])
+        self.assertEqual(self.ask("summarize it"), "You chose a file.")
+
+    def test_quick_actions_follow_the_setting(self):
+        tools = self.ask("which tools")
+        self.assertIn("Bash(wpctl set-volume:*)", tools)
+        self.assertIn("Bash(aiw remind:*)", tools)
+        self.assertIn("Edit(~/AI/memory.md)", tools)
+        self.settings("quick=off\nmemory=off\n")
+        tools = self.ask("which tools")
+        self.assertNotIn("wpctl", tools)
+        self.assertNotIn("memory.md", tools)
+        self.assertIn("Bash(aiw remind:*)", tools)  # reminders always work
+
+    def test_memory_is_read_and_forgotten(self):
+        os.makedirs(os.path.join(self.h.home, "AI"), exist_ok=True)
+        with open(os.path.join(self.h.home, "AI", "memory.md"), "w") as f:
+            f.write("- likes short answers\n")
+        self.h.send(type="reset")
+        self.assertIn("likes short answers", self.ask("what do you remember"))
+        self.h.send(type="forget")
+        self.assertIn("nothing yet", self.ask("what do you remember"))
 
 
 if __name__ == "__main__":
