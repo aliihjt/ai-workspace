@@ -655,7 +655,7 @@ def heard_wake_word(path):
     try:
         cmd = [files["bin"], "--encoder=" + files["encoder"], "--decoder=" + files["decoder"],
                "--joiner=" + files["joiner"], "--tokens=" + files["tokens"], "--keywords-file=" + files["keywords"],
-               "--num-threads=1", "--max-active-paths=4", "--keywords-threshold=0.20", audio]
+               "--num-threads=1", "--max-active-paths=4", "--keywords-threshold=0.15", "--keywords-score=1.5", audio]
         r = subprocess.run(cmd, capture_output=True, text=True, env=voice_env(), timeout=30)
     finally:
         if audio != path:

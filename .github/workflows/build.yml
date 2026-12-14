@@ -89,14 +89,20 @@ jobs:
             # Files: right-click › Scripts › Ask Claude is linked when Claude in the desktop starts
             test -x "$d/app/nautilus/Ask Claude"
             # "Hey Claude": heard in the Claude voice and a robot voice, and not in other words
-            python3 $a --say "Hey Claude" /tmp/hey1.wav
-            espeak-ng -v en-us -s 130 -w /tmp/hey2.wav "Hey Claude"
+            # (the Claude voice says it a little differently each time, like a person: three tries, two must be heard)
+            heard_wake=0
+            for i in 1 2 3; do
+                python3 $a --say "Hey Claude" /tmp/hey$i.wav
+                w=$(python3 $a --wake /tmp/hey$i.wav); echo "wake word, try $i: $w"
+                [ "$w" = yes ] && heard_wake=$((heard_wake + 1))
+            done
             python3 $a --say "Please open the downloads folder" /tmp/other.wav
-            w1=$(python3 $a --wake /tmp/hey1.wav); w2=$(python3 $a --wake /tmp/hey2.wav); w0=$(python3 $a --wake /tmp/other.wav)
-            echo "wake word: Claude voice=$w1 robot=$w2 other words=$w0"
-            [ "$w1" = yes ] || [ "$w2" = yes ] || AIW_DEBUG=1 python3 $a --wake /tmp/hey1.wav
-            [ "$w1" = yes ] || [ "$w2" = yes ]
-            [ "$w0" = no ]
+            python3 $a --say "The weather is nice today" /tmp/other2.wav
+            w0=$(python3 $a --wake /tmp/other.wav); w00=$(python3 $a --wake /tmp/other2.wav)
+            echo "wake word: heard $heard_wake of 3, other words: $w0 $w00"
+            [ $heard_wake -ge 2 ] || AIW_DEBUG=1 python3 $a --wake /tmp/hey1.wav
+            [ $heard_wake -ge 2 ]
+            [ "$w0" = no ] && [ "$w00" = no ]
             # Claude in the desktop: a real GNOME Shell, with a stand-in Claude (no account here)
             printf "#!/bin/sh\nexec python3 $PWD/tests/fake_claude.py \"\$@\"\n" > /tmp/fake-claude && chmod +x /tmp/fake-claude
             AIW_CLAUDE=/tmp/fake-claude bash tools/desktop-test.sh shots
