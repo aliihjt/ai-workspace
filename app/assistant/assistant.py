@@ -150,8 +150,7 @@ def claude_command():
 def friendly_error(text):
     low = (text or "").lower()
     if "login" in low or "api key" in low or "authenticat" in low or "401" in low:
-        return ("Sign in to Claude first: press Ctrl+Alt+T, type claude, press Enter, then type /login.\n"
-                "اول وارد Claude شو: Ctrl+Alt+T، بنویس claude و بعد ‎/login")
+        return ("Sign in to Claude first: press Ctrl+Alt+T, type claude, press Enter, then type /login.")
     if "network" in low or "connect" in low or "timed out" in low or "enotfound" in low:
         return "Claude can't reach the internet right now. Check the connection and ask again."
     return text or "Something went wrong. Ask again."

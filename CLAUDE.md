@@ -9,6 +9,8 @@
 - Scripts are bash with LF line ends and must pass ShellCheck. Per-user installs only: no sudo in the scripts.
   Never change the firewall; never touch disks/partitions.
 - Fedora Pad is not part of the Zorin version (the owner's choice).
+- Everything on screen (menus, hints, tour, settings, notifications) is English only (the owner's choice);
+  Persian still works for hearing, typing and Claude's answers.
 - "Claude in the desktop" must feel like part of the OS, like Siri (the owner's wish): hold the Windows key (a tap
   still opens Zorin's menu), glowing screen edges, a panel at the bottom, voice + typing, Allow / Don't allow.
   It is the GNOME Shell extension app/shell/claude@aiworkspace (GNOME 46 ESM) + app/assistant/assistant.py

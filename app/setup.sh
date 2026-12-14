@@ -16,7 +16,6 @@ exec > >(tee "$DATA/setup-log.txt") 2>&1
 problems=()
 
 printf '\033[1mAI Workspace: setup. About 10 minutes, needs internet.\033[0m\n'
-echo 'AI Workspace - راه‌اندازی، حدود ۱۰ دقیقه'
 
 step '1/7  Copy AI Workspace to this PC'
 if [ "$SRC" != "$APP" ]; then
@@ -60,7 +59,7 @@ write_desktop "$APPS/aiworkspace-claude.desktop" 'Claude' 'Chat with Claude' "$L
 # 4lii's Taste: Claude's settings window, with the other Settings apps
 CATEGORIES='Settings;DesktopSettings;GTK;' write_desktop "$APPS/aiworkspace-taste.desktop" "4lii's Taste" \
     'Settings for Claude in the desktop: voice, privacy, rainbow, top bar' "$LOCALBIN/aiw taste" "$icon" false \
-    'Keywords=settings;claude;ai;rainbow;taste;preferences;تنظیمات;'
+    'Keywords=settings;claude;ai;rainbow;taste;preferences;'
 write_desktop "$APPS/aiworkspace-update.desktop" 'AI Workspace update' 'Get the newest AI Workspace now' \
     "$LOCALBIN/aiw update --wait" "$icon" true
 write_desktop "$APPS/aiworkspace-undo.desktop" 'Undo AI Workspace' 'Remove AI Workspace from this PC' \
@@ -101,5 +100,5 @@ else
     list=$(printf '%s, ' "${problems[@]}")
     printf '\033[31mDone, but these had problems: %s. Check the internet and run Setup.sh again.\033[0m\n' "${list%, }"
 fi
-echo 'تموم شد. یک بار خارج و دوباره وارد شو، بعد دکمهٔ ویندوز رو نگه دار و با Claude حرف بزن.'
+echo 'Log out and in once, then hold the Windows key and talk to Claude.'
 exit ${#problems[@]}

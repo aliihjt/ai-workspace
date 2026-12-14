@@ -68,7 +68,7 @@ export default class TastePreferences extends ExtensionPreferences {
 
     _header() {
         const group = new Adw.PreferencesGroup({
-            title: 'Claude in the desktop · Claude در دسکتاپ',
+            title: 'Claude in the desktop',
             description: 'Hold the Windows key or say “Hey Claude”. Everything about how Claude works is here.',
         });
         const logo = GLib.build_filenamev([GLib.get_user_data_dir(), 'aiworkspace', 'app', 'assets', 'ai-workspace.svg']);

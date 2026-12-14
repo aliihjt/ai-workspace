@@ -84,7 +84,7 @@ case "$cmd" in
     login)
         # a terminal with Claude Code, to sign in with /login (the welcome tour opens it)
         init_ai_folder
-        hint="echo; echo '  Type /login and press Enter, then sign in in the browser.'; echo '  بنویس /login و Enter بزن'; echo; exec '$LOCALBIN/claude'"
+        hint="echo; echo '  Type /login and press Enter, then sign in in the browser.'; echo; exec '$LOCALBIN/claude'"
         for t in gnome-terminal kgx ptyxis; do
             if command -v "$t" >/dev/null; then
                 exec "$t" --title='Sign in to Claude' --working-directory="$AI" -- bash -c "$hint"
