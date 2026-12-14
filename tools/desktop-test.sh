@@ -43,6 +43,11 @@ fail() { echo "FAILED: $*"; failed=1; }
 failed=0
 
 for _ in $(seq 1 90); do ev 1 >/dev/null 2>&1 && break; sleep 1; done
+# a slow (software-drawn) desktop finishes starting up, and loads extensions, a while later
+for _ in $(seq 1 90); do
+    [[ $(ev '!Main.layoutManager._startingUp && !!Main.extensionManager.lookup("claude@aiworkspace")') == *true* ]] && break
+    sleep 1
+done
 sleep 3
 ev 'Main.overview.hide(); "ok"' >/dev/null
 sleep 1
