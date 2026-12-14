@@ -1,0 +1,8 @@
+{
+  "uuid": "claude@aiworkspace",
+  "name": "Claude",
+  "description": "Hold the Windows key to talk to Claude, like Siri. Part of AI Workspace.",
+  "shell-version": ["46", "47", "48", "49"],
+  "url": "https://github.com/aliihjt/ai-workspace",
+  "version": 1
+}

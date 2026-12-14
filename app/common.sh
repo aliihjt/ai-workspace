@@ -14,6 +14,10 @@ TIMER='aiworkspace-update.timer'
 KEYS='org.gnome.settings-daemon.plugins.media-keys'
 KEY_PATH='/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/aiworkspace-ask/'
 MARK='# AI Workspace'
+EXT_UUID='claude@aiworkspace'
+EXTENSIONS="${XDG_DATA_HOME:-$HOME/.local/share}/gnome-shell/extensions"
+VOICE="$DATA/voice"
+SHERPA_VERSION='v2.0.4'   # speech-to-text engine (k2-fsa/sherpa-onnx on GitHub), tested with this version
 
 step() { printf '\n\033[1;36m==> %s\033[0m\n' "$*"; }
 ok() { printf '    \033[32mOK: %s\033[0m\n' "$*"; }
@@ -216,7 +220,7 @@ set_hotkey() {
         gsettings set "$KEYS" custom-keybindings "$list" || return 1
     fi
     gsettings set "$k" name 'Ask Claude' &&
-        gsettings set "$k" command "$LOCALBIN/aiw ask-window" &&
+        gsettings set "$k" command "$LOCALBIN/aiw show" &&
         gsettings set "$k" binding '<Control><Alt>a'
 }
 
@@ -293,4 +297,70 @@ Persistent=true
 WantedBy=timers.target
 EOF
     systemctl --user daemon-reload 2>/dev/null && systemctl --user enable --now "$TIMER" >/dev/null 2>&1
+}
+
+# Claude in the desktop: a GNOME Shell extension (hold the Windows key). It turns on at the next log-in.
+install_extension() {
+    mkdir -p "$EXTENSIONS"
+    ln -sfn "$APP/shell/$EXT_UUID" "$EXTENSIONS/$EXT_UUID"
+    local list
+    list=$(gsettings get org.gnome.shell enabled-extensions 2>/dev/null) || return 1
+    if [[ $list != *"'$EXT_UUID'"* ]]; then
+        if [[ $list == *'[]'* ]]; then list="['$EXT_UUID']"; else list="${list%]}, '$EXT_UUID']"; fi
+        gsettings set org.gnome.shell enabled-extensions "$list" || return 1
+    fi
+    gsettings set org.gnome.shell disable-user-extensions false 2>/dev/null
+    gnome-extensions enable "$EXT_UUID" >/dev/null 2>&1   # works right away only if the desktop already knows it
+    return 0
+}
+
+remove_extension() {
+    local list
+    gnome-extensions disable "$EXT_UUID" >/dev/null 2>&1
+    if list=$(gsettings get org.gnome.shell enabled-extensions 2>/dev/null); then
+        list=${list//", '$EXT_UUID'"/}
+        list=${list//"'$EXT_UUID', "/}
+        list=${list//"'$EXT_UUID'"/}
+        if [[ $list == *'[]'* ]]; then list='@as []'; fi
+        gsettings set org.gnome.shell enabled-extensions "$list"
+    fi
+    rm -f "$EXTENSIONS/$EXT_UUID"
+}
+
+extension_on() {
+    [ -e "$EXTENSIONS/$EXT_UUID/extension.js" ] &&
+        [[ $(gsettings get org.gnome.shell enabled-extensions 2>/dev/null) == *"'$EXT_UUID'"* ]]
+}
+
+voice_ready() {
+    [ -x "$VOICE/sherpa/bin/sherpa-onnx-offline" ] && [ -f "$VOICE/whisper/base-encoder.int8.onnx" ] &&
+        [ -f "$VOICE/whisper/base-decoder.int8.onnx" ] && [ -f "$VOICE/whisper/base-tokens.txt" ]
+}
+
+# Voice: speech-to-text on this PC (sherpa-onnx + OpenAI's Whisper "base" model, both from GitHub). About 250 MB.
+install_voice() {
+    if voice_ready; then ok 'Voice'; return 0; fi
+    if [ "$(uname -m)" != x86_64 ]; then warn "Voice has no build for $(uname -m) yet: type instead."; return 1; fi
+    local base="https://github.com/k2-fsa/sherpa-onnx/releases/download"
+    local engine="$DATA/sherpa.tar.bz2" model="$DATA/whisper.tar.bz2"
+    mkdir -p "$VOICE/sherpa" "$VOICE/whisper"
+    echo '    Downloading the speech engine (about 45 MB)...'
+    if ! download "$base/$SHERPA_VERSION/sherpa-onnx-$SHERPA_VERSION-linux-x64-shared.tar.bz2" "$engine" ||
+        ! tar -xjf "$engine" -C "$VOICE/sherpa" --strip-components=1 --wildcards '*/bin/sherpa-onnx-offline' '*/lib/*'; then
+        rm -f "$engine"
+        warn 'The speech engine could not be installed.'
+        return 1
+    fi
+    rm -f "$engine"
+    echo '    Downloading the speech model (about 200 MB, once)...'
+    if ! download "$base/asr-models/sherpa-onnx-whisper-base.tar.bz2" "$model" ||
+        ! tar -xjf "$model" -C "$VOICE/whisper" --strip-components=1 --wildcards \
+            '*/base-encoder.int8.onnx' '*/base-decoder.int8.onnx' '*/base-tokens.txt'; then
+        rm -f "$model"
+        warn 'The speech model could not be installed.'
+        return 1
+    fi
+    rm -f "$model"
+    if voice_ready; then ok 'Voice (Persian and English, works without internet)'; return 0; fi
+    return 1
 }

@@ -21,6 +21,8 @@ case "$cmd" in
         if b=$(app_browser); then echo "Claude app: window ($b)"
         elif command -v firefox >/dev/null; then echo 'Claude app: window (Firefox)'
         else echo 'Claude app: web browser'; fi
+        if extension_on; then echo 'Claude in the desktop: on (hold the Windows key)'; else echo 'Claude in the desktop: off'; fi
+        if voice_ready; then echo 'Voice: on'; else echo 'Voice: off'; fi
         if [ "$(gsettings get "$KEYS.custom-keybinding:$KEY_PATH" binding 2>/dev/null)" = "'<Control><Alt>a'" ]; then
             echo 'Ctrl+Alt+A: on'
         else
@@ -49,12 +51,16 @@ case "$cmd" in
         cd "$AI" || exit 1
         exec "$LOCALBIN/claude" "$@"
         ;;
-    ask-window)
-        init_ai_folder
-        # GNOME starts it in the person's terminal app (Terminal=true in the .desktop file)
-        if [ -f "$APPS/aiworkspace-ask.desktop" ] && gio launch "$APPS/aiworkspace-ask.desktop" 2>/dev/null; then
+    show)
+        # Claude in the desktop (the extension); if it isn't running yet, Claude in a terminal
+        if gdbus call --session --dest org.aiworkspace.Claude --object-path /org/aiworkspace/Claude \
+            --method org.aiworkspace.Claude.Show false >/dev/null 2>&1; then
             exit 0
         fi
+        exec "$LOCALBIN/aiw" ask-window
+        ;;
+    ask-window)
+        init_ai_folder
         for t in gnome-terminal kgx ptyxis x-terminal-emulator; do
             command -v "$t" >/dev/null || continue
             case "$t" in
@@ -77,13 +83,15 @@ case "$cmd" in
         rm -f "$UNITS/$TIMER" "$UNITS/aiworkspace-update.service"
         systemctl --user daemon-reload 2>/dev/null
         unset_hotkey
+        remove_extension
         desk=$(desktop_dir)
         rm -f "$desk/aiworkspace-ask.desktop" "$desk/aiworkspace-claude.desktop" "$APPS"/aiworkspace-*.desktop
         update-desktop-database "$APPS" >/dev/null 2>&1
         rm -f "$LOCALBIN/aiw" "$LOCALBIN/claude"
         if [ -e "$LOCALBIN/claude.before-aiw" ]; then mv "$LOCALBIN/claude.before-aiw" "$LOCALBIN/claude"; fi
         if [ -f "$HOME/.bashrc" ]; then sed -i "/$MARK\$/d" "$HOME/.bashrc"; fi
-        echo "AI Workspace is removed. Kept: your AI folder, Claude Code in $BIN, the Persian keyboard and Vazirmatn."
+        echo "AI Workspace is removed (Claude leaves the desktop at the next log-in)."
+        echo "Kept: your AI folder, Claude Code and voice in $DATA, the Persian keyboard and Vazirmatn."
         echo "To delete the rest too:  rm -rf $DATA"
         pause
         ;;
@@ -91,7 +99,8 @@ case "$cmd" in
         cat <<'EOF'
 aiw status      which version you have, Claude Code's version, daily updates on or off
 aiw update      get the newest AI Workspace and Claude Code now
-aiw ask         ask Claude to do something on this PC (Ctrl+Alt+A opens it in a window)
+aiw show        open Claude in the desktop (same as holding the Windows key)
+aiw ask         ask Claude in this terminal
 aiw claude      open Claude in its own window
 aiw undo        remove AI Workspace from this PC (keeps your AI folder)
 EOF

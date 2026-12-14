@@ -14,39 +14,46 @@ mkdir -p "$DATA"
 exec > >(tee "$DATA/setup-log.txt") 2>&1
 problems=()
 
-printf '\033[1mAI Workspace: setup. About 5 minutes, needs internet.\033[0m\n'
-echo 'AI Workspace - راه‌اندازی، حدود ۵ دقیقه'
+printf '\033[1mAI Workspace: setup. About 10 minutes, needs internet.\033[0m\n'
+echo 'AI Workspace - راه‌اندازی، حدود ۱۰ دقیقه'
 
-step '1/6  Copy AI Workspace to this PC'
+step '1/7  Copy AI Workspace to this PC'
 if [ "$SRC" != "$APP" ]; then
     install_app_from "$SRC" || problems+=('copy')
 fi
 ok "$APP"
 
-step '2/6  Ask Claude (Claude Code: Claude does things on this PC)'
+step '2/7  Ask Claude (Claude Code: Claude does things on this PC)'
 install_claude_code || problems+=('Claude Code')
 install_commands
 init_ai_folder
 ok "Claude's folder: $AI"
 command -v git >/dev/null || warn 'Tip: Git is not installed. Claude works without it (Claude can install it for you later).'
 
-step '3/6  Claude app'
+step '3/7  Claude in the desktop (hold the Windows key)'
+if install_extension; then
+    ok 'Claude is part of the desktop: hold the Windows key (after you log out and in once)'
+else
+    problems+=('Claude in the desktop')
+    warn 'Could not add Claude to the desktop (no GNOME Shell settings found).'
+fi
 if b=$(app_browser); then
-    ok "Claude in its own window ($b)"
+    ok "Claude chat window ($b)"
 elif command -v firefox >/dev/null; then
     firefox_profile >/dev/null
-    ok 'Claude in its own window (Firefox)'
-else
-    ok 'Claude in your web browser'
+    ok 'Claude chat window (Firefox)'
 fi
 
-step '4/6  App menu, Desktop and the Ctrl+Alt+A shortcut'
+step '4/7  Voice: talk to Claude in Persian or English'
+install_voice || problems+=('voice')
+
+step '5/7  App menu and the Ctrl+Alt+A shortcut'
 mkdir -p "$APPS"
 ask_icon="$APP/assets/ai-workspace-ask.svg"
 icon="$APP/assets/ai-workspace.svg"
 write_desktop "$APPS/aiworkspace-ask.desktop" 'Ask Claude' \
-    'Tell Claude what to do on this PC (it asks before each change)' "$LOCALBIN/aiw ask" "$ask_icon" true \
-    'Keywords=claude;ai;assistant;'
+    'Tell Claude what to do on this PC (or hold the Windows key)' "$LOCALBIN/aiw show" "$ask_icon" false \
+    'Keywords=claude;ai;assistant;siri;'
 write_desktop "$APPS/aiworkspace-claude.desktop" 'Claude' 'Chat with Claude' "$LOCALBIN/aiw claude" "$icon" false \
     'StartupWMClass=AIWorkspaceClaude'
 write_desktop "$APPS/aiworkspace-update.desktop" 'AI Workspace update' 'Get the newest AI Workspace now' \
@@ -54,21 +61,18 @@ write_desktop "$APPS/aiworkspace-update.desktop" 'AI Workspace update' 'Get the 
 write_desktop "$APPS/aiworkspace-undo.desktop" 'Undo AI Workspace' 'Remove AI Workspace from this PC' \
     "$LOCALBIN/aiw undo --wait" "$icon" true
 update-desktop-database "$APPS" >/dev/null 2>&1
+# Claude lives in the desktop now, not as icons on it (older versions put two there)
 desk=$(desktop_dir)
-mkdir -p "$desk"
-for f in aiworkspace-ask aiworkspace-claude; do
-    cp "$APPS/$f.desktop" "$desk/$f.desktop"
-    gio set "$desk/$f.desktop" metadata::trusted true 2>/dev/null  # lets the Desktop start it with a double-click
-done
+rm -f "$desk/aiworkspace-ask.desktop" "$desk/aiworkspace-claude.desktop"
 if set_hotkey; then
-    ok 'Ctrl+Alt+A opens Ask Claude'
+    ok 'Ctrl+Alt+A opens Claude too'
 else
     problems+=('Ctrl+Alt+A')
     warn 'Could not add the Ctrl+Alt+A shortcut (no GNOME settings found).'
 fi
-ok 'App menu (Ask Claude, Claude, AI Workspace update, Undo AI Workspace) and the Desktop'
+ok 'App menu: Ask Claude, Claude, AI Workspace update, Undo AI Workspace'
 
-step '5/6  Persian: keyboard and the Vazirmatn font'
+step '6/7  Persian: keyboard and the Vazirmatn font'
 if add_persian_keyboard; then
     ok 'Persian keyboard (switch with Super+Space)'
 else
@@ -76,7 +80,7 @@ else
 fi
 install_vazirmatn || problems+=('Vazirmatn')
 
-step '6/6  Daily updates'
+step '7/7  Daily updates'
 if install_timer; then
     ok 'AI Workspace checks for updates every day and after every log-in'
 else
@@ -86,11 +90,11 @@ fi
 
 echo
 if [ ${#problems[@]} -eq 0 ]; then
-    printf '\033[32mAll done. Press Ctrl+Alt+A (or Ask Claude on the Desktop) and tell Claude what to do.\n'
-    printf 'The first time, type /login and sign in with your Claude account.\033[0m\n'
+    printf '\033[32mAll done. Log out and in once. Then hold the Windows key and talk to Claude.\n'
+    printf 'The first time, sign in: type  claude  here, press Enter, then type /login\033[0m\n'
 else
     list=$(printf '%s, ' "${problems[@]}")
     printf '\033[31mDone, but these had problems: %s. Check the internet and run Setup.sh again.\033[0m\n' "${list%, }"
 fi
-echo 'تموم شد. Ctrl+Alt+A رو بزن و به Claude بگو چه کار کنه.'
+echo 'تموم شد. یک بار خارج و دوباره وارد شو، بعد دکمهٔ ویندوز رو نگه دار و با Claude حرف بزن.'
 exit ${#problems[@]}

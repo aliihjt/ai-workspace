@@ -7,7 +7,8 @@ import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APP = os.path.join(ROOT, "app")
-SCRIPTS = ["Setup.sh", "app/setup.sh", "app/aiw", "app/common.sh"]
+SCRIPTS = ["Setup.sh", "app/setup.sh", "app/aiw", "app/common.sh", "tools/desktop-test.sh"]
+EXT = os.path.join(APP, "shell", "claude@aiworkspace")
 
 
 def read(*parts):
@@ -73,6 +74,47 @@ class AppTest(unittest.TestCase):
         # everything installs for this user only
         for name in SCRIPTS:
             self.assertNotRegex(read(name), r"(^|[;&|]\s*)sudo ", name)
+
+
+class DesktopTest(unittest.TestCase):
+    """Claude in the desktop: the GNOME Shell extension and what it relies on."""
+
+    def test_metadata(self):
+        with open(os.path.join(EXT, "metadata.json"), encoding="utf-8") as f:
+            meta = json.load(f)
+        self.assertEqual(meta["uuid"], "claude@aiworkspace")
+        self.assertEqual(os.path.basename(EXT), meta["uuid"])
+        self.assertIn("46", meta["shell-version"])  # Zorin OS 18 runs GNOME 46
+        self.assertIn(f"EXT_UUID='{meta['uuid']}'", read("app", "common.sh"))
+        for f in ("extension.js", "stylesheet.css"):
+            self.assertTrue(os.path.exists(os.path.join(EXT, f)), f)
+
+    def test_extension_finds_its_helper_and_logo(self):
+        js = read("app", "shell", "claude@aiworkspace", "extension.js")
+        self.assertIn("'app', 'assistant', 'assistant.py'", js)
+        self.assertTrue(os.path.exists(os.path.join(APP, "assistant", "assistant.py")))
+        self.assertIn("'app', 'assets', 'ai-workspace.svg'", js)
+        self.assertIn("'voice', 'sherpa', 'bin', 'sherpa-onnx-offline'", js)
+        self.assertIn('"$VOICE/sherpa/bin/sherpa-onnx-offline"', read("app", "common.sh"))
+
+    def test_dbus_name_matches(self):
+        js, aiw = read("app", "shell", "claude@aiworkspace", "extension.js"), read("app", "aiw")
+        for name in ("org.aiworkspace.Claude", "/org/aiworkspace/Claude"):
+            self.assertIn(name, js)
+            self.assertIn(name, aiw)
+        self.assertIn('command "$LOCALBIN/aiw show"', read("app", "common.sh"))  # Ctrl+Alt+A
+
+    def test_windows_key_tap_still_works(self):
+        js = read("app", "shell", "claude@aiworkspace", "extension.js")
+        # only a long hold is ours; the key is given back after it is released
+        self.assertIn("signal_handlers_block_matched(global.display, {signalId: 'overlay-key'})", js)
+        self.assertIn("signal_handlers_unblock_matched(global.display, {signalId: 'overlay-key'})", js)
+        self.assertRegex(js, r"const HOLD_MS = [4-9]\d\d;")
+
+    def test_voice_comes_from_github(self):
+        common = read("app", "common.sh")
+        self.assertIn("https://github.com/k2-fsa/sherpa-onnx/releases/download", common)
+        self.assertRegex(common, r"SHERPA_VERSION='v\d+\.\d+\.\d+'")
 
 
 if __name__ == "__main__":

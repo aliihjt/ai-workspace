@@ -1,0 +1,84 @@
+#!/bin/bash
+# Tests "Claude in the desktop" on a real GNOME Shell without a screen (CI, and on a dev PC):
+# starts a headless GNOME Shell, holds the Windows key with a virtual keyboard, asks questions,
+# and saves screenshots. Run it inside a D-Bus session after Setup.sh:
+#   dbus-run-session -- bash tools/desktop-test.sh SHOTS_FOLDER
+# AIW_CLAUDE can point to a stand-in Claude (tests/fake_claude.py) so no account is needed.
+# AIW_TEST_DARK=1 runs it with the dark theme (its pictures start with "dark-").
+set -u
+shots="${1:-shots}"
+mkdir -p "$shots"
+shots=$(cd "$shots" && pwd)
+export XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=GNOME LIBGL_ALWAYS_SOFTWARE=1
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-$(mktemp -d)}"
+prefix=''
+if [ -n "${AIW_TEST_DARK:-}" ]; then
+    prefix='dark-'
+    gsettings set org.gnome.desktop.interface color-scheme prefer-dark
+else
+    gsettings reset org.gnome.desktop.interface color-scheme
+fi
+gnome-shell --headless --wayland --no-x11 --virtual-monitor 1366x768 --unsafe-mode >"$shots/gnome-shell.log" 2>&1 &
+shell=$!
+trap 'kill $shell 2>/dev/null' EXIT
+
+ev() {
+    gdbus call --session --dest org.gnome.Shell --object-path /org/gnome/Shell --method org.gnome.Shell.Eval "$1"
+}
+shot() {
+    gdbus call --session --dest org.gnome.Shell --object-path /org/gnome/Shell/Screenshot \
+        --method org.gnome.Shell.Screenshot.Screenshot false false "$shots/$prefix$1" >/dev/null && echo "picture: $prefix$1"
+}
+claude() {
+    gdbus call --session --dest org.aiworkspace.Claude --object-path /org/aiworkspace/Claude \
+        --method "org.aiworkspace.Claude.$1" "${@:2}" >/dev/null
+}
+key() {  # pressed|released: the Windows key on a virtual keyboard
+    ev "const C = imports.gi.Clutter; globalThis._aiwKbd ??= C.get_default_backend().get_default_seat()
+        .create_virtual_device(C.InputDeviceType.KEYBOARD_DEVICE);
+        globalThis._aiwKbd.notify_keyval(GLib.get_monotonic_time(), C.KEY_Super_L,
+        C.KeyState.${1^^}); 'ok'" >/dev/null
+}
+fail() { echo "FAILED: $*"; failed=1; }
+failed=0
+
+for _ in $(seq 1 90); do ev 1 >/dev/null 2>&1 && break; sleep 1; done
+sleep 3
+ev 'Main.overview.hide(); "ok"' >/dev/null
+sleep 1
+
+# shellcheck disable=SC2016  # JavaScript, not shell
+state=$(ev 'const e = Main.extensionManager.lookup("claude@aiworkspace"); e ? `${e.state} ${e.error || ""}` : "missing"')
+echo "extension: $state"
+[[ $state == *'"1 '* ]] || fail "the extension is not running: $state"
+
+# 1) hold the Windows key: Claude opens, Zorin's menu / the overview does not
+key pressed
+sleep 0.9
+key released
+sleep 1.2
+shot 1-hold-windows-key.png
+[[ $(ev 'Main.overview.visible') == *false* ]] || fail 'holding the Windows key also opened the overview'
+[[ $(gdbus introspect --session --dest org.aiworkspace.Claude --object-path /org/aiworkspace/Claude --only-properties) == *'Visible = true'* ]] ||
+    fail 'holding the Windows key did not open Claude'
+
+# 2) a question with an answer, 3) a change that needs Allow
+claude Ask 'سلام، حالت چطوره؟'
+sleep 3
+shot 2-answer.png
+claude Ask 'open my Downloads folder'
+sleep 3
+shot 3-allow.png
+claude Hide
+sleep 0.8
+
+# 4) a short tap still does the usual thing
+key pressed
+sleep 0.15
+key released
+sleep 1.2
+[[ $(ev 'Main.overview.visible') == *true* ]] || fail 'a short tap of the Windows key no longer works'
+shot 4-tap-windows-key.png
+
+grep -E 'JS ERROR|claude@aiworkspace' "$shots/gnome-shell.log" | grep -v 'has been moved' | head -20
+exit $failed

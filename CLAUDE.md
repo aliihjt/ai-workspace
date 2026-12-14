@@ -9,7 +9,13 @@
 - Scripts are bash with LF line ends and must pass ShellCheck. Per-user installs only: no sudo in the scripts.
   Never change the firewall; never touch disks/partitions.
 - Fedora Pad is not part of the Zorin version (the owner's choice).
+- "Claude in the desktop" must feel like part of the OS, like Siri (the owner's wish): hold the Windows key (a tap
+  still opens Zorin's menu), glowing screen edges, a panel at the bottom, voice + typing, Allow / Don't allow.
+  It is the GNOME Shell extension app/shell/claude@aiworkspace (GNOME 46 ESM) + app/assistant/assistant.py
+  (stdlib only; Claude Code stream-json with --permission-prompt-tool stdio; offline voice with sherpa-onnx Whisper).
+  tools/desktop-test.sh tests it on a headless GNOME Shell and takes screenshots.
 - CI runs the whole setup on ubuntu-24.04; only `main` publishes
   releases/download/linux-latest/AI-Workspace.tar.gz, which installed PCs update from daily.
-- Checks: `python3 -m unittest discover -s tests`, `shellcheck -x Setup.sh app/setup.sh app/aiw app/common.sh`.
+- Checks: `python3 -m unittest discover -s tests`, `shellcheck -x Setup.sh app/setup.sh app/aiw app/common.sh`,
+  `dbus-run-session -- bash tools/desktop-test.sh shots` (needs gnome-shell).
 - Earlier versions are in git history: Fedora Silverblue image (before 2026-12-04), Windows app (before 2026-12-14).

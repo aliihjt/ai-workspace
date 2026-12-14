@@ -21,7 +21,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: ShellCheck
-        run: shellcheck -x Setup.sh app/setup.sh app/aiw app/common.sh
+        run: shellcheck -x Setup.sh app/setup.sh app/aiw app/common.sh tools/desktop-test.sh
+      - name: The desktop extension's JavaScript parses
+        run: cp app/shell/claude@aiworkspace/extension.js /tmp/extension.mjs && node --check /tmp/extension.mjs
       - name: Tests
         run: python3 -m unittest discover -s tests -v
 
@@ -31,11 +33,11 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - name: GNOME settings (Zorin has them; the GitHub runner doesn't)
+      - name: A GNOME desktop (Zorin has one; the GitHub runner doesn't) and a voice to test with
         run: |
           sudo apt-get update -q
           sudo apt-get install -y -q dconf-gsettings-backend dconf-cli gnome-settings-daemon-common \
-            gsettings-desktop-schemas xdg-user-dirs desktop-file-utils dbus-x11
+            gsettings-desktop-schemas xdg-user-dirs desktop-file-utils dbus-x11 gnome-shell espeak-ng
       - name: Run the setup like a person would (Setup.sh), then check it
         run: |
           dbus-run-session -- bash -ec '
@@ -43,20 +45,42 @@ jobs:
             d=~/.local/share/aiworkspace
             ~/.local/bin/claude --version
             for p in $d/app/aiw ~/AI/CLAUDE.md ~/AI/.claude/settings.json \
-                     ~/.local/share/applications/aiworkspace-ask.desktop ~/Desktop/aiworkspace-ask.desktop \
+                     ~/.local/share/applications/aiworkspace-ask.desktop \
+                     ~/.local/share/gnome-shell/extensions/claude@aiworkspace/extension.js \
+                     $d/voice/sherpa/bin/sherpa-onnx-offline $d/voice/whisper/base-encoder.int8.onnx \
                      ~/.config/systemd/user/aiworkspace-update.timer ~/.local/share/fonts/vazirmatn/Vazirmatn-Regular.ttf; do
               test -e "$p" || { echo "missing: $p"; exit 1; }
             done
             desktop-file-validate ~/.local/share/applications/aiworkspace-*.desktop
             ~/.local/bin/aiw status | tee status.txt
             grep -q "Ctrl+Alt+A: on" status.txt
+            grep -q "Claude in the desktop: on" status.txt
+            grep -q "Voice: on" status.txt
             gsettings get org.gnome.desktop.input-sources sources | grep -q "ir"
+            # voice: the real speech engine hears a spoken English sentence
+            espeak-ng -v en-us -s 140 -w /tmp/en.wav "Please open the downloads folder"
+            heard=$(python3 $d/app/assistant/assistant.py --transcribe /tmp/en.wav)
+            echo "heard: $heard"
+            echo "$heard" | grep -qi "download"
+            espeak-ng -v fa -w /tmp/fa.wav "سلام، پوشه دانلودها را باز کن"
+            echo "heard (Persian, robot voice): $(python3 $d/app/assistant/assistant.py --transcribe /tmp/fa.wav)"
+            # Claude in the desktop: a real GNOME Shell, with a stand-in Claude (no account here)
+            printf "#!/bin/sh\nexec python3 $PWD/tests/fake_claude.py \"\$@\"\n" > /tmp/fake-claude && chmod +x /tmp/fake-claude
+            AIW_CLAUDE=/tmp/fake-claude bash tools/desktop-test.sh shots
+            AIW_TEST_DARK=1 AIW_CLAUDE=/tmp/fake-claude bash tools/desktop-test.sh shots
             ~/.local/bin/aiw undo
             test ! -e ~/.local/bin/aiw
-            test ! -e ~/Desktop/aiworkspace-ask.desktop
+            test ! -e ~/.local/share/gnome-shell/extensions/claude@aiworkspace
+            gsettings get org.gnome.shell enabled-extensions | grep -qv claude@aiworkspace
             ~/.local/bin/aiw status 2>/dev/null && exit 1 || true
             tail -30 $d/setup-log.txt
           '
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: shots/
+          if-no-files-found: ignore
 
       - name: The wget way works too (Zorin may have no curl)
         run: |
@@ -74,6 +98,7 @@ jobs:
           echo "$(date -u +%Y-%m-%d) ($(git rev-parse --short HEAD))" > app/version.txt
           mkdir AI-Workspace
           cp -a Setup.sh app README.md AI-Workspace/
+          rm -rf AI-Workspace/app/assistant/__pycache__
           tar -czf AI-Workspace.tar.gz AI-Workspace
           tar -tzvf AI-Workspace.tar.gz
       - uses: softprops/action-gh-release@v2

@@ -1,0 +1,165 @@
+"""The desktop assistant helper talks to Claude Code correctly (with a stand-in Claude, no account needed)."""
+import json
+import os
+import queue
+import subprocess
+import sys
+import tempfile
+import threading
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+HELPER = os.path.join(ROOT, "app", "assistant", "assistant.py")
+FAKE = os.path.join(ROOT, "tests", "fake_claude.py")
+
+
+TONE = """import math, struct, sys, time
+def chunk(seconds, loud):
+    n = int(16000 * seconds)
+    return b"".join(struct.pack("<h", int(12000 * math.sin(i / 8)) if loud else 0) for i in range(n))
+for seconds, loud in ((0.5, False), (1.2, True), (2.0, False)):
+    sys.stdout.buffer.write(chunk(seconds, loud)); sys.stdout.flush()
+time.sleep(5)
+"""
+SHERPA = """#!/bin/sh
+echo "$@" | grep -q -- "--whisper-task=transcribe" || exit 3
+echo /tmp/x.wav
+echo '{"lang": "", "emotion": "", "event": "", "text": " hi سلام", "timestamps": [], "tokens": []}'
+"""
+
+
+def fake_voice(home):
+    """A stand-in speech engine and microphone: the tests check the listening logic, CI checks the real engine."""
+    voice = os.path.join(home, "data", "aiworkspace", "voice")
+    for d in ("sherpa/bin", "sherpa/lib", "whisper"):
+        os.makedirs(os.path.join(voice, d), exist_ok=True)
+    for f in ("base-encoder.int8.onnx", "base-decoder.int8.onnx", "base-tokens.txt"):
+        open(os.path.join(voice, "whisper", f), "w").close()
+    exe = os.path.join(voice, "sherpa", "bin", "sherpa-onnx-offline")
+    with open(exe, "w") as f:
+        f.write(SHERPA)
+    os.chmod(exe, 0o755)
+    tone = os.path.join(home, "tone.py")
+    with open(tone, "w") as f:
+        f.write(TONE)
+    return f"{sys.executable} {tone}"
+
+
+class Helper:
+    def __init__(self, voice=False):
+        self.home = tempfile.mkdtemp()
+        fake = os.path.join(self.home, "claude")
+        with open(fake, "w") as f:
+            f.write(f"#!/bin/sh\nexec {sys.executable} {FAKE} \"$@\"\n")
+        os.chmod(fake, 0o755)
+        env = dict(os.environ, HOME=self.home, AIW_CLAUDE=fake, XDG_DATA_HOME=os.path.join(self.home, "data"))
+        if voice:
+            env["AIW_RECORDER"] = fake_voice(self.home)
+        self.proc = subprocess.Popen([sys.executable, HELPER], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                     stderr=subprocess.DEVNULL, text=True, encoding="utf-8", env=env)
+        self.q = queue.Queue()
+        threading.Thread(target=self._read, daemon=True).start()
+
+    def _read(self):
+        for line in self.proc.stdout:
+            self.q.put(json.loads(line))
+
+    def send(self, **msg):
+        self.proc.stdin.write(json.dumps(msg) + "\n")
+        self.proc.stdin.flush()
+
+    def until(self, kind, timeout=10):
+        seen = []
+        while True:
+            msg = self.q.get(timeout=timeout)
+            seen.append(msg)
+            if msg["type"] == kind:
+                return msg, seen
+
+    def close(self):
+        self.proc.stdin.close()
+        self.proc.wait(timeout=10)
+
+
+class AssistantTest(unittest.TestCase):
+    def setUp(self):
+        self.h = Helper()
+        ready, _ = self.h.until("ready")
+        self.assertFalse(ready["voice"])  # no voice files in a fresh home
+
+    def tearDown(self):
+        self.h.close()
+
+    def test_answer_streams_then_done(self):
+        self.h.send(type="ask", text="hi")
+        done, seen = self.h.until("done")
+        self.assertEqual(done["text"], "سلام! Hello from Claude.")
+        texts = [m["text"] for m in seen if m["type"] == "text"]
+        self.assertGreater(len(texts), 2, "text should stream word by word")
+        self.assertIn({"type": "state", "state": "thinking"}, seen)
+
+    def test_allow(self):
+        self.h.send(type="ask", text="open downloads")
+        req, seen = self.h.until("approve")
+        self.assertEqual(req["title"], "Open the Downloads folder")
+        self.assertEqual(req["detail"], "xdg-open ~/Downloads")
+        self.assertTrue(any(m["type"] == "activity" for m in seen))
+        self.h.send(type="approve", id=req["id"], allow=True)
+        done, _ = self.h.until("done")
+        self.assertEqual(done["text"], "Done, the Downloads folder is open.")
+
+    def test_deny_then_keep_talking(self):
+        self.h.send(type="ask", text="open downloads")
+        req, _ = self.h.until("approve")
+        self.h.send(type="approve", id=req["id"], allow=False)
+        done, _ = self.h.until("done")
+        self.assertEqual(done["text"], "Okay, I didn't open it.")
+        self.h.send(type="ask", text="hi again")  # same conversation goes on
+        done, _ = self.h.until("done")
+        self.assertIn("Hello", done["text"])
+
+    def test_signed_out_is_explained(self):
+        self.h.send(type="ask", text="please login")
+        err, _ = self.h.until("error")
+        self.assertIn("/login", err["text"])
+        self.assertIn("Ctrl+Alt+T", err["text"])
+
+    def test_listen_without_voice_says_so(self):
+        self.h.send(type="listen")
+        err, _ = self.h.until("error")
+        self.assertIn("Voice", err["text"])
+
+
+class VoiceTest(unittest.TestCase):
+    def test_listen_hears_then_asks(self):
+        h = Helper(voice=True)
+        try:
+            ready, _ = h.until("ready")
+            self.assertTrue(ready["voice"])
+            h.send(type="listen")
+            heard, seen = h.until("heard", timeout=20)
+            self.assertEqual(heard["text"], "hi سلام")
+            self.assertIn({"type": "state", "state": "listening"}, seen)
+            self.assertIn({"type": "state", "state": "transcribing"}, seen)
+            levels = [m["value"] for m in seen if m["type"] == "level"]
+            self.assertGreater(max(levels), 0.5, "the glow follows the voice")
+            done, _ = h.until("done")
+            self.assertIn("Hello", done["text"])
+        finally:
+            h.close()
+
+    def test_typing_cancels_listening(self):
+        h = Helper(voice=True)
+        try:
+            h.until("ready")
+            h.send(type="listen")
+            h.until("level")
+            h.send(type="ask", text="hi")
+            done, seen = h.until("done", timeout=20)
+            self.assertFalse(any(m["type"] == "heard" for m in seen))
+        finally:
+            h.close()
+
+
+if __name__ == "__main__":
+    unittest.main()
