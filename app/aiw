@@ -23,7 +23,7 @@ case "$cmd" in
         else echo 'Claude app: web browser'; fi
         if extension_on; then echo 'Claude in the desktop: on (hold the Windows key)'; else echo 'Claude in the desktop: off'; fi
         if voice_ready; then echo 'Voice: on'; else echo 'Voice: off'; fi
-        echo "4lii's Taste: $(tr '\n' ' ' <"$SETTINGS_FILE" 2>/dev/null || echo 'all on')"
+        if [ -s "$SETTINGS_FILE" ]; then echo "4lii's Taste: $(tr '\n' ' ' <"$SETTINGS_FILE")"; else echo "4lii's Taste: all on"; fi
         if speak_ready; then echo "Talks back: $(setting speak)"; else echo 'Talks back: not installed'; fi
         if wake_ready; then echo "Hey Claude: $(setting wake)"; else echo 'Hey Claude: not installed'; fi
         echo "Sees the screen: $(setting screen)"

@@ -71,14 +71,14 @@ jobs:
             echo "$heard" | grep -qi "download"
             espeak-ng -v fa -w /tmp/fa.wav "سلام، پوشه دانلودها را باز کن"
             echo "heard (Persian, robot voice): $(python3 $d/app/assistant/assistant.py --transcribe /tmp/fa.wav)"
-            # talking back: Claude's own voice, heard back by Whisper
+            # talking back: the voice Claude speaks with, heard back by Whisper
             a=$d/app/assistant/assistant.py
             python3 $a --say "Please open the downloads folder" /tmp/say-en.wav
             heard=$(python3 $a --transcribe /tmp/say-en.wav); echo "Claude said, Whisper heard: $heard"
             echo "$heard" | grep -qi "download"
             python3 $a --say "سلام، پوشه دانلودها را باز کردم" /tmp/say-fa.wav
             echo "Claude said in Persian, Whisper heard: $(python3 $a --transcribe /tmp/say-fa.wav)"
-            # "Hey Claude": heard in Claude's voice and a robot voice, and not in other words
+            # "Hey Claude": heard in the Claude voice and a robot voice, and not in other words
             python3 $a --say "Hey Claude" /tmp/hey1.wav
             espeak-ng -v en-us -s 130 -w /tmp/hey2.wav "Hey Claude"
             python3 $a --say "Please open the downloads folder" /tmp/other.wav

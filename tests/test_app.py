@@ -54,6 +54,12 @@ class AppTest(unittest.TestCase):
         self.assertIn("AI-Workspace.tar.gz AI-Workspace", wf)
         self.assertIn('"$tmp/AI-Workspace/app"', read("app", "aiw"))
 
+    def test_ci_script_has_no_stray_quote(self):
+        # the CI checks run inside  bash -ec '...' : one apostrophe in a comment ends the script early
+        wf = read(".github", "workflows", "build.yml")
+        block = re.search(r"bash -ec '\n(.*?)\n\s*'\n", wf, re.S).group(1)
+        self.assertNotIn("'", block)
+
     def test_no_google_servers(self):
         # Google is blocked for the owner: nothing may download from it
         for name in SCRIPTS:
