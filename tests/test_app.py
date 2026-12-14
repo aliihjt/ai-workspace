@@ -168,6 +168,16 @@ class DesktopTest(unittest.TestCase):
         self.assertIn("signal_handlers_unblock_matched(global.display, {signalId: 'overlay-key'})", js)
         self.assertRegex(js, r"const HOLD_MS = [4-9]\d\d;")
 
+    def test_menus_and_hints_are_english(self):
+        """Everything on screen is in English (the owner's choice); Persian still works for talking and typing."""
+        persian = re.compile(r"[\u0600-\u06FF]")
+        for path in (("app", "shell", "claude@aiworkspace", "extension.js"), ("app", "shell", "claude@aiworkspace", "taste.js"),
+                     ("app", "shell", "claude@aiworkspace", "prefs.js"), ("app", "aiw"), ("app", "setup.sh")):
+            for line in read(*path).splitlines():
+                if persian.search(line):
+                    # only the pattern that recognises a typed Persian question may hold Persian letters
+                    self.assertIn("const QUESTION =", line, f"{'/'.join(path)}: {line.strip()[:80]}")
+
     def test_4liis_taste_settings_match(self):
         """The settings window, the desktop, the assistant and `aiw set` use the same keys and values."""
         js, py, aiw = (read("app", "shell", "claude@aiworkspace", "taste.js"),

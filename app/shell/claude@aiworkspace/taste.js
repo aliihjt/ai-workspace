@@ -15,10 +15,10 @@ export const DEFAULTS = {
 
 export const CHOICES = {
     holdtime: [['short', 'Short'], ['normal', 'Normal'], ['long', 'Long']],
-    voice: [['auto', 'Automatic'], ['fa', 'Persian · فارسی'], ['en', 'English']],
+    voice: [['auto', 'Automatic'], ['fa', 'Persian'], ['en', 'English']],
     answers: [['short', 'Short'], ['detailed', 'Detailed']],
     hearing: [['accurate', 'Accurate'], ['fast', 'Fast']],
-    hearlang: [['auto', 'Automatic'], ['fa', 'Persian · فارسی'], ['en', 'English']],
+    hearlang: [['auto', 'Automatic'], ['fa', 'Persian'], ['en', 'English']],
     rainbowmotion: [['gentle', 'Gentle'], ['lively', 'Lively'], ['active', 'Only when Claude works']],
     access: [['smart', 'Smart'], ['ask', 'Ask first'], ['full', 'Full access']],
 };
@@ -52,7 +52,7 @@ export const PAGES = [
         ]},
     ]},
     {title: 'Look', icon: 'applications-graphics-symbolic', groups: [
-        {title: 'Rainbow · رنگین‌کمان', rows: [
+        {title: 'Rainbow', rows: [
             ['glow', 'Glowing edges on the panel'],
             ['rainbowmenus', 'Menus and notifications'],
             ['rainbowwork', 'Screen edges while Claude works'],
@@ -71,8 +71,8 @@ export const PAGES = [
 
 // buttons in the settings window (run by the extension over D-Bus: Action)
 export const ACTIONS = [
-    ['tour', 'Welcome tour · آشنایی', 'Show me around again'],
-    ['new', 'New conversation · گفتگوی تازه', 'Claude starts fresh'],
+    ['tour', 'Welcome tour', 'Show me around again'],
+    ['new', 'New conversation', 'Claude starts fresh'],
     ['clearhistory', 'Clear history', 'Remove old questions and answers from the panel'],
     ['forget', 'Forget what Claude remembers', 'Empties ~/AI/memory.md'],
     ['update', 'Update AI Workspace', 'Get the newest version now'],

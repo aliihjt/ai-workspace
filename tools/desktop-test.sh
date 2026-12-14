@@ -225,7 +225,7 @@ ev 'Main.overview.searchEntry.set_text(""); Main.overview.hide(); "ok"' >/dev/nu
 sleep 1
 
 # 10) a reminder that is due (rainbow on the notification, the screen edges glow for a moment)
-claude Remind 'Call mom · به مامان زنگ بزن'
+claude Remind 'Call mom'
 sleep 1.5
 shot 13-reminder.png
 sleep 4

@@ -82,7 +82,7 @@ class ClaudeSearchProvider {
         return Promise.resolve(ids.map(id => ({
             id,
             name: `Ask Claude: ${id.slice(4)}`,
-            description: 'Press Enter · Enter بزن',
+            description: 'Press Enter',
             createIcon: size => new St.Icon({gicon, icon_size: size}),
         })));
     }
@@ -367,11 +367,11 @@ const QUESTION = /\?\s*$|؟\s*$|^(how|what|why|when|where|who|which|can|should|i
 
 function greeting() {
     const h = GLib.DateTime.new_now_local().get_hour();
-    if (h < 5) return ['Good night', 'شب بخیر'];
-    if (h < 12) return ['Good morning', 'صبح بخیر'];
-    if (h < 17) return ['Good afternoon', 'ظهر بخیر'];
-    if (h < 21) return ['Good evening', 'عصر بخیر'];
-    return ['Good night', 'شب بخیر'];
+    if (h < 5) return ['Good night'];
+    if (h < 12) return ['Good morning'];
+    if (h < 17) return ['Good afternoon'];
+    if (h < 21) return ['Good evening'];
+    return ['Good night'];
 }
 
 // "12*7+3" → 87 (digits and + - * / % ( ) only, so nothing else can run)
@@ -430,7 +430,7 @@ class SmartMenu {
         this._card.add_child(top);
 
         this._entry = new St.Entry({style_class: 'aiw-smart-entry', can_focus: true,
-            hint_text: 'Search apps and files, or ask Claude…   ·   جستجو یا پرسیدن از Claude'});
+            hint_text: 'Search apps and files, or ask Claude…'});
         this._entry.set_primary_icon(new St.Icon({icon_name: 'edit-find-symbolic', icon_size: 18}));
         this._entry.clutter_text.connect('text-changed', () => this._refresh());
         this._entry.clutter_text.connect('activate', () => this._activate());
@@ -495,9 +495,9 @@ class SmartMenu {
         const w = Math.min(760, m.width - 64), h = Math.min(600, m.height - 120);
         this._card.set_size(w, h);
         this._card.set_position(Math.round((m.width - w) / 2), Math.round((m.height - h) / 2) - 10);
-        const [en, fa] = greeting();
+        const [en] = greeting();
         const name = (GLib.get_real_name() || '').split(' ')[0];
-        this._hello.text = `${en}${name && name !== 'Unknown' ? `, ${name}` : ''}  ·  ${fa}`;
+        this._hello.text = `${en}${name && name !== 'Unknown' ? `, ${name}` : ''}`;
         this._clock.text = GLib.DateTime.new_now_local().format('%A %-d %B   %H:%M');
         this._entry.set_text('');
         this._refresh();
@@ -642,13 +642,13 @@ class SmartMenu {
     _home() {
         const pinned = global.settings.get_strv('favorite-apps').map(id => this._apps.lookup_app(id)).filter(Boolean);
         if (pinned.length) {
-            this._section('Pinned · سنجاق‌شده');
+            this._section('Pinned');
             this._grid(pinned.slice(0, 12));
         }
         const usage = Shell.AppUsage.get_default();
         const suggested = usage.get_most_used().filter(a => !pinned.includes(a)).slice(0, 6);
         if (suggested.length) {
-            this._section('Suggested for you · پیشنهاد');
+            this._section('Suggested for you');
             this._grid(suggested);
         }
         this._section('Claude');
@@ -661,7 +661,7 @@ class SmartMenu {
         this._chips(chips);
         const files = recentFiles(5);
         if (files.length) {
-            this._section('Recent files · فایل‌های اخیر');
+            this._section('Recent files');
             for (const {file} of files) {
                 const info = file.query_info('standard::icon,standard::display-name', Gio.FileQueryInfoFlags.NONE, null);
                 const parent = file.get_parent()?.get_path()?.replace(GLib.get_home_dir(), '~') ?? '';
@@ -686,7 +686,7 @@ class SmartMenu {
         const ids = Shell.AppSystem.search(q).flat().slice(0, 6);
         const apps = ids.map(id => this._apps.lookup_app(id)).filter(Boolean);
         if (apps.length) {
-            this._section('Apps · برنامه‌ها');
+            this._section('Apps');
             for (const app of apps) {
                 const info = app.get_app_info();
                 this._row(app.create_icon_texture(28), app.get_name(), info?.get_description() || '', () => app.activate());
@@ -695,7 +695,7 @@ class SmartMenu {
         const lower = q.toLowerCase();
         const files = recentFiles(30).filter(({file}) => file.get_basename().toLowerCase().includes(lower)).slice(0, 4);
         if (files.length) {
-            this._section('Files · فایل‌ها');
+            this._section('Files');
             for (const {file} of files) {
                 const info = file.query_info('standard::icon,standard::display-name', Gio.FileQueryInfoFlags.NONE, null);
                 this._row(new St.Icon({gicon: info.get_icon(), icon_size: 24}), info.get_display_name(),
@@ -1165,29 +1165,27 @@ export default class ClaudeExtension extends Extension {
         this._stopTourPoll();
         this._tourAt = n;
         const next = () => this._tourStep(n + 1);
-        const later = ['Later · بعداً', () => {
+        const later = ['Later', () => {
             this._endTour(false);
             this.hide();
         }];
         switch (n) {
         case 0:
-            this._setTour(0, 'سلام! I’m Claude 👋',
-                'I’m part of your desktop now. Let’s set up a few things together; it takes about a minute.\n' +
-                'حالا جزئی از دسکتاپت هستم. بیا با هم چند چیز را آماده کنیم؛ حدود یک دقیقه طول می‌کشد.',
-                ['Let’s go · بزن بریم', next], later);
-            this._send({type: 'say', text: 'سلام! من Claude هستم. بیا با هم شروع کنیم.'});
+            this._setTour(0, 'Hi! I’m Claude 👋',
+                'I’m part of your desktop now. Let’s set up a few things together; it takes about a minute.',
+                ['Let’s go', next], later);
+            this._send({type: 'say', text: 'Hi! I’m Claude. Let’s get started.'});
             break;
         case 1: {
             const signedIn = () => GLib.file_test(CREDENTIALS, GLib.FileTest.EXISTS);
             if (signedIn()) {
-                this._setTour(1, 'You’re signed in ✓', 'Claude can work for you. · وارد حسابت شده‌ای.',
-                    ['Next · بعدی', next]);
+                this._setTour(1, 'You’re signed in ✓', 'Claude can work for you.',
+                    ['Next', next]);
                 break;
             }
-            this._setTour(1, 'Sign in to Claude · ورود به Claude',
+            this._setTour(1, 'Sign in to Claude',
                 'Press Sign in. A window opens: type /login, press Enter, and sign in with your Claude account in ' +
-                'the browser. I’ll notice when you’re done.\n' +
-                'Sign in را بزن. در پنجره‌ای که باز می‌شود بنویس ‎/login و Enter بزن، بعد در مرورگر وارد حسابت شو.',
+                'the browser. I’ll notice when you’re done.',
                 ['Sign in', () => {
                     spawn([AIW, 'login']);
                     this._tourPoll = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 2, () => {
@@ -1197,33 +1195,31 @@ export default class ClaudeExtension extends Extension {
                         this._tourStep(1);
                         return GLib.SOURCE_REMOVE;
                     });
-                }], ['Skip · رد شو', next]);
+                }], ['Skip', next]);
             break;
         }
         case 2:
             if (!this._hasVoice()) {
                 this._setTour(2, 'Voice is still getting ready 🎙️',
-                    'The voice files are still downloading. Type for now; I’ll be able to hear you soon.\n' +
-                    'فایل‌های صدا هنوز در حال دانلودند. فعلاً تایپ کن.', ['Next · بعدی', next]);
+                    'The voice files are still downloading. Type for now; I’ll be able to hear you soon.', ['Next', next]);
                 break;
             }
             this._setTour(2, 'Let’s test your microphone 🎙️',
-                'Press Start and say something, like «سلام Claude».\nStart را بزن و چیزی بگو.',
-                ['Start · شروع', () => {
-                    this._tourBody.text = 'Listening… · دارم گوش می‌دم…';
+                'Press Start and say something, like «Hello Claude».',
+                ['Start', () => {
+                    this._tourBody.text = 'Listening…';
                     this._send({type: 'listen', test: true});
-                }], ['Skip · رد شو', next]);
+                }], ['Skip', next]);
             break;
         case 3:
             if (this._flags.wake === false || this.conf.wake !== 'on') {
                 this._setTour(3, '«Hey Claude» is off',
-                    'You can turn it on later in 4lii’s Taste › Calling Claude.', ['Next · بعدی', next]);
+                    'You can turn it on later in 4lii’s Taste › Calling Claude.', ['Next', next]);
                 break;
             }
             this._setTour(3, 'Now say «Hey Claude» 👂',
-                'Just say it, like you’d call a friend. The screen edges light up when I hear you.\n' +
-                'فقط بگو «Hey Claude». وقتی بشنوم، لبه‌های صفحه روشن می‌شوند.',
-                ['I said it, next', next], ['Skip · رد شو', next]);
+                'Just say it, like you’d call a friend. The screen edges light up when I hear you.',
+                ['I said it, next', next], ['Skip', next]);
             break;
         case 4: {
             const pick = (key, label) => {
@@ -1241,19 +1237,18 @@ export default class ClaudeExtension extends Extension {
                 show();
                 return button;
             };
-            this._setTour(4, 'Your taste · سلیقهٔ تو',
-                'Tap to change. Everything else is in Settings › 4lii’s Taste (in the apps menu).\n' +
-                'برای تغییر بزن. بقیه در تنظیمات › 4lii’s Taste است (در منوی برنامه‌ها).',
-                ['Next · بعدی', next], null,
+            this._setTour(4, 'Your taste',
+                'Tap to change. Everything else is in Settings › 4lii’s Taste (in the apps menu).',
+                ['Next', next], null,
                 [pick('speak', 'Talk back'), pick('voice', 'Claude’s voice'), pick('answers', 'Answers'),
                     pick('rainbowmotion', 'Rainbow')]);
             break;
         }
         default:
-            this._setTour(5, 'All set ✨ · همه چیز آماده است',
+            this._setTour(5, 'All set ✨',
                 'Hold the Windows key or say «Hey Claude» anytime. Everything else is in Settings › ' +
-                '4lii’s Taste.\nهر وقت خواستی دکمهٔ ویندوز را نگه دار یا بگو «Hey Claude».',
-                ['Start using Claude · شروع', () => this._endTour(true)]);
+                '4lii’s Taste.',
+                ['Start using Claude', () => this._endTour(true)]);
         }
     }
 
@@ -1400,7 +1395,7 @@ export default class ClaudeExtension extends Extension {
     newConversation() {
         this._send({type: 'reset'});
         if (this._thread.get_n_children()) {
-            const line = new St.Label({style_class: 'aiw-divider', text: 'New conversation · گفتگوی تازه',
+            const line = new St.Label({style_class: 'aiw-divider', text: 'New conversation',
                 x_align: Clutter.ActorAlign.CENTER});
             this._thread.add_child(line);
         }
@@ -1702,8 +1697,8 @@ export default class ClaudeExtension extends Extension {
         this._approvalDetail = new St.Label({style_class: 'aiw-approval-detail'});
         this._wrap(this._approvalDetail);
         const buttons = new St.BoxLayout({style_class: 'aiw-approval-buttons'});
-        this._allow = new St.Button({style_class: 'aiw-pill aiw-accent', label: 'Allow  ·  اجازه', can_focus: true});
-        this._deny = new St.Button({style_class: 'aiw-pill', label: "Don't allow  ·  نه", can_focus: true});
+        this._allow = new St.Button({style_class: 'aiw-pill aiw-accent', label: 'Allow', can_focus: true});
+        this._deny = new St.Button({style_class: 'aiw-pill', label: "Don't allow", can_focus: true});
         this._allow.connect('clicked', () => this._decide(true));
         this._deny.connect('clicked', () => this._decide(false));
         buttons.add_child(this._allow);
@@ -1728,7 +1723,7 @@ export default class ClaudeExtension extends Extension {
                 : new Gio.ThemedIcon({name: 'starred-symbolic'})});
         row.add_child(logo);
         this._entry = new St.Entry({style_class: 'aiw-entry', x_expand: true, can_focus: true,
-            hint_text: 'از Claude بپرس…'});
+            hint_text: 'Ask Claude…'});
         this._entry.clutter_text.connect('activate', () => {
             const text = this._entry.get_text().trim();
             if (text) this._ask(text);
@@ -2060,7 +2055,7 @@ export default class ClaudeExtension extends Extension {
         this._glow.setMode(state === 'listening' ? 'listening'
             : state === 'thinking' || state === 'working' || state === 'transcribing' ? 'thinking' : 'idle');
         const words = {
-            listening: 'Listening…   ·   دارم گوش می‌دم…',
+            listening: 'Listening…',
             transcribing: 'One moment…',
             thinking: 'Thinking…',
         };
@@ -2080,8 +2075,8 @@ export default class ClaudeExtension extends Extension {
             if (this.conf.enabled !== 'on') break;
             if (this._tourOn && this._tourAt === 3) {
                 this._glow.setMode('speaking');
-                this._setTour(3, 'I heard you! ✓', 'From now on, say «Hey Claude» anytime. · شنیدم!',
-                    ['Next · بعدی', () => this._tourStep(4)]);
+                this._setTour(3, 'I heard you! ✓', 'From now on, say «Hey Claude» anytime.',
+                    ['Next', () => this._tourStep(4)]);
                 break;
             }
             if (this._visible) this._listen();
@@ -2102,13 +2097,12 @@ export default class ClaudeExtension extends Extension {
         case 'heard':
             if (this._tourOn && this._tourAt === 2) {
                 if (msg.text) {
-                    this._setTour(2, 'I heard you ✓', `«${msg.text}»`, ['Next · بعدی', () => this._tourStep(3)],
-                        ['Try again · دوباره', () => this._tourStep(2)]);
+                    this._setTour(2, 'I heard you ✓', `«${msg.text}»`, ['Next', () => this._tourStep(3)],
+                        ['Try again', () => this._tourStep(2)]);
                 } else {
                     this._setTour(2, 'I didn’t hear anything',
-                        'Check the microphone in Settings › Sound › Input, then try again.\n' +
-                        'میکروفون را در Settings › Sound › Input بررسی کن.',
-                        ['Try again · دوباره', () => this._tourStep(2)], ['Skip · رد شو', () => this._tourStep(3)]);
+                        'Check the microphone in Settings › Sound › Input, then try again.',
+                        ['Try again', () => this._tourStep(2)], ['Skip', () => this._tourStep(3)]);
                 }
                 break;
             }
