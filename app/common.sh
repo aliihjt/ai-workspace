@@ -245,6 +245,78 @@ add_persian_keyboard() {
     gsettings set org.gnome.desktop.input-sources sources "$src"
 }
 
+# The Mac look: WhiteSur, a macOS-style theme by Vince Liu (github.com/vinceliuice), dark variant + Mac cursors.
+# Ready-made files only (no build, no installer script): unpacked into the user's themes and icons folders.
+MAC_TAG='2026-09-10'
+MAC_CURSORS_REF='e190baf618ed95ee217d2fd45589bd309b37672b'
+mac_look_ready() {
+    [ -f "$DATA/mac/VERSION" ] && [ "$(cat "$DATA/mac/VERSION")" = "$MAC_TAG" ] &&
+        [ -f "$HOME/.local/share/themes/WhiteSur-Dark/index.theme" ]
+}
+install_mac_look() {
+    if mac_look_ready; then ok 'Mac look'; return 0; fi
+    local tmp rc
+    tmp=$(mktemp -d) || return 1
+    mac_look_files "$tmp"
+    rc=$?
+    rm -rf "${tmp:?}"
+    return $rc
+}
+mac_look_files() {  # tmp
+    local tmp=$1 themes="$HOME/.local/share/themes" icons="$HOME/.local/share/icons" res out
+    if ! download "https://github.com/vinceliuice/WhiteSur-gtk-theme/archive/refs/tags/$MAC_TAG.tar.gz" "$tmp/gtk.tar.gz" ||
+        ! tar -xzf "$tmp/gtk.tar.gz" -C "$tmp" --wildcards '*/release/WhiteSur-Dark.tar.xz'; then
+        warn 'The Mac look could not be downloaded (GitHub). Run Setup.sh again later.'
+        return 1
+    fi
+    mkdir -p "$themes" "$icons" "$DATA/mac"
+    rm -rf "${themes:?}/WhiteSur-Dark" "${DATA:?}/mac/gtk4"
+    tar -xJf "$tmp"/*/release/WhiteSur-Dark.tar.xz -C "$themes" || { warn 'The Mac theme could not be unpacked.'; return 1; }
+    # GTK 4 apps (Settings, Files…) read the theme from ~/.config/gtk-4.0/gtk.css: unpack its styles and pictures
+    while IFS= read -r res; do
+        out="$DATA/mac/gtk4/${res#/org/gnome/theme/}"
+        mkdir -p "$(dirname "$out")"
+        gresource extract "$themes/WhiteSur-Dark/gtk-4.0/gtk.gresource" "$res" >"$out" || return 1
+    done < <(gresource list "$themes/WhiteSur-Dark/gtk-4.0/gtk.gresource")
+    if download "https://github.com/vinceliuice/WhiteSur-cursors/archive/$MAC_CURSORS_REF.tar.gz" "$tmp/cursors.tar.gz" &&
+        tar -xzf "$tmp/cursors.tar.gz" -C "$tmp" --wildcards '*/dist'; then
+        rm -rf "${icons:?}/WhiteSur-cursors"
+        cp -r "$tmp"/WhiteSur-cursors-*/dist "$icons/WhiteSur-cursors"
+    else
+        warn 'The Mac cursor could not be downloaded; the rest of the Mac look is there.'
+    fi
+    echo "$MAC_TAG" >"$DATA/mac/VERSION"
+    ok "Mac look (WhiteSur $MAC_TAG)"
+}
+restore_shortcuts() {  # Windows+V opens the notification list again, as GNOME has it
+    if [ -f "$DATA/super-v-was-notifications" ]; then
+        gsettings set org.gnome.shell.keybindings toggle-message-tray "['<Super>v', '<Super>m']" 2>/dev/null
+        rm -f "$DATA/super-v-was-notifications"
+    fi
+    if [ -f "$DATA/super-h-was-minimize" ]; then  # and Windows+H minimizes the window again
+        gsettings set org.gnome.desktop.wm.keybindings minimize "['<Super>h']" 2>/dev/null
+        rm -f "$DATA/super-h-was-minimize"
+    fi
+}
+remove_mac_look() {  # puts back the look from before, Zorin's taskbar too
+    local line
+    if [ -f "$DATA/mac/previous" ]; then
+        while IFS='=' read -r key value; do
+            [ -n "$key" ] && gsettings set org.gnome.desktop.interface "$key" "$value" 2>/dev/null
+        done <"$DATA/mac/previous"
+        rm -f "$DATA/mac/previous"
+    fi
+    if [ -f "$DATA/mac/taskbar-was-on" ]; then
+        gnome-extensions enable zorin-taskbar@zorinos.com 2>/dev/null
+        rm -f "$DATA/mac/taskbar-was-on"
+    fi
+    for line in gtk-3.0 gtk-4.0; do
+        [ -f "${XDG_CONFIG_HOME:-$HOME/.config}/$line/gtk.css" ] &&
+            sed -i '/AI Workspace Mac look/d' "${XDG_CONFIG_HOME:-$HOME/.config}/$line/gtk.css"
+    done
+    rm -rf "$HOME/.local/share/themes/WhiteSur-Dark" "$HOME/.local/share/icons/WhiteSur-cursors" "${DATA:?}/mac"
+}
+
 install_vazirmatn() {
     if ls "$FONTS"/Vazirmatn-*.ttf >/dev/null 2>&1; then ok 'Vazirmatn'; return 0; fi
     local tag zip="$DATA/vazirmatn.zip"
@@ -307,6 +379,8 @@ EOF
 install_extension() {
     mkdir -p "$EXTENSIONS"
     ln -sfn "$APP/shell/$EXT_UUID" "$EXTENSIONS/$EXT_UUID"
+    # the shortcuts (Windows+V, Windows+Shift+S, Windows+H) are settings of the extension: GNOME reads them compiled
+    glib-compile-schemas "$APP/shell/$EXT_UUID/schemas" || return 1
     local list
     list=$(gsettings get org.gnome.shell enabled-extensions 2>/dev/null) || return 1
     if [[ $list != *"'$EXT_UUID'"* ]]; then

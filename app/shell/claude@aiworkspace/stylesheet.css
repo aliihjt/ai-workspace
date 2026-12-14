@@ -22,10 +22,10 @@
 .aiw-heard { font-size: 10.5pt; font-style: italic; color: rgba(243, 243, 245, 0.60); padding: 0 6px; }
 .aiw-light .aiw-heard { color: rgba(29, 29, 31, 0.55); }
 
-.aiw-answer { font-size: 12.5pt; padding: 2px 6px 4px 6px; }
+.aiw-answer { font-size: 13.5pt; padding: 2px 6px 4px 6px; }
 .aiw-scroll { max-height: 320px; }
 
-.aiw-activity { font-size: 9.5pt; color: rgba(243, 243, 245, 0.62); padding: 0 6px; }
+.aiw-activity { font-size: 10.5pt; color: rgba(243, 243, 245, 0.62); padding: 0 6px; }
 .aiw-light .aiw-activity { color: rgba(29, 29, 31, 0.55); }
 
 .aiw-approval {
@@ -35,16 +35,16 @@
   background-color: rgba(255, 255, 255, 0.07);
 }
 .aiw-light .aiw-approval { background-color: rgba(0, 0, 0, 0.045); }
-.aiw-approval-title { font-weight: bold; font-size: 11pt; }
-.aiw-approval-detail { font-family: monospace; font-size: 9pt; color: rgba(243, 243, 245, 0.72); }
+.aiw-approval-title { font-weight: bold; font-size: 12.5pt; }
+.aiw-approval-detail { font-family: monospace; font-size: 10pt; color: rgba(243, 243, 245, 0.72); }
 .aiw-light .aiw-approval-detail { color: rgba(29, 29, 31, 0.68); }
 .aiw-approval-buttons { spacing: 8px; padding-top: 4px; }
 
 .aiw-pill {
   border-radius: 999px;
-  padding: 7px 18px;
+  padding: 9px 22px;
   font-weight: bold;
-  font-size: 10.5pt;
+  font-size: 11.5pt;
   background-color: rgba(255, 255, 255, 0.12);
   color: inherit;
 }
@@ -58,9 +58,9 @@
 
 .aiw-entry {
   font-family: "Vazirmatn", sans-serif;
-  font-size: 12pt;
+  font-size: 13pt;
   border-radius: 999px;
-  padding: 9px 16px;
+  padding: 11px 18px;
   border: none;
   box-shadow: none;
   background-color: rgba(255, 255, 255, 0.09);
@@ -99,7 +99,7 @@
 .aiw-chip {
   border-radius: 999px;
   padding: 4px 12px;
-  font-size: 9.5pt;
+  font-size: 10.5pt;
   background-color: rgba(255, 255, 255, 0.10);
   color: inherit;
 }
@@ -197,3 +197,139 @@
 .aiw-ai-box { spacing: 5px; }
 .aiw-ai-label { font-weight: bold; font-size: 10pt; }
 .aiw-macbar-side { spacing: 2px; }
+
+/* ---- friendlier panel: things to try, a help line, a first-time hint under Allow */
+.aiw-examples { spacing: 6px; padding: 4px 4px 8px 4px; }
+.aiw-examples-title { font-size: 10pt; font-weight: bold; color: rgba(243, 243, 245, 0.62); padding: 0 4px; }
+.aiw-examples-grid { spacing: 6px; }
+.aiw-examples-line { spacing: 6px; }
+.aiw-example {
+  border-radius: 12px;
+  padding: 10px 14px;
+  font-size: 11pt;
+  text-align: left;
+  color: rgba(243, 243, 245, 0.92);
+  background-color: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.aiw-example:hover, .aiw-example:focus { background-color: rgba(255, 255, 255, 0.15); }
+.aiw-light .aiw-examples-title { color: rgba(30, 30, 34, 0.6); }
+.aiw-light .aiw-example { color: rgba(30, 30, 34, 0.9); background-color: rgba(0, 0, 0, 0.05); border-color: rgba(0, 0, 0, 0.06); }
+.aiw-light .aiw-example:hover, .aiw-light .aiw-example:focus { background-color: rgba(0, 0, 0, 0.11); }
+.aiw-help { font-size: 9.5pt; color: rgba(243, 243, 245, 0.5); padding-top: 8px; }
+.aiw-light .aiw-help { color: rgba(30, 30, 34, 0.5); }
+.aiw-approval-hint { font-size: 10pt; color: rgba(243, 243, 245, 0.7); padding-top: 6px; }
+.aiw-light .aiw-approval-hint { color: rgba(30, 30, 34, 0.7); }
+
+/* ---- the Mac dock */
+.aiw-dock {
+  background-color: rgba(28, 28, 32, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 20px;
+  padding: 6px 8px 3px 8px;
+  spacing: 4px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
+}
+.aiw-dock.aiw-light { background-color: rgba(246, 246, 248, 0.6); border-color: rgba(255, 255, 255, 0.55); }
+.aiw-dock-item { padding: 0 3px; border-radius: 12px; }
+.aiw-dock-item:focus { background-color: rgba(255, 255, 255, 0.10); }
+.aiw-dock-dot { width: 5px; height: 5px; border-radius: 3px; margin-top: 2px; background-color: rgba(255, 255, 255, 0.75); }
+.aiw-dock.aiw-light .aiw-dock-dot { background-color: rgba(0, 0, 0, 0.6); }
+.aiw-dock-dot-focus { background-color: #ffffff; }
+.aiw-dock-separator { width: 1px; height: 40px; margin: 0 6px; background-color: rgba(255, 255, 255, 0.22); }
+.aiw-dock.aiw-light .aiw-dock-separator { background-color: rgba(0, 0, 0, 0.16); }
+.aiw-dock-label {
+  background-color: rgba(28, 28, 32, 0.88);
+  color: #ffffff;
+  border-radius: 8px;
+  padding: 5px 11px;
+  font-size: 10.5pt;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+.aiw-dock-menu-title { font-weight: bold; }
+
+/* ---- pop-ups: clipboard history and the Control Center */
+.aiw-popup-backdrop { background-color: transparent; }
+.aiw-popup {
+  background-color: rgba(30, 30, 34, 0.86);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 22px;
+  padding: 14px;
+  spacing: 10px;
+  color: #f3f3f5;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+}
+.aiw-popup-title { font-size: 13pt; font-weight: bold; }
+.aiw-popup-link { color: rgba(140, 180, 255, 0.95); font-size: 10.5pt; padding: 4px 8px; border-radius: 8px; }
+.aiw-popup-link:hover, .aiw-popup-link:focus { background-color: rgba(255, 255, 255, 0.08); }
+.aiw-popup-entry { border-radius: 12px; padding: 9px 14px; font-size: 11.5pt; }
+.aiw-popup-help { font-size: 9.5pt; color: rgba(243, 243, 245, 0.5); }
+.aiw-clip { width: 560px; }
+.aiw-clip-head { spacing: 8px; }
+.aiw-clip-scroll { max-height: 420px; }
+.aiw-clip-list { spacing: 4px; }
+.aiw-clip-row { spacing: 4px; }
+.aiw-clip-item {
+  border-radius: 10px; padding: 9px 12px; font-size: 11pt; text-align: left;
+  background-color: rgba(255, 255, 255, 0.06);
+}
+.aiw-clip-item:hover, .aiw-clip-item:focus, .aiw-clip-ask:hover, .aiw-clip-ask:focus { background-color: rgba(255, 255, 255, 0.16); }
+.aiw-clip-ask { border-radius: 10px; padding: 9px 13px; font-size: 12pt; background-color: rgba(255, 255, 255, 0.06); }
+.aiw-clip-empty { padding: 18px 8px; color: rgba(243, 243, 245, 0.6); font-size: 11pt; }
+
+.aiw-cc { width: 380px; padding: 12px; spacing: 10px; }
+.aiw-cc-row { spacing: 10px; }
+.aiw-cc-col { spacing: 10px; }
+.aiw-cc-module {
+  background-color: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 16px;
+  padding: 10px;
+  spacing: 8px;
+}
+.aiw-cc-conn { spacing: 6px; }
+.aiw-cc-item, .aiw-cc-tile { border-radius: 12px; }
+.aiw-cc-item:hover, .aiw-cc-item:focus, .aiw-cc-tile:hover, .aiw-cc-tile:focus { background-color: rgba(255, 255, 255, 0.10); }
+.aiw-cc-line { spacing: 10px; }
+.aiw-cc-icon {
+  width: 30px; height: 30px; border-radius: 15px;
+  background-color: rgba(255, 255, 255, 0.16); color: #ffffff;
+}
+.aiw-cc-icon.aiw-cc-on { background-color: #0a84ff; }
+.aiw-cc-title { font-size: 10.5pt; font-weight: bold; }
+.aiw-cc-sub { font-size: 9pt; color: rgba(243, 243, 245, 0.6); }
+.aiw-cc-dim { color: rgba(243, 243, 245, 0.6); }
+.aiw-cc-slider { spacing: 6px; }
+.aiw-cc-claude { spacing: 4px; padding: 6px; }
+.aiw-cc-pair { spacing: 4px; }
+.aiw-cc-action { border-radius: 10px; padding: 8px 6px; font-size: 10pt; text-align: center; }
+.aiw-cc-action:hover, .aiw-cc-action:focus { background-color: rgba(255, 255, 255, 0.12); }
+.aiw-cc-foot { spacing: 6px; padding-top: 2px; }
+.aiw-cc-round { width: 32px; height: 32px; border-radius: 16px; background-color: rgba(255, 255, 255, 0.10); }
+.aiw-cc-round:hover, .aiw-cc-round:focus { background-color: rgba(255, 255, 255, 0.2); }
+
+/* ---- choosing part of the screen */
+.aiw-area-shade { background-color: rgba(0, 0, 0, 0.45); }
+.aiw-area-box { border: 2px solid rgba(255, 255, 255, 0.95); border-radius: 4px; }
+.aiw-area-hint {
+  background-color: rgba(30, 30, 34, 0.88); color: #ffffff; border-radius: 12px;
+  padding: 9px 16px; font-size: 11pt;
+}
+
+/* voice typing (Windows+H): a small pill at the bottom while it listens */
+.aiw-dictation {
+  background-color: rgba(30, 30, 34, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 24px;
+  padding: 8px 10px 8px 14px;
+  spacing: 12px;
+  color: #f3f3f5;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+}
+.aiw-dictation-mic { color: #ff5c8a; }
+.aiw-dictation-text { font-size: 11pt; font-weight: bold; max-width: 420px; }
+.aiw-dictation-hint { font-size: 8.5pt; color: rgba(243, 243, 245, 0.6); }
+.aiw-dictation-meter { width: 56px; height: 6px; border-radius: 3px; background-color: rgba(255, 255, 255, 0.12); }
+.aiw-dictation-level { border-radius: 3px; background-color: #ff5c8a; }
+.aiw-dictation-close { border-radius: 14px; padding: 6px; background-color: rgba(255, 255, 255, 0.08); }
+.aiw-dictation-close:hover { background-color: rgba(255, 255, 255, 0.2); }

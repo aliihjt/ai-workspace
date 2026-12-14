@@ -202,18 +202,32 @@ class DesktopTest(unittest.TestCase):
                                  "memory", "access", "aiindicator", "files", "history", "search",
                                  "holdtime", "voice", "answers", "hearing", "hearlang",
                                  "rainbowmenus", "rainbowwork", "rainbowmotion", "rainbowaccent", "rainbowapps",
-                                 "macbar", "smartmenu"})
+                                 "macbar", "smartmenu", "maclook", "macdock", "wakeword", "wakesense",
+                                 "maccc", "clipboard", "dictation"})
         for name in names:
             self.assertIn(name, aiw)
         # every setting has a row in the window (the Claude switch is the header)
-        pages = js[js.index("export const PAGES"):js.index("export const ACTIONS")]
+        pages = js[js.index("export const PAGES"):js.index("const PRESET_KEYS")]
         self.assertEqual(set(re.findall(r"\['(\w+)', '", pages)) | {"enabled"}, names)
         for name in ("enabled", "speak", "wake", "screen", "voice", "answers", "selection", "memory", "access",
-                     "hearing", "hearlang"):
+                     "hearing", "hearlang", "wakeword", "wakesense"):
             self.assertIn(f'"{name}"', py)
         self.assertIn("'aiworkspace', 'settings'", js)
         self.assertIn('"aiworkspace", "settings"', py)
         self.assertIn('aiworkspace/settings"', read("app", "common.sh"))
+
+    def test_shortcuts_have_their_keys(self):
+        """Every Windows+… shortcut the desktop adds has its key in the extension's settings schema."""
+        ext = read("app", "shell", "claude@aiworkspace", "extension.js")
+        schema = read("app", "shell", "claude@aiworkspace", "schemas", "org.gnome.shell.extensions.aiworkspace.gschema.xml")
+        names = set(re.findall(r"addKeybinding\('([\w-]+)'", ext))
+        self.assertEqual(names, {"clipboard-history", "ask-area", "voice-typing"})
+        for name in names:
+            self.assertIn(f'<key name="{name}" type="as">', schema)
+            self.assertIn(f"removeKeybinding('{name}')", ext)
+        # Windows+H was GNOME's minimize: given back when voice typing is off and by `aiw undo`
+        self.assertIn("super-h-was-minimize", ext)
+        self.assertIn("super-h-was-minimize", read("app", "common.sh"))
 
     def test_voice_comes_from_github(self):
         common = read("app", "common.sh")

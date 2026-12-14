@@ -12,11 +12,18 @@ shots=$(cd "$shots" && pwd)
 export XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=GNOME LIBGL_ALWAYS_SOFTWARE=1
 export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-$(mktemp -d)}"
 prefix=''
+# the light run keeps Zorin's own look (the Mac look is dark); the dark run tests the Mac look
+settings="${XDG_CONFIG_HOME:-$HOME/.config}/aiworkspace/settings"
+mkdir -p "$(dirname "$settings")"
+touch "$settings"
+sed -i '/^maclook=/d' "$settings"
 if [ -n "${AIW_TEST_DARK:-}" ]; then
     prefix='dark-'
     gsettings set org.gnome.desktop.interface color-scheme prefer-dark
+    echo 'maclook=on' >>"$settings"
 else
     gsettings reset org.gnome.desktop.interface color-scheme
+    echo 'maclook=off' >>"$settings"
 fi
 # a GNOME Shell from an earlier run must be gone first (it owns the org.gnome.Shell name until it exits)
 for _ in $(seq 1 30); do
@@ -246,7 +253,7 @@ sleep 0.5
 ev 'const walk = a => [a, ...(a.get_children?.() ?? []).flatMap(walk)];
     globalThis._aiwTile = walk(Main.panel.statusArea.quickSettings.menu.box).find(a => a.title === "Dark Style");
     if (globalThis._aiwTile) { globalThis._aiwWas = _aiwTile.checked; _aiwTile.checked = true; } "ok"' >/dev/null
-ev 'Main.panel.statusArea.quickSettings.menu.open(); "ok"' >/dev/null
+ev "$ext.openGnomeQuickSettings(); 'ok'" >/dev/null  # GNOME's own menu (the Mac Control Center opens otherwise)
 sleep 1.5
 shot 15-rainbow-accents.png
 # shellcheck disable=SC2016  # JavaScript, not shell
@@ -279,6 +286,127 @@ shot 18-macbar-own.png
 [[ $(ev "!!$ext._macbar._bar") == *"'true'"* ]] || fail 'the macOS-style bar did not appear without a GNOME top bar'
 ev "Main.layoutManager.panelBox.show(); $ext.setSetting('macbar', 'off'); $ext.setSetting('macbar', 'on'); 'ok'" >/dev/null
 sleep 0.8
+
+# 16) the Mac dock: at the bottom, icons zoom under the pointer, off and on again
+# shellcheck disable=SC2016  # JavaScript, not shell
+[[ $(ev "!!$ext._dock && $ext._dock.actor.get_n_children() > 3") == *"'true'"* ]] || fail 'no Mac dock'
+[[ $(ev "const b = $ext._dock.actor, m = Main.layoutManager.primaryMonitor, [, y] = b.get_transformed_position();
+    m.y + m.height - (y + b.height) < 20") == *"'true'"* ]] || fail 'the dock is not at the bottom'
+shot 21-dock.png
+ev "const C = imports.gi.Clutter; globalThis._aiwPtr ??= C.get_default_backend().get_default_seat()
+    .create_virtual_device(C.InputDeviceType.POINTER_DEVICE);
+    const b = $ext._dock.actor, [x, y] = b.get_transformed_position();
+    _aiwPtr.notify_absolute_motion(GLib.get_monotonic_time(), x + b.width * 0.35, y + b.height / 2); 'ok'" >/dev/null
+sleep 1
+shot 22-dock-zoom.png
+[[ $(ev "$ext._dock._items.some(i => i.icon.scale_x > 1.2)") == *"'true'"* ]] || fail 'the dock icons did not zoom'
+ev "_aiwPtr.notify_absolute_motion(GLib.get_monotonic_time(), 400, 300); 'ok'" >/dev/null
+claude Set macdock off
+sleep 0.5
+[[ $(ev "!!$ext._dock") == *"'false'"* ]] || fail 'the dock did not go away when turned off'
+claude Set macdock on
+sleep 0.5
+[[ $(ev "!!$ext._dock") == *"'true'"* ]] || fail 'the dock did not come back'
+# the panel sits above the dock, with things to try
+ev "$ext.newConversation(); $ext._clearChips(); $ext.show(false); 'ok'" >/dev/null
+sleep 1.2
+shot 23-panel-examples.png
+[[ $(ev "$ext._examples.visible") == *"'true'"* ]] || fail 'no example questions in a new conversation'
+ev "$ext.hide(); 'ok'" >/dev/null
+sleep 0.5
+
+# 17) the Mac look (dark run): the Mac theme for apps, then Zorin's look back when it's off
+if [ -n "${AIW_TEST_DARK:-}" ] && [ -f "${XDG_DATA_HOME:-$HOME/.local/share}/themes/WhiteSur-Dark/index.theme" ]; then
+    [[ $(sleep 0.5; gsettings get org.gnome.desktop.interface gtk-theme) == *WhiteSur-Dark* ]] || fail 'the Mac look is not on'
+    grep -q 'AI Workspace Mac look' "${XDG_CONFIG_HOME:-$HOME/.config}/gtk-4.0/gtk.css" ||
+        fail 'GTK 4 apps do not get the Mac look'
+    gjs -m "$here/gtk-test.js" 4 >/dev/null 2>&1 &
+    app=$!
+    sleep 3
+    shot 24-mac-look-app.png
+    kill "$app" 2>/dev/null
+    wait "$app" 2>/dev/null
+    claude Set maclook off
+    sleep 0.5
+    [[ $(sleep 0.5; gsettings get org.gnome.desktop.interface gtk-theme) != *WhiteSur* ]] || fail 'the look from before did not come back'
+    grep -q 'AI Workspace Mac look' "${XDG_CONFIG_HOME:-$HOME/.config}/gtk-4.0/gtk.css" &&
+        fail 'the Mac look stayed in GTK 4 apps'
+    claude Set maclook on
+    sleep 0.5
+    [[ $(sleep 0.5; gsettings get org.gnome.desktop.interface gtk-theme) == *WhiteSur-Dark* ]] || fail 'the Mac look did not come back on'
+elif [ -n "${AIW_TEST_DARK:-}" ]; then
+    echo 'note: the Mac look files are not installed here; skipped its check'
+fi
+
+# 18) clipboard history (Windows+V): keeps what you copy, opens with the list
+ev "imports.gi.St.Clipboard.get_default().set_text(imports.gi.St.ClipboardType.CLIPBOARD, 'Copied for the test'); 'ok'" >/dev/null
+sleep 0.6
+[[ $(ev "$ext._clip.items.includes('Copied for the test')") == *"'true'"* ]] || fail 'clipboard history did not keep a copy'
+claude Clipboard
+sleep 1
+shot 25-clipboard.png
+[[ $(ev "$ext._clip.open") == *"'true'"* ]] || fail 'clipboard history did not open'
+ev "$ext._clip._popup.close(); 'ok'" >/dev/null
+[[ $(sleep 0.3; gsettings get org.gnome.shell.keybindings toggle-message-tray) != *'<Super>v'* ]] ||
+    fail 'Windows+V still opens the notification list'
+
+# 19) ask about part of the screen (Windows+Shift+S): drag a box, Claude opens with a picture of it
+claude AskArea
+sleep 0.6
+[[ $(ev "!!$ext._areaPicker") == *"'true'"* ]] || fail 'the screen picker did not open'
+ev "const p = $ext._areaPicker; p._x0 = 330; p._y0 = 180; p._update(760, 440); 'ok'" >/dev/null
+sleep 0.4
+shot 26-area-picker.png
+ev "$ext._areaPicker.pick(330, 180, 430, 260); 'ok'" >/dev/null
+sleep 2
+test -s "$HOME/AI/.screen/area.png" || fail 'no picture of the part of the screen'
+[[ $(ev "!!$ext._chipItems?.area") == *"'true'"* ]] || fail 'no chip for the part of the screen'
+shot 27-ask-area.png
+ev "$ext.hide(); 'ok'" >/dev/null
+sleep 0.5
+
+# 20) the Control Center like macOS opens instead of GNOME's top-right menu
+ev "Main.panel.statusArea.quickSettings.menu.open(); 'ok'" >/dev/null
+sleep 1
+shot 28-control-center.png
+[[ $(ev "$ext._cc.open") == *"'true'"* ]] || fail 'the Mac Control Center did not open'
+[[ $(ev "Main.panel.statusArea.quickSettings.menu.isOpen") == *"'false'"* ]] || fail 'GNOME menu opened as well'
+ev "$ext._cc.close(); 'ok'" >/dev/null
+claude Set maccc off
+ev "Main.panel.statusArea.quickSettings.menu.open(); 'ok'" >/dev/null
+sleep 0.5
+[[ $(ev "Main.panel.statusArea.quickSettings.menu.isOpen") == *"'true'"* ]] || fail 'GNOME menu did not come back'
+ev "Main.panel.statusArea.quickSettings.menu.close(); 'ok'" >/dev/null
+claude Set maccc on
+
+# 21) voice typing (Windows+H): a pill while it listens, the words are pasted where the cursor is
+[[ $(gsettings get org.gnome.desktop.wm.keybindings minimize) != *'<Super>h'* ]] || fail 'Windows+H still minimizes the window'
+claude VoiceTyping
+sleep 0.3
+[[ $(ev "$ext._dictation.active") == *"'true'"* ]] || fail 'the voice typing pill did not open'
+ev "$ext._dictation.cancel(); 'ok'" >/dev/null  # the pill's close button
+[[ $(sleep 0.3; ev "$ext._dictation.active") == *"'false'"* ]] || fail 'the voice typing pill did not go away'
+sleep 1
+ev "const d = $ext._dictation; d._build(); d.update({type: 'dictation', state: 'listening'});
+    d.update({type: 'dictation', level: 0.6}); 'ok'" >/dev/null
+sleep 0.5
+shot 29-voice-typing.png
+ev "$ext._handle({type: 'dictated', text: 'Typed by voice'}); 'ok'" >/dev/null
+sleep 0.5
+shot 30-voice-typed.png
+[[ $(ev "$ext._clip.items.includes('Typed by voice ')") == *"'true'"* ]] || fail 'voice typing did not paste the words'
+claude Set dictation off
+[[ $(sleep 0.5; gsettings get org.gnome.desktop.wm.keybindings minimize) == *'<Super>h'* ]] ||
+    fail 'Windows+H did not minimize again with voice typing off'
+claude Set dictation on
+
+# 22) PC health check: Claude is asked (the real one runs `aiw health` and explains it)
+claude Action health
+sleep 1.5
+[[ $(ev "$ext._turn?.question ?? ''") == *'health'* ]] || fail 'the PC health check did not ask Claude'
+shot 31-pc-health.png
+ev "$ext.hide(); 'ok'" >/dev/null
+sleep 0.5
 
 # 15) the welcome tour, step by step
 gdbus call --session --dest org.aiworkspace.Claude --object-path /org/aiworkspace/Claude \

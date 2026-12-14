@@ -17,20 +17,20 @@ problems=()
 
 printf '\033[1mAI Workspace: setup. About 10 minutes, needs internet.\033[0m\n'
 
-step '1/7  Copy AI Workspace to this PC'
+step '1/8  Copy AI Workspace to this PC'
 if [ "$SRC" != "$APP" ]; then
     install_app_from "$SRC" || problems+=('copy')
 fi
 ok "$APP"
 
-step '2/7  Ask Claude (Claude Code: Claude does things on this PC)'
+step '2/8  Ask Claude (Claude Code: Claude does things on this PC)'
 install_claude_code || problems+=('Claude Code')
 install_commands
 init_ai_folder
 ok "Claude's folder: $AI"
 command -v git >/dev/null || warn 'Tip: Git is not installed. Claude works without it (Claude can install it for you later).'
 
-step '3/7  Claude in the desktop (hold the Windows key)'
+step '3/8  Claude in the desktop (hold the Windows key)'
 if install_extension; then
     ok 'Claude is part of the desktop: hold the Windows key (after you log out and in once)'
 else
@@ -44,10 +44,10 @@ elif command -v firefox >/dev/null; then
     ok 'Claude chat window (Firefox)'
 fi
 
-step '4/7  Voice: Claude hears you, talks back, and answers to "Hey Claude"'
+step '4/8  Voice: Claude hears you, talks back, and answers to "Hey Claude"'
 install_voice || problems+=('voice')
 
-step '5/7  App menu and the Ctrl+Alt+A shortcut'
+step '5/8  App menu and the Ctrl+Alt+A shortcut'
 mkdir -p "$APPS"
 ask_icon="$APP/assets/ai-workspace-ask.svg"
 icon="$APP/assets/ai-workspace.svg"
@@ -60,6 +60,9 @@ write_desktop "$APPS/aiworkspace-claude.desktop" 'Claude' 'Chat with Claude' "$L
 CATEGORIES='Settings;DesktopSettings;GTK;' write_desktop "$APPS/aiworkspace-taste.desktop" "4lii's Taste" \
     'Settings for Claude in the desktop: voice, privacy, rainbow, top bar' "$LOCALBIN/aiw taste" "$icon" false \
     'Keywords=settings;claude;ai;rainbow;taste;preferences;'
+write_desktop "$APPS/aiworkspace-health.desktop" 'PC Health Check' \
+    'Claude checks why the PC is slow, hot or full, and tells you what to do' "$LOCALBIN/aiw health ask" "$icon" false \
+    'Keywords=health;slow;doctor;checkup;memory;disk;nvidia;driver;temperature;'
 write_desktop "$APPS/aiworkspace-update.desktop" 'AI Workspace update' 'Get the newest AI Workspace now' \
     "$LOCALBIN/aiw update --wait" "$icon" true
 write_desktop "$APPS/aiworkspace-undo.desktop" 'Undo AI Workspace' 'Remove AI Workspace from this PC' \
@@ -76,7 +79,7 @@ else
 fi
 ok 'App menu: Ask Claude, Claude, AI Workspace update, Undo AI Workspace'
 
-step '6/7  Persian: keyboard and the Vazirmatn font'
+step '6/8  Persian: keyboard and the Vazirmatn font'
 if add_persian_keyboard; then
     ok 'Persian keyboard (switch with Super+Space)'
 else
@@ -84,7 +87,10 @@ else
 fi
 install_vazirmatn || problems+=('Vazirmatn')
 
-step '7/7  Daily updates'
+step '7/8  Mac look: a dark macOS-style theme and the Mac cursor (from GitHub)'
+install_mac_look || problems+=('Mac look')
+
+step '8/8  Daily updates'
 if install_timer; then
     ok 'AI Workspace checks for updates every day and after every log-in'
 else

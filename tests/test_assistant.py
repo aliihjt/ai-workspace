@@ -2,6 +2,7 @@
 import json
 import os
 import queue
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -155,6 +156,13 @@ class AssistantTest(unittest.TestCase):
         err, _ = self.h.until("error")
         self.assertIn("Voice", err["text"])
 
+    def test_voice_typing_without_voice_says_so(self):
+        self.h.send(type="dictate")
+        msg, seen = self.h.until("dictation")
+        self.assertEqual(msg["state"], "error")
+        self.assertIn("Voice", msg["text"])
+        self.assertFalse(any(m["type"] == "error" for m in seen), "the panel stays out of voice typing")
+
 
 class VoiceTest(unittest.TestCase):
     def test_listen_hears_then_asks(self):
@@ -171,6 +179,45 @@ class VoiceTest(unittest.TestCase):
             self.assertGreater(max(levels), 0.5, "the glow follows the voice")
             done, _ = h.until("done")
             self.assertIn("Hello", done["text"])
+        finally:
+            h.close()
+
+    def test_voice_typing_types_instead_of_asking(self):
+        """Windows+H: the words come back to be typed where the cursor is; Claude is not asked."""
+        h = Helper(voice=True)
+        try:
+            h.until("ready")
+            h.send(type="dictate")
+            typed, seen = h.until("dictated", timeout=20)
+            self.assertEqual(typed["text"], "hi سلام")
+            states = [m.get("state") for m in seen if m["type"] == "dictation" and "state" in m]
+            self.assertEqual(states[:2], ["listening", "transcribing"])
+            levels = [m["level"] for m in seen if m["type"] == "dictation" and "level" in m]
+            self.assertGreater(max(levels), 0.5, "the pill follows the voice")
+            idle, after = h.until("dictation", timeout=10)
+            self.assertEqual(idle["state"], "idle")
+            # nothing for the Claude panel: no state, level or heard messages, and no question to Claude
+            for m in seen + after:
+                self.assertNotIn(m["type"], ("state", "level", "heard", "text", "done"))
+            h.send(type="ask", text="hi")  # Claude still answers questions afterwards
+            done, _ = h.until("done")
+            self.assertIn("Hello", done["text"])
+        finally:
+            h.close()
+
+    def test_voice_typing_can_be_cancelled(self):
+        h = Helper(voice=True)
+        try:
+            h.until("ready")
+            h.send(type="dictate")
+            h.until("dictation")
+            h.send(type="quiet")  # the pill's ✕
+            msg, seen = h.until("dictation", timeout=10)
+            while "level" in msg:
+                msg, more = h.until("dictation", timeout=10)
+                seen += more
+            self.assertEqual(msg["state"], "idle")
+            self.assertFalse(any(m["type"] == "dictated" for m in seen))
         finally:
             h.close()
 
@@ -300,6 +347,12 @@ class ContextTest(unittest.TestCase):
         self.assertNotIn("wpctl", tools)
         self.assertNotIn("memory.md", tools)
         self.assertIn("Bash(aiw remind:*)", tools)  # reminders always work
+        self.assertIn("Bash(aiw health:*)", tools)  # and the PC health check (it only looks)
+
+    def test_claude_knows_the_health_check(self):
+        prompt = self.ask("show your instructions")
+        self.assertIn("aiw health", prompt)
+        self.assertIn(os.path.join(self.h.home, ".local", "bin"), self.ask("your path").split(os.pathsep))
 
     def test_memory_is_read_and_forgotten(self):
         os.makedirs(os.path.join(self.h.home, "AI"), exist_ok=True)
@@ -313,3 +366,73 @@ class ContextTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class WakeListeningTest(unittest.TestCase):
+    """How "Hey Claude" is listened for (the real keyword spotter and Whisper are checked in CI)."""
+
+    def setUp(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location(
+            "aiw_assistant", os.path.join(os.path.dirname(__file__), "..", "app", "assistant", "assistant.py"))
+        self.a = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.a)
+
+    def test_noise_whisper_writes_is_left_out(self):
+        self.assertEqual(self.a.clean_heard(" [BLANK_AUDIO] "), "")
+        self.assertEqual(self.a.clean_heard("(music) سلام  دنیا [Silence]"), "سلام دنیا")
+        self.assertEqual(self.a.clean_heard("Open (the) downloads"), "Open (the) downloads")
+
+    def test_accents_whisper_writes_down(self):
+        for text in ("Hey Claude.", "Hi, cloud!", "Okay klod", "hey clod", "Hey, Claude, what time is it?"):
+            self.assertRegex(text, self.a.WAKE_PHRASE)
+        for text in ("Hey, how are you?", "a cloud in the sky", "Claude is nice", "okay, close it"):
+            self.assertNotRegex(text, self.a.WAKE_PHRASE)
+
+    def test_a_quiet_microphone_is_heard(self):
+        """Quiet speech (well under the old 0.01 loudness) after a quiet room still gets checked."""
+        import array
+        import math
+        import random
+        random.seed(1)
+        rate = 16000
+        room = [int(random.gauss(0, 12)) for _ in range(rate * 2)]                    # ~0.0004
+        words = [int(130 * math.sin(i / 7) + random.gauss(0, 12)) for i in range(rate)]  # ~0.003
+        audio = array.array("h", room + words + room)
+        tmp = tempfile.mkdtemp()
+        raw = os.path.join(tmp, "mic.raw")
+        with open(raw, "wb") as f:
+            f.write(audio.tobytes())
+        checked, woke = [], []
+        self.a.recorder = lambda: ["cat", raw]
+        self.a.heard_wake = lambda path, phrase, *_: checked.append(phrase) or True
+        self.a.send = lambda kind, **_: woke.append(kind)
+        wake = self.a.WakeWord(paused=lambda: False)
+        stop = self.a.threading.Event()
+        wake.stopping = stop
+        proc = self.a.subprocess.Popen(["cat", raw], stdout=self.a.subprocess.PIPE)
+        try:
+            wake._listen(proc)
+        finally:
+            proc.wait()
+            shutil.rmtree(tmp)
+        self.assertEqual(woke, ["wake"])
+        self.assertEqual(checked, [True])  # one short phrase: the keyword spotter and Whisper both look at it
+
+    def test_wake_words_become_word_pieces(self):
+        """Any wake word is turned into the keyword spotter's word pieces, merged in the vocabulary's order."""
+        tmp = tempfile.mkdtemp()
+        tokens = os.path.join(tmp, "tokens.txt")
+        vocab = ["<blk>", "<sos/eos>", "<unk>", "▁H", "▁HE", "LA", "DE", "▁C", "▁", "H", "E", "Y", "C", "L", "A", "U", "D"]
+        with open(tokens, "w", encoding="utf-8") as f:
+            f.writelines(f"{t} {i}\n" for i, t in enumerate(vocab))
+        try:
+            self.assertEqual(self.a.word_pieces("Hey Claude", tokens), "▁HE Y ▁C LA U DE")
+            self.assertIsNone(self.a.word_pieces("Jarvis", tokens))  # letters the vocabulary doesn't have
+        finally:
+            shutil.rmtree(tmp)
+        for word, (phrases, pattern) in self.a.WAKE_WORDS.items():
+            self.assertIn(word, self.a.CHOICES["wakeword"])
+            self.assertTrue(phrases)
+            self.assertRegex({"hey": "Hey, Claude!", "claude": "Claude?", "computer": "Computer.",
+                              "jarvis": "Jarvis"}[word], self.a.re.compile(pattern, self.a.re.I))

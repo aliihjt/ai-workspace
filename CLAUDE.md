@@ -31,6 +31,21 @@
   to Zorin's menu when the smart menu is off. Also: MacBar (top bar like macOS; own bar when Zorin's taskbar is at the
   bottom), AiIndicator ("AI" in the top bar), the welcome tour ($DATA/welcome-done), and Claude's freedom
   (access=smart|ask|full; full = --permission-mode bypassPermissions).
+  Voice typing (dictation.js, Windows+H, setting `dictation`): the assistant's "dictate" mode sends `dictated` text,
+  pasted with pasteText() in extras.js (clipboard + Ctrl+V by key position, so the Persian layout works; old clipboard
+  put back); Windows+H is freed from GNOME's minimize while on (super-h-was-minimize). PC health check:
+  app/assistant/health.py (`aiw health`, read-only, stdlib), always allowed for Claude (PC_HELP in the system prompt),
+  4lii's Taste action `health`, the "PC Health Check" menu entry (`aiw health ask`).
+  Mac style (owner's wish, dark): MacDock (dock.js; disables zorin-taskbar@zorinos.com while on, flag
+  $DATA/mac/taskbar-was-on) and the Mac look (WhiteSur-Dark release archive + WhiteSur cursors from GitHub, unpacked
+  only — never run their install.sh; GTK 4 styles extracted from the gresource to $DATA/mac/gtk4 and imported in
+  ~/.config/gtk-4.0/gtk.css; the old look saved in $DATA/mac/previous; `aiw undo` puts it all back).
+  Friendlier (owner's wish): presets Simple/Balanced/Everything (taste.js PRESETS, D-Bus Preset), example
+  questions + help line in the panel, one-time tips ($DATA/tips-seen).
+  extras.js (owner's wish): ControlCenter (Mac-style; shows GNOME's own quick toggles/sliders, opens instead of
+  quickSettings.menu via InjectionManager; maccc), ClipboardHistory (Windows+V, memory only; frees <Super>v from
+  toggle-message-tray, flag $DATA/super-v-was-notifications), AreaPicker (Windows+Shift+S › ~/AI/.screen/area.png ›
+  assistant 'area' context). Shortcuts live in the extension's schema (schemas/, compiled by install_extension).
   tools/desktop-test.sh tests it on a headless GNOME Shell and takes screenshots.
 - CI runs the whole setup on ubuntu-24.04; only `main` publishes
   releases/download/linux-latest/AI-Workspace.tar.gz, which installed PCs update from daily.

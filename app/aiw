@@ -92,6 +92,34 @@ case "$cmd" in
         done
         exec x-terminal-emulator -e "$LOCALBIN/claude"
         ;;
+    wake-test)
+        # is "Hey Claude" working? checks the files and settings, then listens and says what it heard
+        if [ "${2:-}" = window ]; then  # from 4lii's Taste: in a terminal window of its own
+            for t in gnome-terminal kgx ptyxis; do
+                if command -v "$t" >/dev/null; then
+                    exec "$t" --title='Test Hey Claude' -- "$LOCALBIN/aiw" wake-test
+                fi
+            done
+            exec x-terminal-emulator -e "$LOCALBIN/aiw" wake-test
+        fi
+        exec python3 "$APP/assistant/assistant.py" --wake-test
+        ;;
+    health)
+        # a quick, read-only check of this PC (memory, disk, heat, the NVIDIA driver...); Claude explains it
+        if [ "${1:-}" = ask ]; then  # the app menu: Claude in the desktop checks and explains it
+            gdbus call --session --dest org.aiworkspace.Claude --object-path /org/aiworkspace/Claude \
+                --method org.aiworkspace.Claude.Action health >/dev/null 2>&1 && exit 0
+            set -- window
+        fi
+        if [ "${1:-}" = window ]; then  # from 4lii's Taste or the menu: in a terminal window of its own
+            for t in gnome-terminal kgx ptyxis; do
+                if command -v "$t" >/dev/null; then
+                    exec "$t" --title='PC health check' -- bash -c "'$LOCALBIN/aiw' health; echo; read -rp 'Press Enter to close. ' _"
+                fi
+            done
+        fi
+        exec python3 "$APP/assistant/health.py" "$@"
+        ;;
     taste)
         # 4lii's Taste: the settings window (the extension's preferences)
         gnome-extensions prefs claude@aiworkspace 2>/dev/null || echo 'Log out and in once first.'
@@ -154,11 +182,12 @@ case "$cmd" in
         key="${1:-}"
         value="${2:-}"
         usage="Usage: aiw set KEY VALUE   (the same settings as the 4lii's Taste window)
-  enabled|hold|wake|autolisten|speak|screen|glow|selection|memory|aiindicator|files|history|search|rainbowmenus|rainbowwork|rainbowaccent|rainbowapps|macbar|smartmenu  on|off
+  enabled|hold|wake|autolisten|speak|screen|glow|selection|memory|aiindicator|files|history|search|rainbowmenus|rainbowwork|rainbowaccent|rainbowapps|macbar|smartmenu|maclook|macdock|maccc|clipboard|dictation  on|off
   rainbowmotion  gentle|lively|active   access  smart|ask|full (Claude's freedom)
-  holdtime  short|normal|long   voice|hearlang  auto|fa|en   hearing  accurate|fast   answers  short|detailed"
+  holdtime  short|normal|long   voice|hearlang  auto|fa|en   hearing  accurate|fast   answers  short|detailed
+  wakeword  hey|claude|computer|jarvis   wakesense  easy|normal|strict"
         case "$key" in
-            enabled | hold | wake | autolisten | speak | screen | glow | selection | memory | aiindicator | files | history | search | rainbowmenus | rainbowwork | rainbowaccent | rainbowapps | macbar | smartmenu)
+            enabled | hold | wake | autolisten | speak | screen | glow | selection | memory | aiindicator | files | history | search | rainbowmenus | rainbowwork | rainbowaccent | rainbowapps | macbar | smartmenu | maclook | macdock | maccc | clipboard | dictation)
                 [[ $value =~ ^(on|off)$ ]] ;;
             holdtime) [[ $value =~ ^(short|normal|long)$ ]] ;;
             voice | hearlang) [[ $value =~ ^(auto|fa|en)$ ]] ;;
@@ -166,11 +195,16 @@ case "$cmd" in
             access) [[ $value =~ ^(smart|ask|full)$ ]] ;;
             rainbowmotion) [[ $value =~ ^(gentle|lively|active)$ ]] ;;
             answers) [[ $value =~ ^(short|detailed)$ ]] ;;
+            wakeword) [[ $value =~ ^(hey|claude|computer|jarvis)$ ]] ;;
+            wakesense) [[ $value =~ ^(easy|normal|strict)$ ]] ;;
             *) false ;;
         esac || { echo "$usage"; exit 1; }
         set_setting "$key" "$value"
+        # the desktop applies it at once (Set); an older desktop only knows Restart
         gdbus call --session --dest org.aiworkspace.Claude --object-path /org/aiworkspace/Claude \
-            --method org.aiworkspace.Claude.Restart >/dev/null 2>&1
+            --method org.aiworkspace.Claude.Set "$key" "$value" >/dev/null 2>&1 ||
+            gdbus call --session --dest org.aiworkspace.Claude --object-path /org/aiworkspace/Claude \
+                --method org.aiworkspace.Claude.Restart >/dev/null 2>&1
         echo "$key: $value"
         ;;
     undo)
@@ -185,6 +219,8 @@ case "$cmd" in
         remove_extension
         for f in "$REMINDERS"/aiw-remind-*; do [ -f "$f" ] && remove_reminder "$(basename "$f")"; done
         rm -f "${XDG_DATA_HOME:-$HOME/.local/share}/nautilus/scripts/Ask Claude"
+        remove_mac_look  # the look from before and Zorin's taskbar come back
+        restore_shortcuts
         for v in gtk-3.0 gtk-4.0; do  # the rainbow in apps
             css="${XDG_CONFIG_HOME:-$HOME/.config}/$v/gtk.css"
             [ -f "$css" ] && sed -i "/AI Workspace rainbow/d" "$css"
@@ -209,6 +245,8 @@ aiw ask         ask Claude in this terminal
 aiw claude      open Claude in its own window
 aiw login       sign in to Claude          aiw welcome     the welcome tour again
 aiw taste       open 4lii's Taste (all settings)
+aiw wake-test   check that "Hey Claude" works: shows the microphone level and what it hears
+aiw health      a quick check of this PC: memory, disk, heat, the NVIDIA driver (only looks, changes nothing)
 aiw set KEY VALUE   change a 4lii's Taste setting (aiw set with nothing after it lists them)
 aiw remind --in 10m "text"  |  --at "17:30" "text"  |  --cancel ID      aiw reminders   list them
 aiw undo        remove AI Workspace from this PC (keeps your AI folder)

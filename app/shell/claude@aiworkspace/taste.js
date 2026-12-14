@@ -9,8 +9,9 @@ export const DEFAULTS = {
     enabled: 'on', hold: 'on', wake: 'on', speak: 'on', screen: 'on', glow: 'on', autolisten: 'on',
     selection: 'on', memory: 'on', files: 'on', history: 'on', search: 'on', aiindicator: 'on',
     rainbowmenus: 'on', rainbowwork: 'on', rainbowaccent: 'on', rainbowapps: 'on', macbar: 'on', smartmenu: 'on',
+    maclook: 'on', macdock: 'on', maccc: 'on', clipboard: 'on', dictation: 'on',
     holdtime: 'normal', voice: 'auto', answers: 'short', hearing: 'accurate', hearlang: 'auto', rainbowmotion: 'gentle',
-    access: 'smart',
+    access: 'smart', wakeword: 'hey', wakesense: 'normal',
 };
 
 export const CHOICES = {
@@ -21,17 +22,36 @@ export const CHOICES = {
     hearlang: [['auto', 'Automatic'], ['fa', 'Persian'], ['en', 'English']],
     rainbowmotion: [['gentle', 'Gentle'], ['lively', 'Lively'], ['active', 'Only when Claude works']],
     access: [['smart', 'Smart'], ['ask', 'Ask first'], ['full', 'Full access']],
+    wakeword: [['hey', 'Hey Claude'], ['claude', 'Claude'], ['computer', 'Computer'], ['jarvis', 'Jarvis']],
+    wakesense: [['easy', 'Easy'], ['normal', 'Normal'], ['strict', 'Strict']],
 };
 
 // The settings window: pages › groups › rows [key, title, subtitle]
 export const PAGES = [
+    {title: 'Simple', icon: 'emblem-default-symbolic', simple: true, groups: [
+        {title: 'Most used', rows: [
+            ['speak', 'Talk back', 'Claude says its answers out loud'],
+            ['wake', 'Wake word', 'Call Claude with your voice, without touching anything'],
+            ['wakeword', 'Say', 'Hey Claude, Claude, Computer or Jarvis'],
+            ['access', 'Claude’s freedom', 'Ask first: Claude asks before every change. Smart: everyday things without asking.'],
+            ['maclook', 'Mac look', 'A dark macOS-style look for apps, and the Mac cursor'],
+            ['macdock', 'Dock at the bottom', 'Your apps in a Mac dock. Zorin’s taskbar steps aside while it’s on.'],
+        ]},
+    ]},
     {title: 'Claude', icon: 'starred-symbolic', groups: [
         {title: 'Calling Claude', rows: [
             ['hold', 'Hold the Windows key', 'Hold it, then let go. A tap opens the menu; Windows+E and other shortcuts never open Claude.'],
             ['holdtime', 'Hold time'],
-            ['wake', 'Say “Hey Claude”', 'Heard on this PC only, nothing is sent'],
+            ['wake', 'Wake word', 'Heard on this PC only, nothing is sent'],
+            ['wakeword', 'Say', 'The word that calls Claude'],
+            ['wakesense', 'Sensitivity', 'Easy: wakes even when you say it quietly, sometimes by mistake. Strict: only when it’s clear.'],
             ['search', 'Search from the menu', '“Ask Claude: …” in the search results'],
             ['files', 'Right-click a file', 'Files › Scripts › Ask Claude'],
+        ]},
+        {title: 'Tools', rows: [
+            ['clipboard', 'Clipboard history', 'Windows+V: the last 30 things you copied. Forgotten when you lock or log out.'],
+            ['dictation', 'Voice typing',
+                'Windows+H: speak, and your words are typed where the cursor is, in any app. Heard on this PC only.'],
         ]},
         {title: 'Voice', rows: [
             ['autolisten', 'Listen when it opens'],
@@ -60,18 +80,49 @@ export const PAGES = [
             ['rainbowapps', 'In apps too', 'Apps pick it up the next time they open'],
             ['rainbowmotion', 'Motion'],
         ]},
+        {title: 'Mac style', rows: [
+            ['maclook', 'Mac look', 'A dark macOS-style look for apps, and the Mac cursor'],
+            ['macdock', 'Dock at the bottom', 'Right-click an app in the dock to keep it there or remove it'],
+            ['macbar', 'Top bar like macOS'],
+            ['maccc', 'Control Center like macOS', 'The top-right menu as Mac-style modules. More controls opens GNOME’s.'],
+        ]},
         {title: 'Look and panel', rows: [
             ['aiindicator', 'Show AI in the top bar'],
             ['smartmenu', 'Smart menu', 'Tap the Windows key. Off: the tap opens Zorin’s menu'],
-            ['macbar', 'Top bar like macOS'],
             ['history', 'Keep history', 'The last 30 questions and answers, between log-ins'],
         ]},
     ]},
 ];
 
+// one tap sets many options at once (the Simple page); voice and hold time stay as they are
+const PRESET_KEYS = ['hold', 'wake', 'speak', 'screen', 'selection', 'memory', 'files', 'search', 'history', 'autolisten',
+    'glow', 'rainbowmenus', 'rainbowwork', 'rainbowaccent', 'rainbowapps', 'rainbowmotion', 'aiindicator',
+    'smartmenu', 'macbar', 'maclook', 'macdock', 'answers', 'access'];
+export const PRESETS = {
+    simple: Object.fromEntries(PRESET_KEYS.map(k => [k, DEFAULTS[k]]).concat([
+        ['wake', 'off'], ['speak', 'off'], ['screen', 'off'], ['selection', 'off'], ['rainbowmenus', 'off'],
+        ['rainbowaccent', 'off'], ['rainbowapps', 'off'], ['access', 'ask']])),
+    balanced: Object.fromEntries(PRESET_KEYS.map(k => [k, DEFAULTS[k]])),
+    everything: Object.fromEntries(PRESET_KEYS.map(k => [k, k in CHOICES ? DEFAULTS[k] : 'on']).concat([
+        ['answers', 'detailed'], ['rainbowmotion', 'lively'], ['access', 'smart']])),
+};
+export const PRESET_NAMES = [['simple', 'Simple', 'The basics: hold the Windows key, type or talk, Claude asks first'],
+    ['balanced', 'Balanced', 'Recommended: voice, Hey Claude, the screen and a gentle rainbow'],
+    ['everything', 'Everything', 'Every feature on, livelier rainbow, longer answers']];
+
+// which preset the settings match now (null: your own mix)
+export function currentPreset(conf) {
+    for (const [name, preset] of Object.entries(PRESETS)) {
+        if (Object.entries(preset).every(([k, v]) => conf[k] === v)) return name;
+    }
+    return null;
+}
+
 // buttons in the settings window (run by the extension over D-Bus: Action)
 export const ACTIONS = [
     ['tour', 'Welcome tour', 'Show me around again'],
+    ['waketest', 'Test “Hey Claude”', 'Checks the microphone and shows what Claude hears'],
+    ['health', 'PC health check', 'Claude looks at memory, disk, heat and the NVIDIA driver, and says what to fix'],
     ['new', 'New conversation', 'Claude starts fresh'],
     ['clearhistory', 'Clear history', 'Remove old questions and answers from the panel'],
     ['forget', 'Forget what Claude remembers', 'Empties ~/AI/memory.md'],

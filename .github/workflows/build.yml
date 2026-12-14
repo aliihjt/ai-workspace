@@ -63,6 +63,12 @@ jobs:
             ~/.local/bin/aiw set wake off && grep -q "wake=off" ~/.config/aiworkspace/settings
             ~/.local/bin/aiw status | grep -q "Hey Claude: off"
             ~/.local/bin/aiw set wake on
+            # PC health check: runs on a real Ubuntu, only looks
+            ~/.local/bin/aiw health | tee health.txt
+            grep -q "PC health check" health.txt && grep -q "Memory:" health.txt
+            test -e ~/.local/share/applications/aiworkspace-health.desktop
+            ~/.local/bin/aiw set dictation off && grep -q "dictation=off" ~/.config/aiworkspace/settings
+            ~/.local/bin/aiw set dictation on
             gsettings get org.gnome.desktop.input-sources sources | grep -q "ir"
             test ! -e $d/update-log.txt || { echo "the daily update ran during setup"; cat $d/update-log.txt; exit 1; }
             # voice: the real speech engine hears a spoken English sentence
@@ -103,6 +109,18 @@ jobs:
             [ $heard_wake -ge 2 ] || AIW_DEBUG=1 python3 $a --wake /tmp/hey1.wav
             [ $heard_wake -ge 2 ]
             [ "$w0" = no ] && [ "$w00" = no ]
+            # the other wake words (chosen in the settings window): made into word pieces for the keyword
+            # spotter on the PC; they must match the hand-made Hey Claude list, and "Computer" must be heard
+            pieces=$(python3 $a --pieces "HEY CLAUDE"); echo "word pieces: $pieces"
+            grep -qx "$pieces @HEY_CLAUDE" "$d/app/assistant/wake-words.txt"
+            for w in CLAUDE COMPUTER JARVIS; do echo "word pieces for $w: $(python3 $a --pieces "$w")"; done
+            python3 $a --say "Computer" /tmp/computer.wav
+            python3 $a --say "Jarvis" /tmp/jarvis.wav
+            python3 $a --say "Claude" /tmp/claude.wav
+            wc=$(python3 $a --wake /tmp/computer.wav computer); wj=$(python3 $a --wake /tmp/jarvis.wav jarvis)
+            wl=$(python3 $a --wake /tmp/claude.wav claude); wn=$(python3 $a --wake /tmp/other.wav computer easy)
+            echo "wake words: computer $wc, jarvis $wj, claude $wl; other words with Computer on Easy: $wn"
+            [ "$wc" = yes ] && [ "$wn" = no ]
             # the daily update must not swap in the published version halfway through the tests (it runs at 13:00)
             systemctl --user stop aiworkspace-update.timer 2>/dev/null || true
             # Claude in the desktop: a real GNOME Shell, with a stand-in Claude (no account here)
