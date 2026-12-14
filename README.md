@@ -136,7 +136,7 @@ Reminders in a terminal: `aiw remind --in 10m "tea"`, `aiw remind --at "17:30" "
 | Holding the Windows key does nothing | Log out and in once after Setup. Still nothing: open the **Extensions** app and turn on **Claude**. |
 | A reminder didn't come | `aiw reminders` lists them. They need you to be logged in; a missed one shows after you log in. |
 | Search doesn't show Ask Claude | It shows in the Activities search. If Zorin's menu search doesn't list it, use the Activities search (Windows key + A) or hold the Windows key. |
-| "Hey Claude" doesn't work | Check that **Say "Hey Claude"** is on in 4lii's Taste and the microphone works. Say it clearly, then pause a moment. |
+| "Hey Claude" doesn't work | 4lii's Taste › **Test "Hey Claude"** (or type `aiw wake-test`). It checks everything, shows the microphone level, and tells you after each try whether it heard "Hey Claude". Say it, then pause a moment. |
 | Claude didn't hear me | Check the microphone in Settings › Sound › Input. Speak after the edges glow; it stops when you pause. |
 | Ctrl+Alt+A does nothing | Check Settings › Keyboard › Keyboard Shortcuts › Custom Shortcuts. |
 | Claude can't connect | Claude needs the same connection you use for claude.ai now. |

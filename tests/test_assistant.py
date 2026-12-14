@@ -2,6 +2,7 @@
 import json
 import os
 import queue
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -313,3 +314,50 @@ class ContextTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class WakeListeningTest(unittest.TestCase):
+    """How "Hey Claude" is listened for (the real keyword spotter and Whisper are checked in CI)."""
+
+    def setUp(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location(
+            "aiw_assistant", os.path.join(os.path.dirname(__file__), "..", "app", "assistant", "assistant.py"))
+        self.a = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.a)
+
+    def test_accents_whisper_writes_down(self):
+        for text in ("Hey Claude.", "Hi, cloud!", "Okay klod", "hey clod", "Hey, Claude, what time is it?"):
+            self.assertRegex(text, self.a.WAKE_PHRASE)
+        for text in ("Hey, how are you?", "a cloud in the sky", "Claude is nice", "okay, close it"):
+            self.assertNotRegex(text, self.a.WAKE_PHRASE)
+
+    def test_a_quiet_microphone_is_heard(self):
+        """Quiet speech (well under the old 0.01 loudness) after a quiet room still gets checked."""
+        import array
+        import math
+        import random
+        random.seed(1)
+        rate = 16000
+        room = [int(random.gauss(0, 12)) for _ in range(rate * 2)]                    # ~0.0004
+        words = [int(130 * math.sin(i / 7) + random.gauss(0, 12)) for i in range(rate)]  # ~0.003
+        audio = array.array("h", room + words + room)
+        tmp = tempfile.mkdtemp()
+        raw = os.path.join(tmp, "mic.raw")
+        with open(raw, "wb") as f:
+            f.write(audio.tobytes())
+        checked, woke = [], []
+        self.a.recorder = lambda: ["cat", raw]
+        self.a.heard_wake = lambda path, phrase: checked.append(phrase) or True
+        self.a.send = lambda kind, **_: woke.append(kind)
+        wake = self.a.WakeWord(paused=lambda: False)
+        stop = self.a.threading.Event()
+        wake.stopping = stop
+        proc = self.a.subprocess.Popen(["cat", raw], stdout=self.a.subprocess.PIPE)
+        try:
+            wake._listen(proc)
+        finally:
+            proc.wait()
+            shutil.rmtree(tmp)
+        self.assertEqual(woke, ["wake"])
+        self.assertEqual(checked, [True])  # one short phrase: the keyword spotter and Whisper both look at it

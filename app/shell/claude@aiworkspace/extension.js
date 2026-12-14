@@ -1368,6 +1368,7 @@ export default class ClaudeExtension extends Extension {
             clearhistory: () => this.clearHistory(),
             forget: () => this.forgetMemory(),
             update: () => this.runAiw(['update']),
+            waketest: () => this.runAiw(['wake-test', 'window']),
         };
         actions[name]?.();
     }

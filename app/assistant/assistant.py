@@ -18,6 +18,7 @@ It answers out loud when it was asked out loud (offline Piper voices, Persian an
 Settings (~/.config/aiworkspace/settings, "key=on|off"): speak, wake, screen. "aiw set KEY on|off" changes them.
 
 Also (CI uses these):  --transcribe FILE.wav   --say TEXT OUT.wav   --wake FILE.wav
+And `aiw wake-test`:   --wake-test
 """
 import array
 import json
@@ -679,13 +680,46 @@ def heard_wake_word(path):
     return "HEY_CLAUDE" in (r.stdout + r.stderr)
 
 
+# "Hey Claude" as Whisper writes it, for accents the keyword spotter misses ("hey clod", "hi cloud", "okay klod")
+WAKE_PHRASE = re.compile(r"\b(hey|hay|hei|hi|ok|okay)[\s,.!-]*(claude|claud|clode|clod|klod|cloud|clowd|claudia)\b",
+                         re.IGNORECASE)
+
+
+def heard_wake_phrase(path):
+    """The second check for a short phrase: Whisper (the fast model) writes it down; does it say "Hey Claude"?"""
+    try:
+        return bool(WAKE_PHRASE.search(transcribe(path, "fast", "en") or ""))
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def heard_wake(path, phrase):
+    """The keyword spotter first (quick); for a short phrase on its own, Whisper too (any accent)."""
+    return heard_wake_word(path) or (phrase and heard_wake_phrase(path))
+
+
+def save_wav(chunks):
+    fd, path = tempfile.mkstemp(prefix="aiw-wake-", suffix=".wav")
+    os.close(fd)
+    with wave.open(path, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(16000)
+        w.writeframes(b"".join(chunks))
+    return path
+
+
 class WakeWord:
     """Listens all the time (on this PC only) and says "wake" when it hears "Hey Claude"."""
-    CHUNK = 3200  # 100 ms
-    WINDOW = 22   # look at the last 2.2 s
+    CHUNK = 3200     # 100 ms
+    WINDOW = 22      # look at the last 2.2 s
+    PREROLL = 4      # keep 0.4 s from before the speech started
+    QUIET_END = 4    # 0.4 s of quiet ends a phrase
+    SHORT = 35       # a phrase up to 3.5 s may be "Hey Claude" on its own: Whisper checks it too
 
-    def __init__(self, paused):
+    def __init__(self, paused, report=None):
         self.paused = paused  # a function: True while listening, speaking or not wanted
+        self.report = report  # `aiw wake-test`: shows what it hears
         self.stopping = threading.Event()
 
     def available(self):
@@ -717,46 +751,110 @@ class WakeWord:
             if not self.stopping.is_set():
                 time.sleep(5)  # the microphone went away (unplugged, asleep): try again soon
 
+    def _check(self, chunks, phrase):
+        path = save_wav(chunks)
+        try:
+            return heard_wake(path, phrase)
+        finally:
+            os.unlink(path)
+
     def _listen(self, proc):
-        chunks = []
-        noise = []
-        active = since_check = 0
+        recent = []        # the last 2.2 s, always
+        phrase = []        # the words being said now
+        quiet = []         # loudness while nobody talks: the room's own noise, kept up to date
+        talking = False
+        silent = since_check = 0
         cooldown_until = 0.0
         while not self.stopping.is_set():
             chunk = proc.stdout.read(self.CHUNK)
             if not chunk:
                 return
-            chunks = (chunks + [chunk])[-self.WINDOW:]
             samples = array.array("h", chunk[: len(chunk) // 2 * 2])
             rms = math.sqrt(sum(x * x for x in samples) / max(1, len(samples))) / 32768.0
-            if len(noise) < 30:
-                noise.append(rms)
-            floor = sorted(noise)[len(noise) // 2]
-            if rms > max(0.01, floor * 3):
-                active = 8  # someone is talking: keep checking for 0.8 s after
-            elif active:
-                active -= 1
-            if not noise or active == 0 or self.paused() or time.time() < cooldown_until:
-                since_check = 0
+            # quiet microphones are common: listen for anything clearly louder than the room
+            floor = sorted(quiet)[len(quiet) // 5] if quiet else rms
+            loud = rms > max(0.0015, floor * 2.2)
+            if not loud:
+                quiet = (quiet + [rms])[-100:]
+            recent = (recent + [chunk])[-self.WINDOW:]
+            if self.report:
+                self.report("level", rms=rms, floor=floor, loud=loud)
+            if self.paused() or time.time() < cooldown_until:
+                talking, phrase, since_check = False, [], 0
                 continue
-            since_check += 1
-            if since_check < 6 or len(chunks) < 10:
+            if loud and not talking:
+                talking, silent, since_check = True, 0, 0
+                phrase = recent[-self.PREROLL:]
                 continue
-            since_check = 0
-            fd, path = tempfile.mkstemp(prefix="aiw-wake-", suffix=".wav")
-            os.close(fd)
-            try:
-                with wave.open(path, "wb") as w:
-                    w.setnchannels(1)
-                    w.setsampwidth(2)
-                    w.setframerate(16000)
-                    w.writeframes(b"".join(chunks))
-                if heard_wake_word(path) and not self.paused():
-                    cooldown_until = time.time() + 3
-                    chunks = []
-                    send("wake")
-            finally:
-                os.unlink(path)
+            if not talking:
+                continue
+            phrase.append(chunk)
+            silent = 0 if loud else silent + 1
+            heard = False
+            if silent >= self.QUIET_END:  # the phrase ended: check all of it
+                talking = False
+                if len(phrase) - silent >= 3:
+                    if self.report:
+                        self.report("checking", seconds=len(phrase) / 10)
+                    heard = self._check(phrase, len(phrase) <= self.SHORT)
+                    if self.report:
+                        self.report("result", heard=heard)
+                phrase = []
+            else:
+                since_check += 1
+                if since_check >= 6 and len(phrase) > self.SHORT:  # a long sentence: look at its last 2.2 s now and then
+                    since_check = 0
+                    heard = self._check(recent, False)
+                    if heard and self.report:
+                        self.report("result", heard=True)
+            if heard and not self.paused():
+                cooldown_until = time.time() + 3
+                talking, phrase, recent = False, [], []
+                send("wake")
+
+
+def wake_test():
+    """`aiw wake-test`: is everything there, how loud is the microphone, does it hear "Hey Claude"?"""
+    ok = lambda good, text: print(("  ✅ " if good else "  ❌ ") + text)
+    conf = settings()
+    print("Hey Claude test\n")
+    ok(conf["enabled"], "Claude in the desktop is on" if conf["enabled"] else "Claude in the desktop is off (4lii's Taste)")
+    ok(conf["wake"], "Say “Hey Claude” is on" if conf["wake"] else "Say “Hey Claude” is off: turn it on in 4lii's Taste")
+    ok(bool(wake_files()), "the Hey Claude files are there" if wake_files() else
+       "the Hey Claude files are missing: run  aiw update")
+    ok(bool(voice_files("fast")), "the hearing files are there" if voice_files("fast") else
+       "the hearing files are missing: run  aiw update")
+    ok(bool(recorder()), f"microphone recorder: {recorder()[0]}" if recorder() else "no microphone recorder found")
+    if not (wake_files() and recorder()):
+        return 1
+    print("\nNow say “Hey Claude” a few times, with a pause after each. Ctrl+C stops.\n")
+    state = {"peak": 0.0, "n": 0}
+
+    def report(kind, **info):
+        if kind == "level":
+            state["peak"] = max(state["peak"], info["rms"])
+            state["n"] += 1
+            if state["n"] % 3 == 0:
+                bar = "█" * min(40, int(state["peak"] * 400))
+                note = "  hearing you" if info["loud"] else ""
+                print(f"\r  microphone {bar:<40}{note:<14}", end="", flush=True)
+                state["peak"] = 0.0
+        elif kind == "checking":
+            print(f"\r  heard {info['seconds']:.1f} s of speech, checking…{' ' * 40}", end="", flush=True)
+        elif kind == "result":
+            print("\r  ✅ Heard “Hey Claude”!" + " " * 50 if info["heard"] else
+                  "\r  ❌ That wasn't “Hey Claude” (say it clearly, then pause)" + " " * 20)
+            if info["heard"]:
+                print("     The microphone and the wake word work.")
+
+    global send
+    send = lambda *a, **k: None  # noqa: E731 (no desktop to tell here)
+    wake = WakeWord(paused=lambda: False, report=report)
+    try:
+        wake._run(threading.Event())
+    except KeyboardInterrupt:
+        print("\n")
+    return 0
 
 
 def main():
@@ -766,8 +864,10 @@ def main():
     if len(sys.argv) == 4 and sys.argv[1] == "--say":
         sys.exit(0 if synthesize(sys.argv[2], sys.argv[3]) else 1)
     if len(sys.argv) == 3 and sys.argv[1] == "--wake":
-        print("yes" if heard_wake_word(sys.argv[2]) else "no")
+        print("yes" if heard_wake(sys.argv[2], True) else "no")
         return
+    if len(sys.argv) == 2 and sys.argv[1] == "--wake-test":
+        sys.exit(wake_test())
     conf = settings()
     claude = Claude()
     speaker = Speaker()
