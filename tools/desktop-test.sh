@@ -18,9 +18,15 @@ if [ -n "${AIW_TEST_DARK:-}" ]; then
 else
     gsettings reset org.gnome.desktop.interface color-scheme
 fi
+# a GNOME Shell from an earlier run must be gone first (it owns the org.gnome.Shell name until it exits)
+for _ in $(seq 1 30); do
+    gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus \
+        --method org.freedesktop.DBus.NameHasOwner org.gnome.Shell 2>/dev/null | grep -q true || break
+    sleep 1
+done
 gnome-shell --headless --wayland --no-x11 --virtual-monitor 1366x768 --unsafe-mode >"$shots/gnome-shell.log" 2>&1 &
 shell=$!
-trap 'kill $shell 2>/dev/null' EXIT
+trap 'kill $shell 2>/dev/null; wait $shell 2>/dev/null' EXIT
 
 ev() {
     gdbus call --session --dest org.gnome.Shell --object-path /org/gnome/Shell --method org.gnome.Shell.Eval "$1"
