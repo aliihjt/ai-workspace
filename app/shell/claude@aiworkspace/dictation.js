@@ -108,7 +108,8 @@ export class Dictation {
         const words = new St.BoxLayout({vertical: true, y_align: Clutter.ActorAlign.CENTER});
         this._label = new St.Label({style_class: 'aiw-dictation-text'});
         words.add_child(this._label);
-        words.add_child(new St.Label({style_class: 'aiw-dictation-hint', text: 'Windows+H to finish'}));
+        this._hint = new St.Label({style_class: 'aiw-dictation-hint', text: 'Windows+H to finish'});
+        words.add_child(this._hint);
         const meter = new St.Widget({style_class: 'aiw-dictation-meter', y_align: Clutter.ActorAlign.CENTER});
         this._level = new St.Widget({style_class: 'aiw-dictation-level', width: 4, height: 6});
         meter.add_child(this._level);
@@ -136,6 +137,7 @@ export class Dictation {
     _say(text) {
         if (!this._label) return;
         this._label.text = text;
+        this._hint.visible = this.state === 'starting' || this.state === 'listening';
         this._place();
     }
 
