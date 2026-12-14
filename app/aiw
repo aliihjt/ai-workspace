@@ -1,0 +1,99 @@
+#!/bin/bash
+# AI Workspace command. In a terminal:  aiw <command>   (the app menu entries use it too)
+HERE="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
+# shellcheck source=app/common.sh
+. "$HERE/common.sh"
+
+cmd="${1:-help}"
+shift
+wait_flag=0
+if [ "${1:-}" = '--wait' ]; then wait_flag=1; shift; fi
+
+pause() {
+    if [ $wait_flag = 1 ]; then read -rp 'Press Enter to close. ' _; fi
+}
+
+case "$cmd" in
+    status)
+        if [ -f "$APP/version.txt" ]; then echo "AI Workspace $(cat "$APP/version.txt")"; else echo 'AI Workspace (local copy)'; fi
+        if [ -x "$BIN/claude" ]; then echo "Claude Code $("$BIN/claude" --version 2>/dev/null)"; else echo 'Claude Code: not installed'; fi
+        if [ "$(systemctl --user is-enabled "$TIMER" 2>/dev/null)" = enabled ]; then echo 'Daily updates: on'; else echo 'Daily updates: off'; fi
+        if b=$(app_browser); then echo "Claude app: window ($b)"
+        elif command -v firefox >/dev/null; then echo 'Claude app: window (Firefox)'
+        else echo 'Claude app: web browser'; fi
+        if [ "$(gsettings get "$KEYS.custom-keybinding:$KEY_PATH" binding 2>/dev/null)" = "'<Control><Alt>a'" ]; then
+            echo 'Ctrl+Alt+A: on'
+        else
+            echo 'Ctrl+Alt+A: off'
+        fi
+        ;;
+    update)
+        mkdir -p "$DATA"
+        {
+            echo "== $(date '+%F %T')"
+            tgz="$DATA/update.tar.gz"
+            tmp="$DATA/update"
+            if download "$RELEASE_TGZ" "$tgz" && rm -rf "$tmp" && mkdir -p "$tmp" &&
+                tar -xzf "$tgz" -C "$tmp" && install_app_from "$tmp/AI-Workspace/app"; then
+                ok 'AI Workspace is up to date'
+            else
+                warn 'Could not get the newest AI Workspace.'
+            fi
+            rm -rf "$tgz" "$tmp"
+            install_claude_code
+        } 2>&1 | tee "$DATA/update-log.txt"
+        pause
+        ;;
+    ask)
+        init_ai_folder
+        cd "$AI" || exit 1
+        exec "$LOCALBIN/claude" "$@"
+        ;;
+    ask-window)
+        init_ai_folder
+        # GNOME starts it in the person's terminal app (Terminal=true in the .desktop file)
+        if [ -f "$APPS/aiworkspace-ask.desktop" ] && gio launch "$APPS/aiworkspace-ask.desktop" 2>/dev/null; then
+            exit 0
+        fi
+        for t in gnome-terminal kgx ptyxis x-terminal-emulator; do
+            command -v "$t" >/dev/null || continue
+            case "$t" in
+                gnome-terminal | kgx | ptyxis) exec "$t" --working-directory="$AI" -- "$LOCALBIN/aiw" ask ;;
+                *) cd "$AI" && exec "$t" -e "$LOCALBIN/aiw ask" ;;
+            esac
+        done
+        echo 'No terminal app found.'
+        exit 1
+        ;;
+    claude)
+        open_claude
+        ;;
+    undo)
+        if [ $wait_flag = 1 ]; then
+            read -rp 'Remove AI Workspace from this PC? (y/N) ' a
+            if [[ $a != [yY]* ]]; then exit 0; fi
+        fi
+        systemctl --user disable --now "$TIMER" >/dev/null 2>&1
+        rm -f "$UNITS/$TIMER" "$UNITS/aiworkspace-update.service"
+        systemctl --user daemon-reload 2>/dev/null
+        unset_hotkey
+        desk=$(desktop_dir)
+        rm -f "$desk/aiworkspace-ask.desktop" "$desk/aiworkspace-claude.desktop" "$APPS"/aiworkspace-*.desktop
+        update-desktop-database "$APPS" >/dev/null 2>&1
+        rm -f "$LOCALBIN/aiw" "$LOCALBIN/claude"
+        if [ -e "$LOCALBIN/claude.before-aiw" ]; then mv "$LOCALBIN/claude.before-aiw" "$LOCALBIN/claude"; fi
+        if [ -f "$HOME/.bashrc" ]; then sed -i "/$MARK\$/d" "$HOME/.bashrc"; fi
+        echo "AI Workspace is removed. Kept: your AI folder, Claude Code in $BIN, the Persian keyboard and Vazirmatn."
+        echo "To delete the rest too:  rm -rf $DATA"
+        pause
+        ;;
+    *)
+        cat <<'EOF'
+aiw status      which version you have, Claude Code's version, daily updates on or off
+aiw update      get the newest AI Workspace and Claude Code now
+aiw ask         ask Claude to do something on this PC (Ctrl+Alt+A opens it in a window)
+aiw claude      open Claude in its own window
+aiw undo        remove AI Workspace from this PC (keeps your AI folder)
+EOF
+        ;;
+esac

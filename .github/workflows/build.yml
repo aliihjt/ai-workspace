@@ -1,8 +1,8 @@
-name: AI Workspace for Windows
+name: AI Workspace for Zorin OS
 
-# Every push checks the scripts and runs the whole setup on a real Windows PC (GitHub's),
-# with pictures of its desktop. Pushes to main also publish AI-Workspace.zip
-# (releases/download/windows-latest/AI-Workspace.zip), which every installed PC updates from.
+# Every push checks the scripts and runs the whole setup on Ubuntu 24.04 (what Zorin OS 18 is built on).
+# Pushes to main also publish AI-Workspace.tar.gz
+# (releases/download/linux-latest/AI-Workspace.tar.gz), which every installed PC updates from.
 on:
   push:
     branches: ["**"]
@@ -17,94 +17,72 @@ concurrency:
 
 jobs:
   check:
-    runs-on: windows-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - name: Scripts parse and pass PSScriptAnalyzer (errors)
-        shell: powershell
-        run: |
-          $bad = 0
-          foreach ($f in Get-ChildItem app, tools -Filter *.ps1 -Recurse) {
-            $errs = $null
-            [System.Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$null, [ref]$errs) | Out-Null
-            if ($errs) { $errs | ForEach-Object { Write-Host "$($f.Name): $_" }; $bad++ }
-          }
-          Install-Module PSScriptAnalyzer -Force -Scope CurrentUser
-          $found = Invoke-ScriptAnalyzer -Path app -Recurse -Severity Error
-          $found | Format-Table -AutoSize | Out-String | Write-Host
-          if ($bad -or $found) { exit 1 }
+      - name: ShellCheck
+        run: shellcheck -x Setup.sh app/setup.sh app/aiw app/common.sh
       - name: Tests
-        run: python -m unittest discover -s tests -v
+        run: python3 -m unittest discover -s tests -v
 
   try-it:
     needs: check
-    runs-on: windows-latest
-    timeout-minutes: 45
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - name: Run the setup like a person would (Setup.bat)
-        shell: cmd
-        run: echo.| Setup.bat
-      - name: Check what it installed
-        shell: powershell
+      - name: GNOME settings (Zorin has them; the GitHub runner doesn't)
         run: |
-          $d = "$env:LOCALAPPDATA\AIWorkspace"
-          & "$d\bin\claude.exe" --version
-          if (-not $?) { exit 1 }
-          foreach ($p in "$d\app\aiw.ps1", "$HOME\AI\CLAUDE.md", "$HOME\AI\.claude\settings.json",
-                         "$([Environment]::GetFolderPath('Programs'))\AI Workspace\Ask Claude.lnk") {
-            if (-not (Test-Path $p)) { Write-Host "missing: $p"; exit 1 }
-          }
-          Get-ScheduledTask -TaskName 'AI Workspace update' | Format-List TaskName, State
-          powershell -NoProfile -ExecutionPolicy Bypass -File "$d\app\aiw.ps1" status
-          Get-Content "$d\setup-log.txt" -Tail 40
-      - name: Portable Git installs on a PC without Git
-        shell: powershell
+          sudo apt-get update -q
+          sudo apt-get install -y -q dconf-gsettings-backend dconf-cli gnome-settings-daemon-common \
+            gsettings-desktop-schemas xdg-user-dirs desktop-file-utils dbus-x11
+      - name: Run the setup like a person would (Setup.sh), then check it
         run: |
-          . "$env:LOCALAPPDATA\AIWorkspace\app\common.ps1"
-          $env:Path = ($env:Path -split ';' | Where-Object { $_ -and $_ -notmatch '\\Git\\' }) -join ';'
-          $Git = Join-Path $env:TEMP 'portable-git-test'
-          if (-not (Install-Git)) { exit 1 }
-          & "$Git\cmd\git.exe" --version
-          & "$Git\bin\bash.exe" -c 'echo bash works'
-          if ($LASTEXITCODE) { exit 1 }
-      - name: Pictures of the desktop
-        if: always()
-        shell: powershell
+          dbus-run-session -- bash -ec '
+            bash Setup.sh || echo "setup problems: $? (the daily timer needs a logged-in desktop)"
+            d=~/.local/share/aiworkspace
+            ~/.local/bin/claude --version
+            for p in $d/app/aiw ~/AI/CLAUDE.md ~/AI/.claude/settings.json \
+                     ~/.local/share/applications/aiworkspace-ask.desktop ~/Desktop/aiworkspace-ask.desktop \
+                     ~/.config/systemd/user/aiworkspace-update.timer ~/.local/share/fonts/vazirmatn/Vazirmatn-Regular.ttf; do
+              test -e "$p" || { echo "missing: $p"; exit 1; }
+            done
+            desktop-file-validate ~/.local/share/applications/aiworkspace-*.desktop
+            ~/.local/bin/aiw status | tee status.txt
+            grep -q "Ctrl+Alt+A: on" status.txt
+            gsettings get org.gnome.desktop.input-sources sources | grep -q "ir"
+            ~/.local/bin/aiw undo
+            test ! -e ~/.local/bin/aiw
+            test ! -e ~/Desktop/aiworkspace-ask.desktop
+            ~/.local/bin/aiw status 2>/dev/null && exit 1 || true
+            tail -30 $d/setup-log.txt
+          '
+
+      - name: The wget way works too (Zorin may have no curl)
         run: |
-          New-Item -ItemType Directory -Force shots | Out-Null
-          $aiw = "$env:LOCALAPPDATA\AIWorkspace\app\aiw.ps1"
-          & tools\screenshot.ps1 "$PWD\shots\1-desktop.png"
-          powershell -NoProfile -ExecutionPolicy Bypass -File $aiw ask-window
-          Start-Sleep 12
-          & tools\screenshot.ps1 "$PWD\shots\2-ask-claude.png"
-          powershell -NoProfile -ExecutionPolicy Bypass -File $aiw claude
-          Start-Sleep 15
-          & tools\screenshot.ps1 "$PWD\shots\3-claude.png"
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: screenshots
-          path: shots/
-          if-no-files-found: ignore
+          AIW_NO_CURL=1 bash -c '. app/common.sh; DATA=$(mktemp -d); t=$(latest_tag rastikerdar/vazirmatn); echo "tag $t"; test -n "$t"
+            download "https://github.com/rastikerdar/vazirmatn/releases/download/$t/vazirmatn-$t.zip" $DATA/v.zip; test -s $DATA/v.zip'
 
   publish:
     needs: try-it
     if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - name: Make AI-Workspace.zip
+      - name: Make AI-Workspace.tar.gz
         run: |
           echo "$(date -u +%Y-%m-%d) ($(git rev-parse --short HEAD))" > app/version.txt
-          zip -qr AI-Workspace.zip Setup.bat app README.md
-          unzip -l AI-Workspace.zip
+          mkdir AI-Workspace
+          cp -a Setup.sh app README.md AI-Workspace/
+          tar -czf AI-Workspace.tar.gz AI-Workspace
+          tar -tzvf AI-Workspace.tar.gz
       - uses: softprops/action-gh-release@v2
         with:
-          tag_name: windows-latest
-          name: AI Workspace for Windows (newest)
+          tag_name: linux-latest
+          name: AI Workspace for Zorin OS (newest)
           body: |
-            Download **AI-Workspace.zip**, unzip it, double-click **Setup.bat**.
+            In Terminal (Ctrl+Alt+T) paste:
+            `cd ~/Downloads && wget -O AI-Workspace.tar.gz https://github.com/aliihjt/ai-workspace/releases/download/linux-latest/AI-Workspace.tar.gz && tar -xzf AI-Workspace.tar.gz && bash AI-Workspace/Setup.sh`
             Installed PCs update themselves from here every day. Built from ${{ github.sha }}.
           make_latest: true
-          files: AI-Workspace.zip
+          files: AI-Workspace.tar.gz

@@ -1,0 +1,296 @@
+# AI Workspace for Zorin OS: shared by setup.sh and aiw (sourced, not run).
+# shellcheck shell=bash disable=SC2034  # the variables are used by the scripts that source it
+
+DATA="${XDG_DATA_HOME:-$HOME/.local/share}/aiworkspace"
+APP="$DATA/app"
+BIN="$DATA/bin"
+AI="$HOME/AI"
+LOCALBIN="$HOME/.local/bin"
+APPS="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
+UNITS="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
+FONTS="${XDG_DATA_HOME:-$HOME/.local/share}/fonts/vazirmatn"
+RELEASE_TGZ='https://github.com/aliihjt/ai-workspace/releases/download/linux-latest/AI-Workspace.tar.gz'
+TIMER='aiworkspace-update.timer'
+KEYS='org.gnome.settings-daemon.plugins.media-keys'
+KEY_PATH='/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/aiworkspace-ask/'
+MARK='# AI Workspace'
+
+step() { printf '\n\033[1;36m==> %s\033[0m\n' "$*"; }
+ok() { printf '    \033[32mOK: %s\033[0m\n' "$*"; }
+warn() { printf '    \033[33m%s\033[0m\n' "$*"; }
+
+desktop_dir() {
+    local d
+    d=$(xdg-user-dir DESKTOP 2>/dev/null)
+    if [ -z "$d" ] || [ "$d" = "$HOME" ]; then d="$HOME/Desktop"; fi
+    printf '%s\n' "$d"
+}
+
+# curl if it is there, otherwise wget (Zorin and Ubuntu always have wget, not always curl).
+# AIW_NO_CURL=1 tries the wget way (the tests use it).
+has_curl() { [ -z "${AIW_NO_CURL:-}" ] && command -v curl >/dev/null; }
+
+get() {  # url: prints the page
+    if has_curl; then curl -fsSL --connect-timeout 30 -A 'AIWorkspace-setup' "$1"
+    else wget -qO- --timeout=30 -U 'AIWorkspace-setup' "$1"; fi
+}
+
+# Shows progress, resumes a broken download and gives up on a stalled link instead of hanging.
+download() {  # url out
+    local try
+    rm -f "$2"
+    for try in 1 2 3 4 5; do
+        if has_curl; then
+            curl -fL --connect-timeout 30 --speed-limit 1024 --speed-time 60 -C - -A 'AIWorkspace-setup' \
+                --progress-bar -o "$2" "$1" && return 0
+        else
+            wget -q --show-progress --progress=bar:force:noscroll --timeout=60 -c -U 'AIWorkspace-setup' \
+                -O "$2" "$1" && return 0
+        fi
+        warn "Download stopped, trying again ($try/5)..."
+        sleep 3
+    done
+    return 1
+}
+
+# The tag GitHub's ".../releases/latest" page redirects to (no API call, so no rate limit)
+latest_tag() {  # owner/repo
+    local url tag
+    if has_curl; then
+        url=$(curl -fsSLI -o /dev/null -w '%{url_effective}' "https://github.com/$1/releases/latest" 2>/dev/null)
+    else
+        url=$(wget -q -S --max-redirect=0 -O /dev/null "https://github.com/$1/releases/latest" 2>&1 |
+            sed -n 's/^ *[Ll]ocation: *//p' | tr -d '\r' | tail -1)
+    fi
+    tag=${url##*/}
+    if [ -z "$url" ] || [ "$tag" = latest ]; then  # then GitHub's API (60 calls an hour per address)
+        tag=$(get "https://api.github.com/repos/$1/releases/latest" 2>/dev/null |
+            python3 -c 'import json, sys; print(json.load(sys.stdin)["tag_name"])' 2>/dev/null)
+    fi
+    [ -n "$tag" ] && printf '%s\n' "$tag"
+}
+
+# Swap a new copy of the app in with two renames: a script that is running keeps reading its old file.
+install_app_from() {  # folder that holds the new app/
+    rm -rf "$APP.new" "$APP.old"
+    cp -a "$1" "$APP.new" || return 1
+    chmod +x "$APP.new/aiw" "$APP.new/setup.sh"
+    if [ -d "$APP" ]; then mv "$APP" "$APP.old"; fi
+    mv "$APP.new" "$APP"
+    rm -rf "$APP.old"
+}
+
+# Claude Code ("Ask Claude") straight from the npm registry: no Node.js and no Google servers.
+# It updates with AI Workspace, not through its own updater (the claude wrapper turns that off).
+install_claude_code() {
+    local exe="$BIN/claude" v arch tgz tmp have
+    mkdir -p "$BIN"
+    v=$(get 'https://registry.npmjs.org/@anthropic-ai/claude-code/latest' |
+        python3 -c 'import json, sys; print(json.load(sys.stdin)["version"])' 2>/dev/null)
+    if [ -z "$v" ]; then
+        warn 'Could not reach the npm registry.'
+        [ -x "$exe" ]
+        return
+    fi
+    if [ -x "$exe" ]; then
+        have=$("$exe" --version 2>/dev/null)
+        if [[ $have == "$v"* ]]; then ok "Claude Code $v"; return 0; fi
+    fi
+    case "$(uname -m)" in
+        x86_64) arch=linux-x64 ;;
+        aarch64 | arm64) arch=linux-arm64 ;;
+        *) warn "Claude Code has no build for $(uname -m)."; return 1 ;;
+    esac
+    tgz="$DATA/claude-$v.tgz"
+    tmp="$DATA/claude-unpack"
+    echo "    Downloading Claude Code $v (about 100 MB)..."
+    if download "https://registry.npmjs.org/@anthropic-ai/claude-code-$arch/-/claude-code-$arch-$v.tgz" "$tgz" &&
+        rm -rf "$tmp" && mkdir -p "$tmp" && tar -xzf "$tgz" -C "$tmp" &&
+        cp "$tmp/package/claude" "$exe.new" && chmod +x "$exe.new" && mv -f "$exe.new" "$exe"; then
+        ok "Claude Code $v"
+        rm -rf "$tgz" "$tmp"
+        return 0
+    fi
+    warn 'Claude Code download failed.'
+    rm -rf "$tgz" "$tmp" "$exe.new"
+    [ -x "$exe" ]
+}
+
+# ~/.local/bin/claude and ~/.local/bin/aiw, and ~/.local/bin on PATH in new terminals
+install_commands() {
+    mkdir -p "$LOCALBIN"
+    local w="$LOCALBIN/claude"
+    if [ -e "$w" ] && ! grep -q "$MARK" "$w" 2>/dev/null; then
+        mv "$w" "$w.before-aiw"   # someone's own Claude Code: kept, and put back by "aiw undo"
+    fi
+    cat >"$w" <<EOF
+#!/bin/bash
+$MARK: Claude Code, kept up to date by AI Workspace (not by its own updater)
+export DISABLE_AUTOUPDATER=1
+exec "$BIN/claude" "\$@"
+EOF
+    chmod +x "$w"
+    ln -sfn "$APP/aiw" "$LOCALBIN/aiw"
+    touch "$HOME/.bashrc"
+    if ! grep -q "$MARK" "$HOME/.bashrc"; then
+        # shellcheck disable=SC2016  # written as is: .bashrc expands it
+        printf '\ncase ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) PATH="$HOME/.local/bin:$PATH" ;; esac  %s\n' \
+            "$MARK" >>"$HOME/.bashrc"
+    fi
+}
+
+# Claude's folder: its PC guide comes from the app, so it updates with the app
+init_ai_folder() {
+    mkdir -p "$AI/.claude"
+    if [ ! -f "$AI/CLAUDE.md" ]; then
+        printf '@%s\n\n# My own notes for Claude (add anything here)\n' "${APP/#$HOME/\~}/claude/CLAUDE.md" >"$AI/CLAUDE.md"
+    fi
+    if [ ! -f "$AI/.claude/settings.json" ]; then
+        cp "$APP/claude/.claude/settings.json" "$AI/.claude/settings.json"
+    fi
+}
+
+# A browser that can open Claude as its own app window (Chromium family), if there is one
+app_browser() {
+    local b
+    for b in chromium chromium-browser brave-browser microsoft-edge vivaldi google-chrome; do
+        if command -v "$b" >/dev/null; then printf '%s\n' "$b"; return 0; fi
+    done
+    return 1
+}
+
+# Firefox (Zorin's browser) has no app mode: a separate profile with its toolbars hidden does the same.
+firefox_profile() {
+    local p="$DATA/firefox-claude"
+    # Firefox from the Snap store can't open hidden folders in home
+    if readlink -f "$(command -v firefox)" | grep -q '^/snap/'; then p="$HOME/snap/firefox/common/aiworkspace-claude"; fi
+    mkdir -p "$p/chrome"
+    cat >"$p/user.js" <<'EOF'
+user_pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);
+user_pref("browser.shell.checkDefaultBrowser", false);
+user_pref("browser.startup.homepage", "https://claude.ai/new");
+user_pref("browser.aboutwelcome.enabled", false);
+user_pref("datareporting.policy.firstRunURL", "");
+EOF
+    cat >"$p/chrome/userChrome.css" <<'EOF'
+/* AI Workspace: Claude in its own window, without tabs or address bar */
+#TabsToolbar, #nav-bar, #PersonalToolbar, #sidebar-box, #sidebar-main { visibility: collapse !important; }
+EOF
+    printf '%s\n' "$p"
+}
+
+open_claude() {
+    local b
+    if b=$(app_browser); then
+        nohup "$b" --app=https://claude.ai/new --class=AIWorkspaceClaude >/dev/null 2>&1 &
+    elif command -v firefox >/dev/null; then
+        nohup firefox --no-remote --class AIWorkspaceClaude --name AIWorkspaceClaude \
+            --profile "$(firefox_profile)" https://claude.ai/new >/dev/null 2>&1 &
+    else
+        xdg-open https://claude.ai/new >/dev/null 2>&1 &
+    fi
+}
+
+write_desktop() {  # file name comment exec icon terminal [extra lines]
+    cat >"$1" <<EOF
+[Desktop Entry]
+Type=Application
+Name=$2
+Comment=$3
+Exec=$4
+Icon=$5
+Terminal=$6
+Path=$AI
+Categories=Utility;
+${7:-}
+EOF
+    chmod +x "$1"
+}
+
+# Ctrl+Alt+A: a GNOME custom shortcut (Zorin's desktop is GNOME)
+set_hotkey() {
+    local list k="$KEYS.custom-keybinding:$KEY_PATH"
+    list=$(gsettings get "$KEYS" custom-keybindings 2>/dev/null) || return 1
+    if [[ $list != *"$KEY_PATH"* ]]; then
+        if [[ $list == *'[]'* ]]; then list="['$KEY_PATH']"; else list="${list%]}, '$KEY_PATH']"; fi
+        gsettings set "$KEYS" custom-keybindings "$list" || return 1
+    fi
+    gsettings set "$k" name 'Ask Claude' &&
+        gsettings set "$k" command "$LOCALBIN/aiw ask-window" &&
+        gsettings set "$k" binding '<Control><Alt>a'
+}
+
+unset_hotkey() {
+    local list
+    list=$(gsettings get "$KEYS" custom-keybindings 2>/dev/null) || return 0
+    list=${list//", '$KEY_PATH'"/}
+    list=${list//"'$KEY_PATH', "/}
+    list=${list//"'$KEY_PATH'"/}
+    if [[ $list == *'[]'* ]]; then list='@as []'; fi
+    gsettings set "$KEYS" custom-keybindings "$list"
+    dconf reset -f "$KEY_PATH" 2>/dev/null
+    return 0
+}
+
+# Persian keyboard next to the one already there (switch with Super+Space)
+add_persian_keyboard() {
+    local src
+    src=$(gsettings get org.gnome.desktop.input-sources sources 2>/dev/null) || return 1
+    if [[ $src == *"'ir'"* ]]; then return 0; fi
+    if [[ $src == *'[]'* ]]; then src="[('xkb', 'us'), ('xkb', 'ir')]"; else src="${src%]}, ('xkb', 'ir')]"; fi
+    gsettings set org.gnome.desktop.input-sources sources "$src"
+}
+
+install_vazirmatn() {
+    if ls "$FONTS"/Vazirmatn-*.ttf >/dev/null 2>&1; then ok 'Vazirmatn'; return 0; fi
+    local tag zip="$DATA/vazirmatn.zip"
+    tag=$(latest_tag rastikerdar/vazirmatn) || { warn 'Could not reach GitHub for Vazirmatn.'; return 1; }
+    if download "https://github.com/rastikerdar/vazirmatn/releases/download/$tag/vazirmatn-$tag.zip" "$zip" &&
+        mkdir -p "$FONTS" &&
+        python3 - "$zip" "$FONTS" <<'EOF'
+import os, sys, zipfile
+with zipfile.ZipFile(sys.argv[1]) as z:
+    for n in z.namelist():
+        b = os.path.basename(n)
+        if "fonts/ttf/" in n and b.startswith("Vazirmatn-") and b.endswith(".ttf"):
+            with open(os.path.join(sys.argv[2], b), "wb") as f:
+                f.write(z.read(n))
+EOF
+    then
+        fc-cache -f "$FONTS" >/dev/null 2>&1
+        rm -f "$zip"
+        ok "Vazirmatn $tag"
+        return 0
+    fi
+    rm -f "$zip"
+    warn 'Vazirmatn could not be installed.'
+    return 1
+}
+
+# Daily at 13:00 and a few minutes after every log-in (a systemd user timer)
+install_timer() {
+    mkdir -p "$UNITS"
+    cat >"$UNITS/aiworkspace-update.service" <<EOF
+[Unit]
+Description=Keep AI Workspace and Claude Code up to date
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=$APP/aiw update
+EOF
+    cat >"$UNITS/$TIMER" <<EOF
+[Unit]
+Description=Check for AI Workspace updates every day and after log-in
+
+[Timer]
+OnCalendar=*-*-* 13:00
+OnStartupSec=3min
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+EOF
+    systemctl --user daemon-reload 2>/dev/null && systemctl --user enable --now "$TIMER" >/dev/null 2>&1
+}

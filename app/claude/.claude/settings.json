@@ -1,14 +1,23 @@
 {
   "permissions": {
     "allow": [
-      "Bash(winget search:*)",
-      "Bash(winget list:*)",
-      "Bash(netsh wlan show:*)"
+      "Bash(flatpak search:*)",
+      "Bash(apt search:*)",
+      "Bash(nmcli device wifi list:*)",
+      "Bash(gsettings get:*)",
+      "Bash(aiw status:*)"
     ],
     "deny": [
-      "Bash(diskpart:*)",
-      "Bash(format:*)",
-      "Bash(bcdedit:*)"
+      "Bash(sudo:*)",
+      "Bash(fdisk:*)",
+      "Bash(parted:*)",
+      "Bash(mkfs:*)",
+      "Bash(mkfs.ext4:*)",
+      "Bash(mkfs.vfat:*)",
+      "Bash(mkfs.ntfs:*)",
+      "Bash(dd:*)",
+      "Bash(wipefs:*)",
+      "Bash(ufw:*)"
     ]
   }
 }

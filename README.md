@@ -1,54 +1,45 @@
-# 🪟 AI Workspace for Windows
+# 🐧 AI Workspace for Zorin OS
 
-**AI Workspace** turns your Windows PC into a **Claude-first** computer:
+**AI Workspace** turns your Zorin OS PC into a **Claude-first** computer:
 
 - ✨ **Ask Claude** (**Ctrl+Alt+A**): tell Claude what to do on the PC, in Persian or English.
-  It can open apps, change settings, sort files, install apps and send files to your tablet.
-  **It asks before each change.**
-- 💬 **Claude app**: the official Claude app if Windows can install it, otherwise Claude in its own window.
-- 📱 **Fedora Pad is included**: your tablet and iPhone become keyboard, trackpad and second screen.
-- 🇮🇷 **Persian ready**: Persian keyboard and the Vazirmatn font.
-- 🔄 **Updates itself** every day and at every log-in. Claude Code updates with it.
-- ↩️ **Undo any time**: Start menu › AI Workspace › **Undo AI Workspace**.
+  It can open apps, change settings, sort files and install apps.
+  **It asks before each change**, and it never uses your password: when something needs it, Claude shows you the command to paste.
+- 💬 **Claude app**: Claude in its own window, without tabs or address bar.
+- 🇮🇷 **Persian ready**: Persian keyboard (switch with **Super+Space**) and the Vazirmatn font.
+- 🔄 **Updates itself** every day and after every log-in. Claude Code updates with it.
+- ↩️ **Undo any time**: app menu › **Undo AI Workspace**.
 
-It works on **Windows 10 and Windows 11**. You don't need an administrator password for most of it.
-
-> **Not sure which Windows you have?** Press **Win+R**, type `winver`, press **Enter**.
+It's made for **Zorin OS 18** (it also works on Ubuntu 24.04 and other GNOME desktops).
+It installs for your user only: **no password needed**.
 
 ---
 
 ## 🚀 Install
 
-### Step 1: Download 📥
-Download **[AI-Workspace.zip](https://github.com/aliihjt/ai-workspace/releases/download/windows-latest/AI-Workspace.zip)**.
+### Step 1: Open Terminal ⌨️
+Press **Ctrl+Alt+T**.
 
-✅ **Done when** `AI-Workspace.zip` is in your **Downloads** folder.
+✅ **Done when** a black window with a blinking cursor opens.
 
-### Step 2: Unzip 📂
-Right-click `AI-Workspace.zip` › **Extract All…** › **Extract**.
+### Step 2: Paste one line ▶️
+Copy this line, paste it into Terminal (**Ctrl+Shift+V**) and press **Enter**:
 
-✅ **Done when** a folder **AI-Workspace** opens and you see **Setup.bat** in it.
+```bash
+cd ~/Downloads && wget -O AI-Workspace.tar.gz https://github.com/aliihjt/ai-workspace/releases/download/linux-latest/AI-Workspace.tar.gz && tar -xzf AI-Workspace.tar.gz && bash AI-Workspace/Setup.sh
+```
 
-### Step 3: Run the setup ▶️
-Double-click **Setup.bat**.
-- If Windows says **"Windows protected your PC"**: click **More info** › **Run anyway**.
-- It takes about 10 minutes. Leave the black window open.
-- When Fedora Pad asks *"Add the Persian keyboard…? (Y/n)"*, press **Enter**.
-- If Windows asks *"Do you want to allow this app to make changes?"* (for Python), click **Yes**.
+It takes about 5 minutes. Leave the window open.
 
-✅ **Done when** the window says **All done** (green). Press any key to close it.
+✅ **Done when** the window says **All done** (green).
 
-### Step 4: Sign in to Claude 🔑
+### Step 3: Sign in to Claude 🔑
 1. Press **Ctrl+Alt+A** (or double-click **Ask Claude** on the Desktop).
+   If the Desktop asks, click **Allow Launching** once.
 2. Type `/login`, press **Enter**, and sign in with your Claude account in the browser that opens.
-3. Open **Claude** (Desktop or Start menu) and sign in there too.
+3. Open **Claude** (Desktop or app menu) and sign in there too.
 
 ✅ **Done when** you type *"open the Downloads folder"* in Ask Claude and the folder opens.
-
-### Step 5: The tablet 📱
-Plug in the tablet and tap **Allow** on it. Fedora Pad installs its app on the tablet.
-
-✅ **Done when** the Fedora Pad app opens on the tablet.
 
 ---
 
@@ -56,29 +47,32 @@ Plug in the tablet and tap **Allow** on it. Fedora Pad installs its app on the t
 | You want to… | Do this |
 |---|---|
 | Ask Claude to do something | **Ctrl+Alt+A**, then type |
-| Chat with Claude | **Claude** on the Desktop or in Start |
-| Update now | Start › AI Workspace › **AI Workspace update** |
-| See versions | in a terminal: `powershell -File $env:LOCALAPPDATA\AIWorkspace\app\aiw.ps1 status` |
-| Remove AI Workspace | Start › AI Workspace › **Undo AI Workspace** |
+| Chat with Claude | **Claude** on the Desktop or in the app menu |
+| Type in Persian | **Super+Space** switches the keyboard |
+| Update now | app menu › **AI Workspace update** |
+| See versions | in Terminal: `aiw status` |
+| Remove AI Workspace | app menu › **Undo AI Workspace** |
 
 ## 🛟 Problems
 | Problem | Fix |
 |---|---|
-| Setup says something "had problems" | Check the internet, then double-click **Setup.bat** again. It only redoes what's missing. |
-| Ctrl+Alt+A does nothing | Use **Ask Claude** on the Desktop. The key works only while that Start menu shortcut exists. |
+| Setup says something "had problems" | Check the internet, then run `bash ~/Downloads/AI-Workspace/Setup.sh` again. It only redoes what's missing. |
+| `aiw` or `claude`: "command not found" | Close Terminal and open it again (or log out and in once). |
+| Ctrl+Alt+A does nothing | Use **Ask Claude** on the Desktop, or check Settings › Keyboard › Keyboard Shortcuts › Custom Shortcuts. |
 | Claude can't connect | Claude needs the same connection you use for claude.ai now. |
-| What did Setup do? | `%LOCALAPPDATA%\AIWorkspace\setup-log.txt` |
+| What did Setup do? | `~/.local/share/aiworkspace/setup-log.txt` |
 
 ## 🔧 How it works
 | Part | Where |
 |---|---|
-| Setup | [`Setup.bat`](Setup.bat) › [`app/setup.ps1`](app/setup.ps1). Installs to `%LOCALAPPDATA%\AIWorkspace`. |
-| The `aiw` command | [`app/aiw.ps1`](app/aiw.ps1): status, update, ask, claude, undo |
-| Claude Code | Downloaded straight from the npm registry (no Node.js, no Google servers) into `%LOCALAPPDATA%\AIWorkspace\bin` |
-| What Claude knows about this PC | [`app/claude/CLAUDE.md`](app/claude/CLAUDE.md). Your `~\AI\CLAUDE.md` imports it, and you can add your own notes there. |
-| Fedora Pad | From [its own repo](https://github.com/aliihjt/Android-as-ubuntu-keyboard) (`windows\setup.ps1`) |
-| Build | Every push runs the full setup on a GitHub Windows PC, with pictures of the desktop (Actions › run › **screenshots**). `main` publishes `AI-Workspace.zip`. |
+| Setup | [`Setup.sh`](Setup.sh) › [`app/setup.sh`](app/setup.sh). Installs to `~/.local/share/aiworkspace`. |
+| The `aiw` command | [`app/aiw`](app/aiw): status, update, ask, claude, undo |
+| Claude Code | Downloaded straight from the npm registry (no Node.js, no Google servers) into `~/.local/share/aiworkspace/bin` |
+| What Claude knows about this PC | [`app/claude/CLAUDE.md`](app/claude/CLAUDE.md). Your `~/AI/CLAUDE.md` imports it, and you can add your own notes there. |
+| Claude window | A Chromium-type browser's app window if you have one, otherwise a separate Firefox profile with its toolbars hidden |
+| Daily updates | a systemd user timer, `aiworkspace-update.timer` |
+| Build | Every push runs the full setup on Ubuntu 24.04 (Zorin OS 18's base). `main` publishes `AI-Workspace.tar.gz`. |
 
-Checks: `python -m unittest discover -s tests`.
+Checks: `python3 -m unittest discover -s tests`.
 
-*The Linux version (a Fedora Silverblue image) was retired on 2026-12-04. It is still in this repo's history.*
+*Earlier versions: a Fedora Silverblue image (until 2026-12-04) and a Windows app (until 2026-12-14) are in this repo's history.*
