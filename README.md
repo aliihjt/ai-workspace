@@ -103,7 +103,7 @@ The options are in five groups that fold open:
 | | Remember me | Claude keeps your preferences and facts in `~/AI/memory.md` |
 | | Claude's freedom | **Smart**: everyday things, your files, Flathub apps without asking · **Ask first** · **Full access**: never asks (disks and sudo still blocked) |
 | | Answers | Short / Detailed |
-| **Rainbow · رنگین‌کمان** | Glowing edges on the panel | the coloured glow around the screen while the panel is open |
+| **Rainbow** | Glowing edges on the panel | the coloured glow around the screen while the panel is open |
 | | Menus and notifications | a moving rainbow edge on the system menu, top-bar menus, Zorin's menu and notifications |
 | | Screen edges while Claude works | a soft glow while Claude works with the panel closed, or a reminder rings |
 | | Buttons, switches and sliders | the accent colour becomes a moving rainbow in the system menus and Claude's panel |
