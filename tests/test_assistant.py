@@ -348,7 +348,7 @@ class WakeListeningTest(unittest.TestCase):
             f.write(audio.tobytes())
         checked, woke = [], []
         self.a.recorder = lambda: ["cat", raw]
-        self.a.heard_wake = lambda path, phrase: checked.append(phrase) or True
+        self.a.heard_wake = lambda path, phrase, *_: checked.append(phrase) or True
         self.a.send = lambda kind, **_: woke.append(kind)
         wake = self.a.WakeWord(paused=lambda: False)
         stop = self.a.threading.Event()
@@ -361,3 +361,21 @@ class WakeListeningTest(unittest.TestCase):
             shutil.rmtree(tmp)
         self.assertEqual(woke, ["wake"])
         self.assertEqual(checked, [True])  # one short phrase: the keyword spotter and Whisper both look at it
+
+    def test_wake_words_become_word_pieces(self):
+        """Any wake word is turned into the keyword spotter's word pieces, merged in the vocabulary's order."""
+        tmp = tempfile.mkdtemp()
+        tokens = os.path.join(tmp, "tokens.txt")
+        vocab = ["<blk>", "<sos/eos>", "<unk>", "▁H", "▁HE", "LA", "DE", "▁C", "▁", "H", "E", "Y", "C", "L", "A", "U", "D"]
+        with open(tokens, "w", encoding="utf-8") as f:
+            f.writelines(f"{t} {i}\n" for i, t in enumerate(vocab))
+        try:
+            self.assertEqual(self.a.word_pieces("Hey Claude", tokens), "▁HE Y ▁C LA U DE")
+            self.assertIsNone(self.a.word_pieces("Jarvis", tokens))  # letters the vocabulary doesn't have
+        finally:
+            shutil.rmtree(tmp)
+        for word, (phrases, pattern) in self.a.WAKE_WORDS.items():
+            self.assertIn(word, self.a.CHOICES["wakeword"])
+            self.assertTrue(phrases)
+            self.assertRegex({"hey": "Hey, Claude!", "claude": "Claude?", "computer": "Computer.",
+                              "jarvis": "Jarvis"}[word], self.a.re.compile(pattern, self.a.re.I))

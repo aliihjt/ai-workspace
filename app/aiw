@@ -168,7 +168,8 @@ case "$cmd" in
         usage="Usage: aiw set KEY VALUE   (the same settings as the 4lii's Taste window)
   enabled|hold|wake|autolisten|speak|screen|glow|selection|memory|aiindicator|files|history|search|rainbowmenus|rainbowwork|rainbowaccent|rainbowapps|macbar|smartmenu|maclook|macdock  on|off
   rainbowmotion  gentle|lively|active   access  smart|ask|full (Claude's freedom)
-  holdtime  short|normal|long   voice|hearlang  auto|fa|en   hearing  accurate|fast   answers  short|detailed"
+  holdtime  short|normal|long   voice|hearlang  auto|fa|en   hearing  accurate|fast   answers  short|detailed
+  wakeword  hey|claude|computer|jarvis   wakesense  easy|normal|strict"
         case "$key" in
             enabled | hold | wake | autolisten | speak | screen | glow | selection | memory | aiindicator | files | history | search | rainbowmenus | rainbowwork | rainbowaccent | rainbowapps | macbar | smartmenu | maclook | macdock)
                 [[ $value =~ ^(on|off)$ ]] ;;
@@ -178,6 +179,8 @@ case "$cmd" in
             access) [[ $value =~ ^(smart|ask|full)$ ]] ;;
             rainbowmotion) [[ $value =~ ^(gentle|lively|active)$ ]] ;;
             answers) [[ $value =~ ^(short|detailed)$ ]] ;;
+            wakeword) [[ $value =~ ^(hey|claude|computer|jarvis)$ ]] ;;
+            wakesense) [[ $value =~ ^(easy|normal|strict)$ ]] ;;
             *) false ;;
         esac || { echo "$usage"; exit 1; }
         set_setting "$key" "$value"

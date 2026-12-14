@@ -95,7 +95,9 @@ The options are in five groups that fold open:
 |---|---|---|
 | **Calling Claude** | Hold the Windows key | hold the key to call Claude |
 | | Hold time | Short / Normal / Long |
-| | Say "Hey Claude" | call Claude with your voice (the microphone listens on your PC; GNOME shows a mic icon) |
+| | Wake word | call Claude with your voice (the microphone listens on your PC; GNOME shows a mic icon) |
+| | Say | the word that calls Claude: **Hey Claude** / **Claude** / **Computer** / **Jarvis** |
+| | Sensitivity | **Easy** (wakes even when said quietly, sometimes by mistake) / **Normal** / **Strict** (only when it's clear) |
 | | Search from the menu | "Ask Claude: …" in the search results |
 | | Right-click a file | Files › right-click › Scripts › Ask Claude |
 | **Voice** | Listen when it opens | start listening right away, or wait for you to type |

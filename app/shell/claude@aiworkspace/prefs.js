@@ -179,6 +179,8 @@ export default class TastePreferences extends ExtensionPreferences {
         const conf = this._conf;
         const missing = {
             wake: this._flags.can_wake === false,
+            wakeword: this._flags.can_wake === false,
+            wakesense: this._flags.can_wake === false,
             speak: this._flags.can_speak === false,
             voice: this._flags.can_speak === false,
             autolisten: this._flags.voice === false,

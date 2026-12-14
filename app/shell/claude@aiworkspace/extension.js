@@ -1254,11 +1254,11 @@ export default class ClaudeExtension extends Extension {
             break;
         case 3:
             if (this._flags.wake === false || this.conf.wake !== 'on') {
-                this._setTour(3, '«Hey Claude» is off',
+                this._setTour(3, `«${this.wakeLabel()}» is off`,
                     'You can turn it on later in 4lii’s Taste › Calling Claude.', ['Next', next]);
                 break;
             }
-            this._setTour(3, 'Now say «Hey Claude» 👂',
+            this._setTour(3, `Now say «${this.wakeLabel()}» 👂`,
                 'Just say it, like you’d call a friend. The screen edges light up when I hear you.',
                 ['I said it, next', next], ['Skip', next]);
             break;
@@ -1287,7 +1287,7 @@ export default class ClaudeExtension extends Extension {
         }
         default:
             this._setTour(5, 'All set ✨',
-                'Hold the Windows key or say «Hey Claude» anytime. Everything else is in Settings › ' +
+                `Hold the Windows key or say «${this.wakeLabel()}» anytime. Everything else is in Settings › ` +
                 '4lii’s Taste.',
                 ['Start using Claude', () => this._endTour(true)]);
         }
@@ -1375,6 +1375,11 @@ export default class ClaudeExtension extends Extension {
 
     Flags() {
         return JSON.stringify(this._flags ?? {});
+    }
+
+    // the wake word as you say it (4lii's Taste › Wake word)
+    wakeLabel() {
+        return CHOICES.wakeword.find(([v]) => v === this.conf.wakeword)?.[1] ?? 'Hey Claude';
     }
 
     Preset(name) {
@@ -2285,7 +2290,7 @@ export default class ClaudeExtension extends Extension {
             if (this.conf.enabled !== 'on') break;
             if (this._tourOn && this._tourAt === 3) {
                 this._glow.setMode('speaking');
-                this._setTour(3, 'I heard you! ✓', 'From now on, say «Hey Claude» anytime.',
+                this._setTour(3, 'I heard you! ✓', `From now on, say «${this.wakeLabel()}» anytime.`,
                     ['Next', () => this._tourStep(4)]);
                 break;
             }

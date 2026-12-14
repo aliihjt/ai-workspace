@@ -11,7 +11,7 @@ export const DEFAULTS = {
     rainbowmenus: 'on', rainbowwork: 'on', rainbowaccent: 'on', rainbowapps: 'on', macbar: 'on', smartmenu: 'on',
     maclook: 'on', macdock: 'on',
     holdtime: 'normal', voice: 'auto', answers: 'short', hearing: 'accurate', hearlang: 'auto', rainbowmotion: 'gentle',
-    access: 'smart',
+    access: 'smart', wakeword: 'hey', wakesense: 'normal',
 };
 
 export const CHOICES = {
@@ -22,6 +22,8 @@ export const CHOICES = {
     hearlang: [['auto', 'Automatic'], ['fa', 'Persian'], ['en', 'English']],
     rainbowmotion: [['gentle', 'Gentle'], ['lively', 'Lively'], ['active', 'Only when Claude works']],
     access: [['smart', 'Smart'], ['ask', 'Ask first'], ['full', 'Full access']],
+    wakeword: [['hey', 'Hey Claude'], ['claude', 'Claude'], ['computer', 'Computer'], ['jarvis', 'Jarvis']],
+    wakesense: [['easy', 'Easy'], ['normal', 'Normal'], ['strict', 'Strict']],
 };
 
 // The settings window: pages › groups › rows [key, title, subtitle]
@@ -29,7 +31,8 @@ export const PAGES = [
     {title: 'Simple', icon: 'emblem-default-symbolic', simple: true, groups: [
         {title: 'Most used', rows: [
             ['speak', 'Talk back', 'Claude says its answers out loud'],
-            ['wake', 'Say “Hey Claude”', 'Call Claude with your voice, without touching anything'],
+            ['wake', 'Wake word', 'Call Claude with your voice, without touching anything'],
+            ['wakeword', 'Say', 'Hey Claude, Claude, Computer or Jarvis'],
             ['access', 'Claude’s freedom', 'Ask first: Claude asks before every change. Smart: everyday things without asking.'],
             ['maclook', 'Mac look', 'A dark macOS-style look for apps, and the Mac cursor'],
             ['macdock', 'Dock at the bottom', 'Your apps in a Mac dock. Zorin’s taskbar steps aside while it’s on.'],
@@ -39,7 +42,9 @@ export const PAGES = [
         {title: 'Calling Claude', rows: [
             ['hold', 'Hold the Windows key', 'Hold it, then let go. A tap opens the menu; Windows+E and other shortcuts never open Claude.'],
             ['holdtime', 'Hold time'],
-            ['wake', 'Say “Hey Claude”', 'Heard on this PC only, nothing is sent'],
+            ['wake', 'Wake word', 'Heard on this PC only, nothing is sent'],
+            ['wakeword', 'Say', 'The word that calls Claude'],
+            ['wakesense', 'Sensitivity', 'Easy: wakes even when you say it quietly, sometimes by mistake. Strict: only when it’s clear.'],
             ['search', 'Search from the menu', '“Ask Claude: …” in the search results'],
             ['files', 'Right-click a file', 'Files › Scripts › Ask Claude'],
         ]},

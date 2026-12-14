@@ -103,6 +103,18 @@ jobs:
             [ $heard_wake -ge 2 ] || AIW_DEBUG=1 python3 $a --wake /tmp/hey1.wav
             [ $heard_wake -ge 2 ]
             [ "$w0" = no ] && [ "$w00" = no ]
+            # the other wake words (4lii's Taste › Wake word): made into the spotter's word pieces on the PC;
+            # they must match the hand-made Hey Claude list, and "Computer" must be heard
+            pieces=$(python3 $a --pieces "HEY CLAUDE"); echo "word pieces: $pieces"
+            grep -qx "$pieces @HEY_CLAUDE" "$d/app/assistant/wake-words.txt"
+            for w in CLAUDE COMPUTER JARVIS; do echo "word pieces for $w: $(python3 $a --pieces "$w")"; done
+            python3 $a --say "Computer" /tmp/computer.wav
+            python3 $a --say "Jarvis" /tmp/jarvis.wav
+            python3 $a --say "Claude" /tmp/claude.wav
+            wc=$(python3 $a --wake /tmp/computer.wav computer); wj=$(python3 $a --wake /tmp/jarvis.wav jarvis)
+            wl=$(python3 $a --wake /tmp/claude.wav claude); wn=$(python3 $a --wake /tmp/other.wav computer easy)
+            echo "wake words: computer $wc, jarvis $wj, claude $wl; other words with Computer on Easy: $wn"
+            [ "$wc" = yes ] && [ "$wn" = no ]
             # the daily update must not swap in the published version halfway through the tests (it runs at 13:00)
             systemctl --user stop aiworkspace-update.timer 2>/dev/null || true
             # Claude in the desktop: a real GNOME Shell, with a stand-in Claude (no account here)

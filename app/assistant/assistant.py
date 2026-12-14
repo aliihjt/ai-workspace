@@ -59,7 +59,8 @@ _out_lock = threading.Lock()
 SWITCHES = ("enabled", "speak", "wake", "screen", "selection", "memory")
 CHOICES = {"voice": ("auto", "fa", "en"), "answers": ("short", "detailed"),
            "hearing": ("accurate", "fast"), "hearlang": ("auto", "fa", "en"),
-           "access": ("smart", "ask", "full")}
+           "access": ("smart", "ask", "full"), "wakeword": ("hey", "claude", "computer", "jarvis"),
+           "wakesense": ("normal", "easy", "strict")}
 MEMORY = os.path.join(AI, "memory.md")
 
 # Always allowed without asking: looking at files, and reminders (they change nothing that can't be undone)
@@ -662,40 +663,104 @@ def as_16k_mono(path):
     return new
 
 
-def heard_wake_word(path):
+# The wake words to choose from (4lii's Taste › Wake word): what the keyword spotter listens for, and what
+# Whisper may write down for it (any accent)
+WAKE_WORDS = {
+    "hey": (["HEY CLAUDE", "HI CLAUDE", "OK CLAUDE", "HEY CLOD", "HEY CLOUD"],
+            r"\b(hey|hay|hei|hi|ok|okay)[\s,.!-]*(claude|claud|clode|clod|klod|cloud|clowd|claudia)\b"),
+    "claude": (["CLAUDE", "CLOD", "HEY CLAUDE"], r"\b(claude|claud|clode|clod|klod)\b"),
+    "computer": (["COMPUTER", "HEY COMPUTER", "OK COMPUTER"], r"\bcomputers?\b"),
+    "jarvis": (["JARVIS", "HEY JARVIS", "JERVIS"], r"\b(jarvis|jervis|javis|jarvi)\b"),
+}
+# Sensitivity: keyword spotter threshold and boost, how much louder than the room speech must be, Whisper's check
+WAKE_SENSE = {
+    "easy": {"threshold": 0.08, "score": 2.0, "loud": 1.8, "whisper": True},
+    "normal": {"threshold": 0.15, "score": 1.5, "loud": 2.2, "whisper": True},
+    "strict": {"threshold": 0.3, "score": 1.0, "loud": 3.0, "whisper": False},
+}
+
+
+def word_pieces(text, tokens):
+    """Text in the keyword spotter's word pieces (its BPE vocabulary in tokens.txt, in merge order), like
+    sherpa-onnx's text2token: "HEY CLAUDE" -> "▁HE Y ▁C LA U DE"."""
+    rank = {}
+    with open(tokens, encoding="utf-8") as f:
+        for line in f:
+            parts = line.split()
+            if len(parts) == 2:
+                rank[parts[0]] = int(parts[1])
+    pieces = []
+    for word in text.upper().split():
+        symbols = list("▁" + word)
+        while len(symbols) > 1:
+            pairs = [(rank.get(a + b, 1 << 30), i) for i, (a, b) in enumerate(zip(symbols, symbols[1:]))]
+            best, i = min(pairs)
+            if best == 1 << 30:
+                break
+            symbols[i:i + 2] = [symbols[i] + symbols[i + 1]]
+        if any(s not in rank for s in symbols):
+            return None
+        pieces += symbols
+    return " ".join(pieces)
+
+
+def wake_keywords(word):
+    """The keywords file for this wake word (made once from tokens.txt; the old fixed file if that can't be done)."""
+    files = wake_files()
+    phrases = WAKE_WORDS.get(word, WAKE_WORDS["hey"])[0]
+    path = os.path.join(VOICE, "kws", f"keywords-{word}.txt")
+    try:
+        lines = [p for p in (word_pieces(ph, files["tokens"]) for ph in phrases) if p]
+        if lines:
+            text = "".join(f"{line} @WAKE\n" for line in lines)
+            if not os.path.exists(path) or open(path, encoding="utf-8").read() != text:
+                with open(path, "w", encoding="utf-8") as f:
+                    f.write(text)
+            return path
+    except OSError as e:
+        log("wake words:", e)
+    return files["keywords"]
+
+
+def heard_wake_word(path, word="hey", sense="normal"):
     files = wake_files()
     if not files:
         return False
+    tune = WAKE_SENSE.get(sense, WAKE_SENSE["normal"])
     audio = as_16k_mono(path)
     try:
         cmd = [files["bin"], "--encoder=" + files["encoder"], "--decoder=" + files["decoder"],
-               "--joiner=" + files["joiner"], "--tokens=" + files["tokens"], "--keywords-file=" + files["keywords"],
-               "--num-threads=1", "--max-active-paths=4", "--keywords-threshold=0.15", "--keywords-score=1.5", audio]
+               "--joiner=" + files["joiner"], "--tokens=" + files["tokens"], "--keywords-file=" + wake_keywords(word),
+               "--num-threads=1", "--max-active-paths=4", f"--keywords-threshold={tune['threshold']}",
+               f"--keywords-score={tune['score']}", audio]
         r = subprocess.run(cmd, capture_output=True, text=True, env=voice_env(), timeout=30)
     finally:
         if audio != path:
             os.unlink(audio)
     if os.environ.get("AIW_DEBUG"):
         log("keyword spotter:", r.returncode, (r.stdout + r.stderr)[-1500:])
-    return "HEY_CLAUDE" in (r.stdout + r.stderr)
+    out = r.stdout + r.stderr
+    return "@WAKE" in out or '"WAKE"' in out or "HEY_CLAUDE" in out
 
 
 # "Hey Claude" as Whisper writes it, for accents the keyword spotter misses ("hey clod", "hi cloud", "okay klod")
-WAKE_PHRASE = re.compile(r"\b(hey|hay|hei|hi|ok|okay)[\s,.!-]*(claude|claud|clode|clod|klod|cloud|clowd|claudia)\b",
-                         re.IGNORECASE)
+WAKE_PHRASE = re.compile(WAKE_WORDS["hey"][1], re.IGNORECASE)
 
 
-def heard_wake_phrase(path):
-    """The second check for a short phrase: Whisper (the fast model) writes it down; does it say "Hey Claude"?"""
+def heard_wake_phrase(path, word="hey"):
+    """The second check for a short phrase: Whisper (the fast model) writes it down; does it say the wake word?"""
+    pattern = re.compile(WAKE_WORDS.get(word, WAKE_WORDS["hey"])[1], re.IGNORECASE)
     try:
-        return bool(WAKE_PHRASE.search(transcribe(path, "fast", "en") or ""))
+        return bool(pattern.search(transcribe(path, "fast", "en") or ""))
     except (OSError, subprocess.SubprocessError):
         return False
 
 
-def heard_wake(path, phrase):
+def heard_wake(path, phrase, word="hey", sense="normal"):
     """The keyword spotter first (quick); for a short phrase on its own, Whisper too (any accent)."""
-    return heard_wake_word(path) or (phrase and heard_wake_phrase(path))
+    if heard_wake_word(path, word, sense):
+        return True
+    return bool(phrase and WAKE_SENSE.get(sense, WAKE_SENSE["normal"])["whisper"] and heard_wake_phrase(path, word))
 
 
 def save_wav(chunks):
@@ -717,9 +782,10 @@ class WakeWord:
     QUIET_END = 4    # 0.4 s of quiet ends a phrase
     SHORT = 35       # a phrase up to 3.5 s may be "Hey Claude" on its own: Whisper checks it too
 
-    def __init__(self, paused, report=None):
+    def __init__(self, paused, report=None, conf=None):
         self.paused = paused  # a function: True while listening, speaking or not wanted
         self.report = report  # `aiw wake-test`: shows what it hears
+        self.conf = conf if conf is not None else {}  # the settings (wake word, sensitivity), kept up to date
         self.stopping = threading.Event()
 
     def available(self):
@@ -754,7 +820,7 @@ class WakeWord:
     def _check(self, chunks, phrase):
         path = save_wav(chunks)
         try:
-            return heard_wake(path, phrase)
+            return heard_wake(path, phrase, self.conf.get("wakeword", "hey"), self.conf.get("wakesense", "normal"))
         finally:
             os.unlink(path)
 
@@ -773,7 +839,8 @@ class WakeWord:
             rms = math.sqrt(sum(x * x for x in samples) / max(1, len(samples))) / 32768.0
             # quiet microphones are common: listen for anything clearly louder than the room
             floor = sorted(quiet)[len(quiet) // 5] if quiet else rms
-            loud = rms > max(0.0015, floor * 2.2)
+            sense = WAKE_SENSE.get(self.conf.get("wakesense", "normal"), WAKE_SENSE["normal"])
+            loud = rms > max(0.0015, floor * sense["loud"])
             if not loud:
                 quiet = (quiet + [rms])[-100:]
             recent = (recent + [chunk])[-self.WINDOW:]
@@ -827,7 +894,9 @@ def wake_test():
     ok(bool(recorder()), f"microphone recorder: {recorder()[0]}" if recorder() else "no microphone recorder found")
     if not (wake_files() and recorder()):
         return 1
-    print("\nNow say “Hey Claude” a few times, with a pause after each. Ctrl+C stops.\n")
+    said = {"hey": "Hey Claude", "claude": "Claude", "computer": "Computer", "jarvis": "Jarvis"}[conf["wakeword"]]
+    print(f"  wake word: “{said}”, sensitivity: {conf['wakesense'].capitalize()} (change them in 4lii's Taste)")
+    print(f"\nNow say “{said}” a few times, with a pause after each. Ctrl+C stops.\n")
     state = {"peak": 0.0, "n": 0}
 
     def report(kind, **info):
@@ -842,14 +911,14 @@ def wake_test():
         elif kind == "checking":
             print(f"\r  heard {info['seconds']:.1f} s of speech, checking…{' ' * 40}", end="", flush=True)
         elif kind == "result":
-            print("\r  ✅ Heard “Hey Claude”!" + " " * 50 if info["heard"] else
-                  "\r  ❌ That wasn't “Hey Claude” (say it clearly, then pause)" + " " * 20)
+            print(f"\r  ✅ Heard “{said}”!" + " " * 50 if info["heard"] else
+                  f"\r  ❌ That wasn't “{said}” (say it clearly, then pause)" + " " * 20)
             if info["heard"]:
                 print("     The microphone and the wake word work.")
 
     global send
     send = lambda *a, **k: None  # noqa: E731 (no desktop to tell here)
-    wake = WakeWord(paused=lambda: False, report=report)
+    wake = WakeWord(paused=lambda: False, report=report, conf=conf)
     try:
         wake._run(threading.Event())
     except KeyboardInterrupt:
@@ -863,8 +932,11 @@ def main():
         return
     if len(sys.argv) == 4 and sys.argv[1] == "--say":
         sys.exit(0 if synthesize(sys.argv[2], sys.argv[3]) else 1)
-    if len(sys.argv) == 3 and sys.argv[1] == "--wake":
-        print("yes" if heard_wake(sys.argv[2], True) else "no")
+    if len(sys.argv) >= 3 and sys.argv[1] == "--wake":  # --wake FILE [hey|claude|computer|jarvis] [easy|normal|strict]
+        print("yes" if heard_wake(sys.argv[2], True, *sys.argv[3:5]) else "no")
+        return
+    if len(sys.argv) == 3 and sys.argv[1] == "--pieces":  # CI: the keyword spotter's word pieces for a text
+        print(word_pieces(sys.argv[2], wake_files()["tokens"]))
         return
     if len(sys.argv) == 2 and sys.argv[1] == "--wake-test":
         sys.exit(wake_test())
@@ -872,7 +944,7 @@ def main():
     claude = Claude()
     speaker = Speaker()
     listener = Listener(claude.ask, conf)
-    wake = WakeWord(paused=lambda: listener.busy() or speaker.busy())
+    wake = WakeWord(paused=lambda: listener.busy() or speaker.busy(), conf=conf)
 
     def apply(new):
         """Use the settings now; "4lii's Taste" sends "settings" after every change."""
