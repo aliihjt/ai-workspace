@@ -72,15 +72,15 @@ class Helper:
         with open(fake, "w") as f:
             f.write(f"#!/bin/sh\nexec {sys.executable} {FAKE} \"$@\"\n")
         os.chmod(fake, 0o755)
-        env = dict(os.environ, HOME=self.home, AIW_CLAUDE=fake, XDG_DATA_HOME=os.path.join(self.home, "data"))
+        env = dict(os.environ, HOME=self.home, AIW_CLAUDE=fake, XDG_DATA_HOME=os.path.join(self.home, "data"),
+                   XDG_CONFIG_HOME=os.path.join(self.home, ".config"))  # CI machines set their own
         if voice:
             env["AIW_RECORDER"] = fake_voice(self.home, extras)
             env["AIW_PLAYER"] = "true"
-            conf = os.path.join(self.home, "config", "aiworkspace")
+            conf = os.path.join(self.home, ".config", "aiworkspace")
             os.makedirs(conf)
             with open(os.path.join(conf, "settings"), "w") as f:
                 f.write(f"wake={'on' if wake else 'off'}\n")
-            env["XDG_CONFIG_HOME"] = os.path.join(self.home, "config")
         self.proc = subprocess.Popen([sys.executable, HELPER], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                      stderr=subprocess.DEVNULL, text=True, encoding="utf-8", env=env)
         self.q = queue.Queue()
@@ -229,7 +229,7 @@ class TalkBackTest(unittest.TestCase):
         try:
             ready, _ = h.until("ready")
             self.assertTrue(ready["wake"])
-            with open(os.path.join(h.home, "config", "aiworkspace", "settings"), "w") as f:
+            with open(os.path.join(h.home, ".config", "aiworkspace", "settings"), "w") as f:
                 f.write("enabled=on\nwake=off\nspeak=off\nvoice=en\nanswers=detailed\n")
             h.send(type="settings")
             again, _ = h.until("ready")
