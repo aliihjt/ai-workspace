@@ -354,6 +354,43 @@ class ContextTest(unittest.TestCase):
         self.assertIn("aiw health", prompt)
         self.assertIn(os.path.join(self.h.home, ".local", "bin"), self.ask("your path").split(os.pathsep))
 
+    def test_customize_asks_before_every_change(self):
+        """4lii's Taste › Customize your OS how you want: looking is free, every change asks, even with Full access."""
+        self.settings("access=full\n")
+        self.h.send(type="customize")
+        self.assertEqual(self.ask("make the text bigger"), "Customizing.")
+        tools = self.ask("which tools")
+        self.assertIn("Bash(gsettings get:*)", tools)
+        self.assertIn("Bash(aiw tweak list:*)", tools)
+        for change in ("aiw tweak set", "Write(~/**)", "Edit(~/**)", "wpctl", "gsettings set"):
+            self.assertNotIn(change, tools)
+        self.assertNotIn("bypassPermissions", self.ask("which mode"))
+        self.h.send(type="reset")  # New conversation: back to the person's own freedom setting
+        self.assertIn("bypassPermissions", self.ask("which mode"))
+        self.assertIn("Hello", self.ask("hi"))
+
+    def test_shared_memory_ai_bridge(self):
+        """AI Bridge (the memory all the person's AIs share): read and saved without asking, never deleted."""
+        tools = self.ask("which tools")
+        self.assertIn("mcp__claude_ai_AI_Bridge__bridge_context", tools)
+        self.assertIn("mcp__claude_ai_AI_Bridge__bridge_save", tools)
+        self.assertNotIn("bridge_delete", tools)
+        prompt = self.ask("your instructions")
+        self.assertIn("bridge_context", prompt)
+        self.assertIn('source "claude"', prompt)
+        self.assertEqual(self.ask("which are off"), "none")
+        # a name Claude Code uses that wasn't known: allowed now (no Allow question) and from the next start
+        self.assertEqual(self.ask("remember with the bridge"), "Remembered.")
+        with open(os.path.join(self.h.home, "data", "aiworkspace", "bridge-server")) as f:
+            self.assertEqual(f.read().strip(), "mcp__claude_ai_My_AI_Bridge")
+        self.h.send(type="reset")
+        self.assertIn("mcp__claude_ai_My_AI_Bridge__bridge_search", self.ask("which tools"))
+        # turned off in 4lii's Taste: not offered, not in the instructions, and not even asked for
+        self.settings("bridge=off\n")
+        self.assertNotIn("bridge_", self.ask("which tools"))
+        self.assertNotIn("bridge_context", self.ask("your instructions"))
+        self.assertIn("mcp__claude_ai_My_AI_Bridge", self.ask("which are off"))
+
     def test_memory_is_read_and_forgotten(self):
         os.makedirs(os.path.join(self.h.home, "AI"), exist_ok=True)
         with open(os.path.join(self.h.home, "AI", "memory.md"), "w") as f:
@@ -377,6 +414,14 @@ class WakeListeningTest(unittest.TestCase):
             "aiw_assistant", os.path.join(os.path.dirname(__file__), "..", "app", "assistant", "assistant.py"))
         self.a = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(self.a)
+
+    def test_a_change_is_asked_in_plain_words(self):
+        title, detail = self.a.describe_tool("Bash", {"command": "aiw tweak set org.gnome.desktop.interface "
+                                                      "text-scaling-factor 1.25 'Make the text bigger'"})
+        self.assertEqual(title, "Change: Make the text bigger")
+        self.assertEqual(detail, "org.gnome.desktop.interface text-scaling-factor → 1.25")
+        title, _ = self.a.describe_tool("Bash", {"command": "ls", "description": "List files"})
+        self.assertEqual(title, "List files")
 
     def test_noise_whisper_writes_is_left_out(self):
         self.assertEqual(self.a.clean_heard(" [BLANK_AUDIO] "), "")

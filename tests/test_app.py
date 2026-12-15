@@ -128,6 +128,73 @@ class ReminderTest(unittest.TestCase):
         self.assertNotEqual(self.aiw("remind", "--cancel", "../../etc")[0], 0)
 
 
+GSETTINGS = """#!/usr/bin/env python3
+# a stand-in gsettings: values in a JSON file (CI uses the real one)
+import json, os, sys
+db = os.environ["FAKE_GSETTINGS"]
+values = json.load(open(db)) if os.path.exists(db) else {"org.gnome.desktop.interface text-scaling-factor": "1.0"}
+cmd, schema, key = sys.argv[1], sys.argv[2], sys.argv[3]
+name = schema + " " + key
+if name not in values:
+    sys.exit("No such key")
+if cmd == "get":
+    print(values[name])
+elif cmd == "set":
+    if sys.argv[4] == "nonsense":
+        sys.exit("bad value")
+    values[name] = sys.argv[4]
+    json.dump(values, open(db, "w"))
+"""
+
+
+class TweakTest(unittest.TestCase):
+    """aiw tweak: what Claude changes in "Customize your OS how you want" can be undone."""
+
+    def setUp(self):
+        import tempfile
+        self.home = tempfile.mkdtemp()
+        fake = os.path.join(self.home, "fakebin")
+        os.makedirs(fake)
+        with open(os.path.join(fake, "gsettings"), "w") as f:
+            f.write(GSETTINGS)
+        os.chmod(os.path.join(fake, "gsettings"), 0o755)
+        self.env = dict(os.environ, HOME=self.home, XDG_DATA_HOME=os.path.join(self.home, "data"),
+                        XDG_CONFIG_HOME=os.path.join(self.home, "config"), PATH=fake + ":" + os.environ["PATH"],
+                        FAKE_GSETTINGS=os.path.join(self.home, "gsettings.json"))
+
+    def aiw(self, *args):
+        r = subprocess.run(["bash", os.path.join(APP, "aiw"), *args], capture_output=True, text=True, env=self.env)
+        return r.returncode, r.stdout + r.stderr
+
+    def value(self):
+        return subprocess.run(["gsettings", "get", "org.gnome.desktop.interface", "text-scaling-factor"],
+                              capture_output=True, text=True, env=self.env).stdout.strip()
+
+    def test_change_list_undo(self):
+        code, out = self.aiw("tweak", "set", "org.gnome.desktop.interface", "text-scaling-factor", "1.25", "Bigger text")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(self.value(), "1.25")
+        self.aiw("tweak", "set", "org.gnome.desktop.interface", "text-scaling-factor", "1.5", "Even bigger text")
+        code, out = self.aiw("tweak", "list")
+        self.assertLess(out.index("Even bigger text"), out.index("Bigger text"), "newest first")
+        self.assertIn("1.0 -> 1.25", out)
+        newest = re.search(r"(tweak-\d+)", out).group(1)
+        self.assertEqual(self.aiw("tweak", "undo", newest)[0], 0)
+        self.assertEqual(self.value(), "1.25")
+        self.assertEqual(self.aiw("tweak", "undo", "all")[0], 0)
+        self.assertEqual(self.value(), "1.0")
+        self.assertIn("No changes yet", self.aiw("tweak", "list")[1])
+
+    def test_mistakes_change_nothing(self):
+        code, out = self.aiw("tweak", "set", "org.gnome.desktop.interface", "no-such-key", "1", "x")
+        self.assertNotEqual(code, 0)
+        self.assertNotEqual(self.aiw("tweak", "set", "org.gnome.desktop.interface", "text-scaling-factor",
+                                     "nonsense", "x")[0], 0)
+        self.assertIn("No changes yet", self.aiw("tweak", "list")[1])
+        self.assertNotEqual(self.aiw("tweak", "undo", "../../etc/passwd")[0], 0)
+        self.assertNotEqual(self.aiw("tweak", "set", "only-two", "args")[0], 0)
+
+
 def read_abs(path):
     with open(path, encoding="utf-8") as f:
         return f.read()
@@ -199,7 +266,7 @@ class DesktopTest(unittest.TestCase):
         keys = re.search(r"const DEFAULTS = \{(.*?)\};", js, re.S).group(1)
         names = set(re.findall(r"(\w+): '", keys))
         self.assertEqual(names, {"enabled", "hold", "wake", "speak", "screen", "glow", "autolisten", "selection",
-                                 "memory", "access", "aiindicator", "files", "history", "search",
+                                 "memory", "bridge", "access", "aiindicator", "files", "history", "search",
                                  "holdtime", "voice", "answers", "hearing", "hearlang",
                                  "rainbowmenus", "rainbowwork", "rainbowmotion", "rainbowaccent", "rainbowapps",
                                  "macbar", "smartmenu", "maclook", "macdock", "wakeword", "wakesense",
@@ -209,7 +276,7 @@ class DesktopTest(unittest.TestCase):
         # every setting has a row in the window (the Claude switch is the header)
         pages = js[js.index("export const PAGES"):js.index("const PRESET_KEYS")]
         self.assertEqual(set(re.findall(r"\['(\w+)', '", pages)) | {"enabled"}, names)
-        for name in ("enabled", "speak", "wake", "screen", "voice", "answers", "selection", "memory", "access",
+        for name in ("enabled", "speak", "wake", "screen", "voice", "answers", "selection", "memory", "bridge", "access",
                      "hearing", "hearlang", "wakeword", "wakesense"):
             self.assertIn(f'"{name}"', py)
         self.assertIn("'aiworkspace', 'settings'", js)

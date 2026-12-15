@@ -69,6 +69,13 @@ jobs:
             test -e ~/.local/share/applications/aiworkspace-health.desktop
             ~/.local/bin/aiw set dictation off && grep -q "dictation=off" ~/.config/aiworkspace/settings
             ~/.local/bin/aiw set dictation on
+            # Customize your OS: a real GNOME setting changed, listed, and undone
+            before=$(gsettings get org.gnome.desktop.interface text-scaling-factor)
+            ~/.local/bin/aiw tweak set org.gnome.desktop.interface text-scaling-factor 1.25 "Make the text bigger"
+            test "$(gsettings get org.gnome.desktop.interface text-scaling-factor)" = 1.25
+            ~/.local/bin/aiw tweak list | grep -q "Make the text bigger"
+            ~/.local/bin/aiw tweak undo all
+            test "$(gsettings get org.gnome.desktop.interface text-scaling-factor)" = "$before"
             gsettings get org.gnome.desktop.input-sources sources | grep -q "ir"
             test ! -e $d/update-log.txt || { echo "the daily update ran during setup"; cat $d/update-log.txt; exit 1; }
             # voice: the real speech engine hears a spoken English sentence

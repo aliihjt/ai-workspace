@@ -120,6 +120,34 @@ case "$cmd" in
         fi
         exec python3 "$APP/assistant/health.py" "$@"
         ;;
+    tweak)
+        # "Customize your OS how you want": GNOME settings Claude changed, each one can be undone
+        #   aiw tweak set SCHEMA KEY VALUE "what it does"   |   aiw tweak list   |   aiw tweak undo ID|all
+        case "${1:-}" in
+            set)
+                [ $# -ge 4 ] || { echo 'Usage: aiw tweak set SCHEMA KEY VALUE "what it does"'; exit 1; }
+                tweak_set "$2" "$3" "$4" "${5:-}"
+                ;;
+            list)
+                found=0
+                while read -r id; do
+                    [ -n "$id" ] || continue
+                    found=1
+                    mapfile -t t <"$TWEAKS/$id"
+                    echo "$id   ${t[0]}   ${t[1]}   (${t[2]} ${t[3]}: ${t[4]} -> ${t[5]})"
+                done < <(tweak_ids)
+                [ $found = 1 ] || echo 'No changes yet.'
+                ;;
+            undo)
+                if [ "${2:-}" = all ]; then
+                    while read -r id; do [ -n "$id" ] && tweak_undo "$id"; done < <(tweak_ids)
+                else
+                    tweak_undo "${2:-}" || exit 1
+                fi
+                ;;
+            *) echo 'Usage: aiw tweak set SCHEMA KEY VALUE "what it does" | list | undo ID|all'; exit 1 ;;
+        esac
+        ;;
     taste)
         # 4lii's Taste: the settings window (the extension's preferences)
         gnome-extensions prefs claude@aiworkspace 2>/dev/null || echo 'Log out and in once first.'
@@ -182,12 +210,12 @@ case "$cmd" in
         key="${1:-}"
         value="${2:-}"
         usage="Usage: aiw set KEY VALUE   (the same settings as the 4lii's Taste window)
-  enabled|hold|wake|autolisten|speak|screen|glow|selection|memory|aiindicator|files|history|search|rainbowmenus|rainbowwork|rainbowaccent|rainbowapps|macbar|smartmenu|maclook|macdock|maccc|clipboard|dictation  on|off
+  enabled|hold|wake|autolisten|speak|screen|glow|selection|memory|bridge|aiindicator|files|history|search|rainbowmenus|rainbowwork|rainbowaccent|rainbowapps|macbar|smartmenu|maclook|macdock|maccc|clipboard|dictation  on|off
   rainbowmotion  gentle|lively|active   access  smart|ask|full (Claude's freedom)
   holdtime  short|normal|long   voice|hearlang  auto|fa|en   hearing  accurate|fast   answers  short|detailed
   wakeword  hey|claude|computer|jarvis   wakesense  easy|normal|strict"
         case "$key" in
-            enabled | hold | wake | autolisten | speak | screen | glow | selection | memory | aiindicator | files | history | search | rainbowmenus | rainbowwork | rainbowaccent | rainbowapps | macbar | smartmenu | maclook | macdock | maccc | clipboard | dictation)
+            enabled | hold | wake | autolisten | speak | screen | glow | selection | memory | bridge | aiindicator | files | history | search | rainbowmenus | rainbowwork | rainbowaccent | rainbowapps | macbar | smartmenu | maclook | macdock | maccc | clipboard | dictation)
                 [[ $value =~ ^(on|off)$ ]] ;;
             holdtime) [[ $value =~ ^(short|normal|long)$ ]] ;;
             voice | hearlang) [[ $value =~ ^(auto|fa|en)$ ]] ;;
@@ -246,6 +274,7 @@ aiw claude      open Claude in its own window
 aiw login       sign in to Claude          aiw welcome     the welcome tour again
 aiw taste       open 4lii's Taste (all settings)
 aiw wake-test   check that "Hey Claude" works: shows the microphone level and what it hears
+aiw tweak list  the changes Claude made in "Customize your OS how you want"; aiw tweak undo ID|all  undoes them
 aiw health      a quick check of this PC: memory, disk, heat, the NVIDIA driver (only looks, changes nothing)
 aiw set KEY VALUE   change a 4lii's Taste setting (aiw set with nothing after it lists them)
 aiw remind --in 10m "text"  |  --at "17:30" "text"  |  --cancel ID      aiw reminders   list them

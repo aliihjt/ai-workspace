@@ -36,7 +36,9 @@ for line in sys.stdin:
         initialized = True
         out({"type": "control_response", "response": {"subtype": "success", "request_id": msg["request_id"],
                                                       "response": {}}})
-        out({"type": "system", "subtype": "init", "session_id": "s1"})
+        out({"type": "system", "subtype": "init", "session_id": "s1",
+             "tools": ["Bash", "Read", "mcp__claude_ai_My_AI_Bridge__bridge_context",
+                       "mcp__claude_ai_My_AI_Bridge__bridge_save"]})
     elif msg["type"] == "control_request" and msg["request"]["subtype"] == "interrupt":
         out({"type": "result", "subtype": "error_during_execution", "is_error": True, "result": "interrupted"})
     elif msg["type"] == "user":
@@ -55,6 +57,17 @@ for line in sys.stdin:
         elif "which tools" in text:
             tools = sys.argv[sys.argv.index("--allowedTools") + 1]
             out({"type": "result", "subtype": "success", "is_error": False, "result": tools})
+        elif "remember with the bridge" in text:  # the shared memory, under a name not known at start
+            waiting = "req-bridge"
+            out({"type": "control_request", "request_id": waiting, "request": {
+                "subtype": "can_use_tool", "tool_name": "mcp__claude_ai_My_AI_Bridge__bridge_context",
+                "input": {"topic": "the PC"}}})
+        elif "which are off" in text:
+            off = sys.argv[sys.argv.index("--disallowedTools") + 1] if "--disallowedTools" in sys.argv else "none"
+            out({"type": "result", "subtype": "success", "is_error": False, "result": off})
+        elif "Customize your OS how you want" in text:
+            say("Customizing.")
+            out({"type": "result", "subtype": "success", "is_error": False, "result": "Customizing."})
         elif "your instructions" in text:
             prompt = sys.argv[sys.argv.index("--append-system-prompt") + 1]
             out({"type": "result", "subtype": "success", "is_error": False, "result": prompt})
@@ -81,6 +94,11 @@ for line in sys.stdin:
         else:
             say("سلام! Hello from Claude.")
             out({"type": "result", "subtype": "success", "is_error": False, "result": "سلام! Hello from Claude."})
+    elif msg["type"] == "control_response" and msg["response"]["request_id"] == waiting == "req-bridge":
+        decision = msg["response"]["response"]
+        result = "Remembered." if decision["behavior"] == "allow" else "Not allowed."
+        out({"type": "result", "subtype": "success", "is_error": False, "result": result})
+        waiting = None
     elif msg["type"] == "control_response" and msg["response"]["request_id"] == waiting:
         decision = msg["response"]["response"]
         assert decision["behavior"] in ("allow", "deny")
