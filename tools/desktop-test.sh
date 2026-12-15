@@ -434,14 +434,17 @@ ev "$ext.hide(); 'ok'" >/dev/null
 sleep 0.5
 
 # 23) voice first, like Siri: a rainbow wave while it listens, your words and a short answer; ⌨ to type
-ev "$ext.newConversation(); $ext._clearChips(); $ext.show(false); $ext._setTyping(false);
-    $ext._setState('listening'); $ext._wave.setLevel(0.7); 'ok'" >/dev/null
+ev "$ext.newConversation(); $ext._clearChips(); $ext.show(false); 'ok'" >/dev/null
+sleep 1.5  # the panel opens once the picture of the screen is taken
+ev "$ext._setTyping(false); $ext._setState('listening'); $ext._wave.setLevel(0.7); 'ok'" >/dev/null
 sleep 0.8
 [[ $(ev "$ext._voice.visible && !$ext._inputRow.visible") == *"'true'"* ]] || fail 'the voice-first panel did not show the wave'
 shot 32-voice-first.png
 ev "$ext._setState('idle'); $ext._newTurn('What time is it in Tehran?');
-    $ext._turn.a.text = 'It is 9:40 in the evening in Tehran.'; $ext._turn.a.show(); $ext._placeCard(); 'ok'" >/dev/null
+    $ext._turn.a.text = 'It is 9:40 in the evening in Tehran.'; $ext._turn.a.show(); $ext._syncExamples(); 'ok'" >/dev/null
 sleep 0.8
+[[ $(ev "$ext._voice.visible && $ext._turn.box.visible && $ext._thread.get_children().filter(c => c.visible).length === 1") == *"'true'"* ]] ||
+    fail 'voice mode did not show only the question and answer of now'
 shot 33-voice-answer.png
 ev "$ext._keyboardButton.emit('clicked', 1); 'ok'" >/dev/null
 sleep 0.5
