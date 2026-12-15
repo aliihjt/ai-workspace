@@ -266,7 +266,7 @@ class DesktopTest(unittest.TestCase):
         keys = re.search(r"const DEFAULTS = \{(.*?)\};", js, re.S).group(1)
         names = set(re.findall(r"(\w+): '", keys))
         self.assertEqual(names, {"enabled", "hold", "wake", "speak", "screen", "glow", "autolisten", "selection",
-                                 "memory", "access", "aiindicator", "files", "history", "search",
+                                 "memory", "bridge", "access", "aiindicator", "files", "history", "search",
                                  "holdtime", "voice", "answers", "hearing", "hearlang",
                                  "rainbowmenus", "rainbowwork", "rainbowmotion", "rainbowaccent", "rainbowapps",
                                  "macbar", "smartmenu", "maclook", "macdock", "wakeword", "wakesense",
@@ -276,7 +276,7 @@ class DesktopTest(unittest.TestCase):
         # every setting has a row in the window (the Claude switch is the header)
         pages = js[js.index("export const PAGES"):js.index("const PRESET_KEYS")]
         self.assertEqual(set(re.findall(r"\['(\w+)', '", pages)) | {"enabled"}, names)
-        for name in ("enabled", "speak", "wake", "screen", "voice", "answers", "selection", "memory", "access",
+        for name in ("enabled", "speak", "wake", "screen", "voice", "answers", "selection", "memory", "bridge", "access",
                      "hearing", "hearlang", "wakeword", "wakesense"):
             self.assertIn(f'"{name}"', py)
         self.assertIn("'aiworkspace', 'settings'", js)

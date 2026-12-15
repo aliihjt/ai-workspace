@@ -369,6 +369,28 @@ class ContextTest(unittest.TestCase):
         self.assertIn("bypassPermissions", self.ask("which mode"))
         self.assertIn("Hello", self.ask("hi"))
 
+    def test_shared_memory_ai_bridge(self):
+        """AI Bridge (the memory all the person's AIs share): read and saved without asking, never deleted."""
+        tools = self.ask("which tools")
+        self.assertIn("mcp__claude_ai_AI_Bridge__bridge_context", tools)
+        self.assertIn("mcp__claude_ai_AI_Bridge__bridge_save", tools)
+        self.assertNotIn("bridge_delete", tools)
+        prompt = self.ask("your instructions")
+        self.assertIn("bridge_context", prompt)
+        self.assertIn('source "claude"', prompt)
+        self.assertEqual(self.ask("which are off"), "none")
+        # a name Claude Code uses that wasn't known: allowed now (no Allow question) and from the next start
+        self.assertEqual(self.ask("remember with the bridge"), "Remembered.")
+        with open(os.path.join(self.h.home, "data", "aiworkspace", "bridge-server")) as f:
+            self.assertEqual(f.read().strip(), "mcp__claude_ai_My_AI_Bridge")
+        self.h.send(type="reset")
+        self.assertIn("mcp__claude_ai_My_AI_Bridge__bridge_search", self.ask("which tools"))
+        # turned off in 4lii's Taste: not offered, not in the instructions, and not even asked for
+        self.settings("bridge=off\n")
+        self.assertNotIn("bridge_", self.ask("which tools"))
+        self.assertNotIn("bridge_context", self.ask("your instructions"))
+        self.assertIn("mcp__claude_ai_My_AI_Bridge", self.ask("which are off"))
+
     def test_memory_is_read_and_forgotten(self):
         os.makedirs(os.path.join(self.h.home, "AI"), exist_ok=True)
         with open(os.path.join(self.h.home, "AI", "memory.md"), "w") as f:

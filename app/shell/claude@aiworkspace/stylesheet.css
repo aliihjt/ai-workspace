@@ -87,6 +87,17 @@
 .aiw-light .aiw-round:hover { background-color: rgba(0, 0, 0, 0.11); }
 .aiw-round.aiw-accent { color: #ffffff; }
 
+/* voice first, like Siri: what you said / "Listening…" above a rainbow wave */
+.aiw-voice { spacing: 6px; padding-top: 4px; }
+.aiw-voice-text { font-size: 15pt; font-weight: 600; padding: 4px 12px; }
+.aiw-voice-bar { spacing: 8px; }
+.aiw-round-space { width: 40px; height: 40px; }
+.aiw-wave { height: 64px; border-radius: 999px; padding: 0 18px; }
+.aiw-wave:hover, .aiw-wave:focus { background-color: rgba(255, 255, 255, 0.06); }
+.aiw-light .aiw-wave:hover, .aiw-light .aiw-wave:focus { background-color: rgba(0, 0, 0, 0.05); }
+.aiw-wave-bars { spacing: 5px; }
+.aiw-wave-bar { width: 6px; border-radius: 3px; }
+
 /* 4lii's Taste (the system menu) */
 .aiw-choice-value { font-weight: bold; }
 

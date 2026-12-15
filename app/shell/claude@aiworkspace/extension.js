@@ -143,6 +143,74 @@ class ClaudeSearchProvider {
     }
 }
 
+// ------------------------------------------------------------------ the Siri-style wave in the panel
+// Rainbow bars that follow your voice while Claude listens, shimmer while it thinks, and dance while it talks.
+class VoiceWave {
+    static BARS = 11;
+
+    constructor(onClick) {
+        this.actor = new St.Button({style_class: 'aiw-wave', can_focus: true, x_expand: true,
+            x_align: Clutter.ActorAlign.CENTER, accessible_name: 'Talk'});
+        const box = new St.BoxLayout({style_class: 'aiw-wave-bars', y_align: Clutter.ActorAlign.CENTER});
+        this._bars = [];
+        for (let i = 0; i < VoiceWave.BARS; i++) {
+            const bar = new St.Widget({style_class: 'aiw-wave-bar', y_align: Clutter.ActorAlign.CENTER, height: 6,
+                style: `background-color: ${rainbowAt(0.85 * i / (VoiceWave.BARS - 1), 0.6, 1.0)};`});
+            box.add_child(bar);
+            this._bars.push({actor: bar, height: 6});
+        }
+        this.actor.set_child(box);
+        this.actor.connect('clicked', () => onClick());
+        this.mode = 'idle';
+        this._level = 0;
+        this._t = 0;
+        this.actor.connect('destroy', () => this.stop());
+    }
+
+    setMode(mode) {
+        this.mode = mode;
+        if (mode !== 'listening') this._level = 0;
+    }
+
+    setLevel(value) {
+        this._level = Math.max(this._level * 0.6, value);
+    }
+
+    start() {
+        if (this._timer) return;
+        this._timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 40, () => {
+            this._tick();
+            return GLib.SOURCE_CONTINUE;
+        });
+    }
+
+    stop() {
+        if (this._timer) GLib.source_remove(this._timer);
+        this._timer = 0;
+    }
+
+    _tick() {
+        this._t += 0.04;
+        const t = this._t;
+        const n = VoiceWave.BARS;
+        this._level *= 0.92;
+        this._bars.forEach((bar, i) => {
+            const middle = Math.exp(-(((i - (n - 1) / 2) / (n / 3.2)) ** 2));  // taller in the middle
+            let target = 6;
+            if (this.mode === 'listening')
+                target = 6 + (6 + this._level * 46) * middle * (0.65 + 0.35 * Math.sin(t * 9 + i * 0.9));
+            else if (this.mode === 'thinking')
+                target = 6 + 16 * middle * (0.5 + 0.5 * Math.sin(t * 6 - i * 0.75));
+            else if (this.mode === 'speaking')
+                target = 6 + 34 * middle * (0.5 + 0.5 * Math.sin(t * 10 + i * 1.3)) * (0.55 + 0.45 * Math.sin(t * 3.1 + i));
+            else
+                target = 6 + 3 * middle * (0.5 + 0.5 * Math.sin(t * 2 + i * 0.6));
+            bar.height += (target - bar.height) * 0.35;
+            bar.actor.height = Math.round(bar.height);
+        });
+    }
+}
+
 // ------------------------------------------------------------------ the glow around the screen
 
 const EdgeGlow = GObject.registerClass(
@@ -695,7 +763,7 @@ class SmartMenu {
             this._grid(suggested);
         }
         this._section('Claude');
-        const chips = [['✨ Ask Claude', () => this._ext.show(false)],
+        const chips = [['✨ Ask Claude', () => this._ext.show(this._ext.voiceFirst())],
             ['👀 What’s on my screen?', () => this._ext.Ask('What is on my screen?')],
             ['🩺 Check my PC', () => this._ext.checkHealth()]];
         const reminders = this._ext.reminderCount();
@@ -799,7 +867,7 @@ class MacBar {
             b.set_style('padding: 0 12px; border-radius: 8px;');
             left.add_child(b.container);
         }
-        right.add_child(this._iconButton('aiw-claude', LOGO, () => this._ext.show(false)));
+        right.add_child(this._iconButton('aiw-claude', LOGO, () => this._ext.show(this._ext.voiceFirst())));
         right.add_child(this._iconButton('aiw-control', null, () => {
             Main.panel.statusArea.quickSettings?.menu.toggle();
         }, 'view-grid-symbolic'));
@@ -875,7 +943,7 @@ class MacBar {
             qs?.menu.open();
             this._ext.openTaste();
         });
-        menu.addAction('Ask Claude', () => this._ext.show(false));
+        menu.addAction('Ask Claude', () => this._ext.show(this._ext.voiceFirst()));
         menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
         menu.addAction('Sleep', () => spawn(['systemctl', 'suspend']));
         menu.addAction('Restart…', () => spawn(['gnome-session-quit', '--reboot']));
@@ -940,7 +1008,7 @@ class AiIndicator extends PanelMenu.Button {
         this.add_child(box);
         this.connect('button-press-event', () => {
             if (ext._visible) ext.hide();
-            else ext.show(false);
+            else ext.show(ext.voiceFirst());
             return Clutter.EVENT_STOP;
         });
         this._timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 80, () => {
@@ -1182,6 +1250,7 @@ export default class ClaudeExtension extends Extension {
         this._tourOn = true;
         this.show(false);
         this._inputRow.hide();
+        this._voice.hide();
         this._help.hide();
         this._examples.hide();
         this._scroll.hide();
@@ -1194,10 +1263,8 @@ export default class ClaudeExtension extends Extension {
         this._tourOn = false;
         this._stopTourPoll();
         this._tour.hide();
-        this._inputRow.show();
         this._help.show();
-        this._syncExamples();
-        this._scroll.visible = this._thread.get_n_children() > 0;
+        this._setTyping(this._typing);
         if (done) {
             try {
                 GLib.file_set_contents(WELCOME_DONE, `${GLib.DateTime.new_now_local().format_iso8601()}\n`);
@@ -1912,7 +1979,7 @@ export default class ClaudeExtension extends Extension {
         this._files = paths;
         this._showChip('files', `📄 ${paths.map(p => GLib.path_get_basename(p)).join(', ')}`);
         this._send({type: 'files', paths});
-        this.show(this._hasVoice() && this.conf.autolisten === 'on');
+        this.show(this.voiceFirst());
     }
 
     Welcome() {  // `aiw welcome`
@@ -1968,7 +2035,7 @@ export default class ClaudeExtension extends Extension {
         const holdMs = HOLD_TIMES[this.conf.holdtime] || HOLD_MS;
         if (this.conf.enabled === 'on' && this.conf.hold === 'on' && held >= holdMs) {
             this._smart?.close();
-            this.show(this._hasVoice() && this.conf.autolisten === 'on');
+            this.show(this.voiceFirst());
             return;
         }
         if (this._visible) {  // a tap while Claude is open just closes it
@@ -2037,16 +2104,31 @@ export default class ClaudeExtension extends Extension {
         this._syncWorkGlow();
     }
 
+    // calling Claude opens it listening (voice first, like Siri) when voice is installed and "Listen when it opens" is on
+    voiceFirst() {
+        return this._hasVoice() && this.conf.autolisten === 'on';
+    }
+
     _hasVoice() {
         return GLib.file_test(VOICE_BIN, GLib.FileTest.IS_EXECUTABLE);
     }
 
     // ---- the panel
     _buildUi() {
+        this._typing = true;  // the keyboard until the panel opens (voice first when called with the voice)
         this._root = new St.Widget({reactive: true, visible: false, can_focus: true});
         this._root.connect('key-press-event', (_a, event) => {
             if (event.get_key_symbol() === Clutter.KEY_Escape) {
                 this.hide();
+                return Clutter.EVENT_STOP;
+            }
+            // voice mode: start typing and the keyboard takes over, with what you typed
+            const ch = event.get_key_unicode();
+            if (!this._typing && !this._tourOn && ch && ch.length === 1 && ch >= ' ' &&
+                !(event.get_state() & (Clutter.ModifierType.CONTROL_MASK | Clutter.ModifierType.MOD1_MASK))) {
+                this._setTyping(true);
+                this._entry.set_text(ch.trim() ? ch : '');
+                this._entry.clutter_text.set_cursor_position(-1);
                 return Clutter.EVENT_STOP;
             }
             return Clutter.EVENT_PROPAGATE;
@@ -2144,6 +2226,25 @@ export default class ClaudeExtension extends Extension {
         this._examples.add_child(grid);
         this._card.add_child(this._examples);
 
+        // voice first, like Siri: a wave that follows your voice; your words appear once you've finished talking.
+        // ⌨ (or just typing) switches to the keyboard.
+        this._voice = new St.BoxLayout({style_class: 'aiw-voice', vertical: true, visible: false});
+        this._voiceText = new St.Label({style_class: 'aiw-voice-text', x_align: Clutter.ActorAlign.CENTER});
+        this._wrap(this._voiceText);
+        this._voiceText.clutter_text.set_line_alignment(Pango.Alignment.CENTER);
+        this._voice.add_child(this._voiceText);
+        const voiceBar = new St.BoxLayout({style_class: 'aiw-voice-bar'});
+        this._keyboardButton = new St.Button({style_class: 'aiw-round', can_focus: true, accessible_name: 'Type',
+            child: new St.Icon({icon_name: 'input-keyboard-symbolic', icon_size: 18}), y_align: Clutter.ActorAlign.CENTER});
+        this._keyboardButton.connect('clicked', () => this._setTyping(true));
+        this._wave = new VoiceWave(() => this._waveClicked());
+        const balance = new St.Widget({style_class: 'aiw-round-space'});  // keeps the wave in the middle
+        voiceBar.add_child(this._keyboardButton);
+        voiceBar.add_child(this._wave.actor);
+        voiceBar.add_child(balance);
+        this._voice.add_child(voiceBar);
+        this._card.add_child(this._voice);
+
         const row = new St.BoxLayout({style_class: 'aiw-input-row'});
         this._inputRow = row;
         const logo = new St.Icon({style_class: 'aiw-logo', icon_size: 26, y_align: Clutter.ActorAlign.CENTER,
@@ -2239,6 +2340,59 @@ export default class ClaudeExtension extends Extension {
         }
     }
 
+    // voice mode (the wave) or the keyboard (text box); voice first when Claude is called with the voice on
+    _setTyping(on) {
+        if (!this._voice) return;
+        if (on && !this._typing && this._state === 'listening') this._send({type: 'quiet'});
+        this._typing = on;
+        if (!this._tourOn) {
+            this._inputRow.visible = on;
+            this._voice.visible = !on;
+            this._help.text = on ? 'Enter to send   ·   🎙 to talk   ·   Esc to close'
+                : 'Tap the wave to talk   ·   ⌨ or just start typing   ·   Esc to close';
+        }
+        if (on) this._entry.grab_key_focus();
+        else this._root.grab_key_focus();
+        this._compact();
+        this._syncVoice();
+        this._syncExamples();
+        this._placeCard();
+    }
+
+    // in voice mode only the question and answer of now show, like Siri; the keyboard shows the conversation
+    _compact() {
+        if (!this._thread) return;
+        let shown = 0;
+        for (const child of this._thread.get_children()) {
+            child.visible = this._typing || child === this._turn?.box;
+            if (child.visible) shown++;
+        }
+        if (!this._tourOn) this._scroll.visible = shown > 0;
+    }
+
+    _syncVoice() {
+        if (!this._voiceText) return;
+        const words = {
+            listening: 'Listening…',
+            transcribing: 'One moment…',
+            thinking: '',
+            working: '',
+        };
+        let text = words[this._state] ?? '';
+        if (!text && ['idle', 'ready', undefined].includes(this._state) && !this._turn)
+            text = this._hasVoice() ? 'What can I do for you?' : 'Voice is not installed: press ⌨ to type.';
+        this._voiceText.text = text;
+        this._voiceText.visible = !!text;
+        this._wave.setMode(this._speaking ? 'speaking' : this._state === 'listening' ? 'listening'
+            : ['transcribing', 'thinking', 'working'].includes(this._state) ? 'thinking' : 'idle');
+    }
+
+    _waveClicked() {
+        if (this._state === 'listening') this._send({type: 'stop'});
+        else if (this._speaking) this._send({type: 'quiet'});
+        else if (!['thinking', 'working', 'transcribing'].includes(this._state)) this._listen();
+    }
+
     _micClicked() {
         const text = this._entry.get_text().trim();
         if (text) this._ask(text);
@@ -2303,6 +2457,7 @@ export default class ClaudeExtension extends Extension {
 
     _reveal(listen) {
         if (!this._root) return;
+        const opening = !this._visible;
         if (!this._visible) {
             this._grabSelection();
             this._syncExamples();
@@ -2318,9 +2473,13 @@ export default class ClaudeExtension extends Extension {
             this._backdrop.opacity = 0;
             this._backdrop.ease({opacity: 255, duration: 200, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
         }
-        this._entry.grab_key_focus();
+        // called with the voice: the wave; asked with words (search, a menu, a file): the keyboard
+        if (opening && !this._tourOn) this._setTyping(!(listen && this._hasVoice()));
+        else if (this._typing) this._entry.grab_key_focus();
+        else this._root.grab_key_focus();
         if (this._pendingApproval) this._showApproval(this._pendingApproval);
         if (listen && this._state !== 'thinking' && this._state !== 'working') this._listen();
+        this._wave.start();
         this._dbus?.emit_property_changed('Visible', GLib.Variant.new_boolean(true));
         this._syncWorkGlow();
         this._startPanelAccents();
@@ -2338,6 +2497,7 @@ export default class ClaudeExtension extends Extension {
             onComplete: () => {
                 if (this._visible) return;
                 this._glow.stop();
+                this._wave.stop();
                 this._root.hide();
             },
         });
@@ -2351,6 +2511,7 @@ export default class ClaudeExtension extends Extension {
             this._setActivity('Voice is not installed: type your question.');
             return;
         }
+        if (this._typing && !this._tourOn && !this._entry.get_text().trim()) this._setTyping(false);
         this._send({type: 'listen'});
     }
 
@@ -2366,6 +2527,7 @@ export default class ClaudeExtension extends Extension {
         this._thread.add_child(box);
         this._turn = {box, q, a, question: question || ''};
         this._scroll.show();
+        this._compact();
         this._scrollDown();
         return this._turn;
     }
@@ -2477,7 +2639,7 @@ export default class ClaudeExtension extends Extension {
     // example questions show while nothing else is in the panel
     _syncExamples() {
         if (!this._examples) return;
-        const empty = !this._turn && !this._entry.get_text() && !this._approval.visible && !this._tourOn &&
+        const empty = this._typing && !this._turn && !this._entry.get_text() && !this._approval.visible && !this._tourOn &&
             !Object.keys(this._chipItems ?? {}).length &&
             ['idle', 'ready'].includes(this._state ?? 'idle');
         if (this._examples.visible === empty) return;
@@ -2510,8 +2672,9 @@ export default class ClaudeExtension extends Extension {
             transcribing: 'One moment…',
             thinking: 'Thinking…',
         };
-        if (words[state]) this._setActivity(words[state]);
-        else if (state === 'idle') this._setActivity('');
+        if (words[state] && this._typing) this._setActivity(words[state]);
+        else if (state === 'idle' || !this._typing) this._setActivity('');
+        this._syncVoice();
         this._updateMic();
         this._syncExamples();
     }
@@ -2545,12 +2708,14 @@ export default class ClaudeExtension extends Extension {
             this._syncWorkGlow();
             this._ai?.setState(this._state, msg.on);
             this._glow.setMode(msg.on ? 'speaking' : 'idle');
+            this._syncVoice();
             break;
         case 'state':
             this._setState(msg.state);
             break;
         case 'level':
             this._glow.setLevel(msg.value);
+            this._wave?.setLevel(msg.value);
             break;
         case 'heard':
             if (this._tourOn && this._tourAt === 2) {

@@ -8,7 +8,7 @@ export const SETTINGS_FILE = GLib.build_filenamev([GLib.get_user_config_dir(), '
 
 export const DEFAULTS = {
     enabled: 'on', hold: 'on', wake: 'on', speak: 'on', screen: 'on', glow: 'on', autolisten: 'on',
-    selection: 'on', memory: 'on', files: 'on', history: 'on', search: 'on', aiindicator: 'on',
+    selection: 'on', memory: 'on', bridge: 'on', files: 'on', history: 'on', search: 'on', aiindicator: 'on',
     rainbowmenus: 'on', rainbowwork: 'on', rainbowaccent: 'on', rainbowapps: 'on', macbar: 'on', smartmenu: 'on',
     maclook: 'on', macdock: 'on', maccc: 'on', clipboard: 'on', dictation: 'on',
     holdtime: 'normal', voice: 'auto', answers: 'short', hearing: 'accurate', hearlang: 'auto', rainbowmotion: 'gentle',
@@ -67,6 +67,7 @@ export const PAGES = [
             ['screen', 'See the screen', 'A picture of the screen when you call Claude'],
             ['selection', 'Selected text', 'Text you selected goes with your question'],
             ['memory', 'Remember me', 'What you ask it to remember, in ~/AI/memory.md'],
+            ['bridge', 'Shared memory (AI Bridge)', 'Uses and adds to the memory your other AIs share (Claude account connector)'],
             ['access', 'Claude’s freedom',
                 'Smart: everyday things and your own files without asking. Disks and the admin password stay off limits.'],
             ['answers', 'Answers'],
@@ -96,7 +97,7 @@ export const PAGES = [
 ];
 
 // one tap sets many options at once (the Simple page); voice and hold time stay as they are
-const PRESET_KEYS = ['hold', 'wake', 'speak', 'screen', 'selection', 'memory', 'files', 'search', 'history', 'autolisten',
+const PRESET_KEYS = ['hold', 'wake', 'speak', 'screen', 'selection', 'memory', 'bridge', 'files', 'search', 'history', 'autolisten',
     'glow', 'rainbowmenus', 'rainbowwork', 'rainbowaccent', 'rainbowapps', 'rainbowmotion', 'aiindicator',
     'smartmenu', 'macbar', 'maclook', 'macdock', 'answers', 'access'];
 export const PRESETS = {

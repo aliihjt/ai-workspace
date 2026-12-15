@@ -4,6 +4,8 @@
 
 - ✨ **Claude is part of the desktop, like Siri**: **hold the Windows key** and let go. The screen edges glow and Claude rises from the bottom.
   **Talk** (Persian or English) or **type**. Shortcuts like Windows+E never open Claude by mistake.
+  **Voice first**, like the new Siri: it opens listening, with a rainbow wave that moves with your voice. When you stop
+  talking your words appear, then a short answer. Tap **⌨** (or just start typing) to type instead.
 - 🔍 **Smart menu**: a short tap of the Windows key opens a new menu: search apps and files, a calculator, your pinned and
   suggested apps, recent files, and **Ask Claude** (questions go straight to Claude). Zorin's own menu stays on its taskbar button.
 - 🖥️ **Mac dock**: your apps in a floating dock at the bottom that zooms under the pointer, with Claude and the Trash. Right-click an app to keep it there or remove it. Zorin's taskbar steps aside while the dock is on.
@@ -27,6 +29,7 @@
 - 📄 **Right-click a file** in Files › **Scripts › Ask Claude**: *"summarize this"*, *"rename these"*.
 - ⏰ **Reminders and timers**: *"remind me at 5 to call mom"*, *"timer 10 minutes"*. They survive a restart.
 - 🧠 **Remembers you**: tell Claude a preference once; it keeps it (on your PC, in `~/AI/memory.md`).
+  With **AI Bridge** (a connector in your Claude account) it also uses and adds to the memory your other AIs share.
 - ⚡ **Claude's freedom**: **Smart** (default: everyday things, your own files and Flathub apps without asking; risky things ask),
   **Ask first**, or **Full access** (no questions at all; disks and the admin password stay off limits).
 - 🕘 **History**: scroll up in the panel to see earlier questions and answers.
@@ -106,7 +109,7 @@ The options are in five groups that fold open:
 | | Sensitivity | **Easy** (wakes even when said quietly, sometimes by mistake) / **Normal** / **Strict** (only when it's clear) |
 | | Search from the menu | "Ask Claude: …" in the search results |
 | | Right-click a file | Files › right-click › Scripts › Ask Claude |
-| **Voice** | Listen when it opens | start listening right away, or wait for you to type |
+| **Voice** | Listen when it opens | voice first: opens with the wave, listening (⌨ to type); off: opens with the text box |
 | | Hearing | Accurate (best for Persian) / Fast |
 | | I speak | Automatic / Persian / English (telling it helps it hear you) |
 | | Talk back | Claude reads its answers aloud when you spoke to it |
@@ -114,6 +117,7 @@ The options are in five groups that fold open:
 | **What Claude can use** | See the screen | Claude may look at the screen as it was when you called it |
 | | Selected text | the text you had selected goes with your question (a ✂ chip shows it; ✕ removes it) |
 | | Remember me | Claude keeps your preferences and facts in `~/AI/memory.md` |
+| | Shared memory (AI Bridge) | Claude reads the memory your AIs share and saves new facts there (needs the AI Bridge connector in your Claude account and Claude Code signed in with that account) |
 | | Claude's freedom | **Smart**: everyday things, your files, Flathub apps without asking · **Ask first** · **Full access**: never asks (disks and sudo still blocked) |
 | | Answers | Short / Detailed |
 | **Rainbow** | Glowing edges on the panel | the coloured glow around the screen while the panel is open |

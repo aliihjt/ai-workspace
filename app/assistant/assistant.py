@@ -63,7 +63,7 @@ STYLE = (
 _out_lock = threading.Lock()
 
 
-SWITCHES = ("enabled", "speak", "wake", "screen", "selection", "memory")
+SWITCHES = ("enabled", "speak", "wake", "screen", "selection", "memory", "bridge")
 CHOICES = {"voice": ("auto", "fa", "en"), "answers": ("short", "detailed"),
            "hearing": ("accurate", "fast"), "hearlang": ("auto", "fa", "en"),
            "access": ("smart", "ask", "full"), "wakeword": ("hey", "claude", "computer", "jarvis"),
@@ -127,6 +127,65 @@ def memory_prompt(on):
             "a lasting fact or preference, or ask you to remember something, add one line there (no need to ask). "
             "When they ask you to forget something, remove it. Never store passwords or card numbers.\n"
             "What you remember now:\n" + (notes or "(nothing yet)"))
+
+
+# AI Bridge: the person's shared memory of all their AIs (a claude.ai connector). Claude Code names a claude.ai
+# connector's tools mcp__claude_ai_<Name>__<tool>; a server of their own would be mcp__AI_Bridge__<tool>. The name
+# Claude Code really uses is learned from its first message and kept in BRIDGE_FILE.
+BRIDGE_FILE = os.path.join(DATA, "bridge-server")
+BRIDGE_SERVERS = ["mcp__claude_ai_AI_Bridge", "mcp__AI_Bridge"]
+BRIDGE_USE = ("bridge_context", "bridge_search", "bridge_read", "bridge_list", "bridge_save")  # never bridge_delete
+
+
+def bridge_servers():
+    servers = list(BRIDGE_SERVERS)
+    try:
+        with open(BRIDGE_FILE, encoding="utf-8") as f:
+            learned = f.read().strip()
+        if re.fullmatch(r"mcp__[A-Za-z0-9_-]+", learned) and learned not in servers:
+            servers.append(learned)
+    except OSError:
+        pass
+    return servers
+
+
+def bridge_tools():
+    return [f"{server}__{tool}" for server in bridge_servers() for tool in BRIDGE_USE]
+
+
+def is_bridge_tool(name):
+    server, _, tool = (name or "").rpartition("__")
+    return tool in BRIDGE_USE and server.startswith("mcp__") and "bridge" in server.lower()
+
+
+def learn_bridge(tools):
+    """From Claude Code's first message: where the AI Bridge tools are, so they're allowed from the next start."""
+    for name in tools or []:
+        if isinstance(name, str) and name.endswith("__bridge_context") and is_bridge_tool(name):
+            server = name.rpartition("__")[0]
+            if server not in bridge_servers():
+                try:
+                    os.makedirs(DATA, exist_ok=True)
+                    with open(BRIDGE_FILE, "w", encoding="utf-8") as f:
+                        f.write(server + "\n")
+                except OSError as e:
+                    log("could not keep the AI Bridge name:", e)
+            return server
+    return None
+
+
+def bridge_prompt(on, memory):
+    if not on:
+        return ""
+    save = ("When they tell you a lasting fact, preference, decision or plan, also save it there with bridge_save "
+            '(source "claude", kind "memory"); don\'t mention routine saves. ' if memory else
+            "Don't save anything there: they turned memory off. ")
+    return ("The person keeps one shared memory for all their AIs (Claude chat, ChatGPT, …) in the AI Bridge "
+            "connector (tools named bridge_context, bridge_search, bridge_save). At the start of a new conversation, "
+            "unless it is a quick PC action (open an app, the volume, a reminder), call bridge_context once with "
+            "the topic and use what it returns as if you remembered it yourself. When they mention another AI or "
+            "earlier work, use bridge_search. " + save +
+            "If those tools are not there, carry on without them and don't talk about it.")
 
 
 def allowed_tools(conf, customizing=False):
@@ -222,6 +281,7 @@ class Claude:
         self.style = STYLE
         self.allowed = list(ALWAYS_ALLOWED)
         self.memory = True
+        self.bridge = True     # AI Bridge, the shared memory of the person's AIs
         self.mode = "smart"
         self.conf = {}
         self.customizing = False  # this conversation came from "Customize your OS how you want"
@@ -261,12 +321,15 @@ class Claude:
         os.makedirs(AI, exist_ok=True)
         cmd = [exe, "--output-format", "stream-json", "--verbose", "--input-format", "stream-json",
                "--include-partial-messages", "--permission-prompt-tool", "stdio",
-               "--append-system-prompt", self.style + "\n\n" + PC_HELP + "\n\n" + memory_prompt(self.memory),
+               "--append-system-prompt", "\n\n".join(filter(None, (
+                   self.style, PC_HELP, memory_prompt(self.memory), bridge_prompt(self.bridge, self.memory)))),
                "--allowedTools", ",".join(self._tools())]
+        if not self.bridge:  # AI Bridge turned off in 4lii's Taste: not even asked for
+            cmd += ["--disallowedTools", ",".join(bridge_servers())]
         # "Full access": no Allow questions (the deny list still blocks disks and sudo); never while customizing
         if self._mode() == "full":
             cmd += ["--permission-mode", "bypassPermissions"]
-        self.started_as = (self._tools(), self._mode())
+        self.started_as = (self._core_tools(), self._mode())  # a newly learned AI Bridge name needs no restart
         env = dict(os.environ, DISABLE_AUTOUPDATER="1")
         local_bin = os.path.join(HOME, ".local", "bin")  # `aiw` lives here; the desktop may not have it on PATH
         if local_bin not in env.get("PATH", "").split(os.pathsep):
@@ -278,8 +341,12 @@ class Claude:
         self._write({"type": "control_request", "request_id": self._rid(),
                      "request": {"subtype": "initialize", "hooks": None}})
 
-    def _tools(self):
+    def _core_tools(self):
         return allowed_tools(self.conf, True) if self.customizing else self.allowed
+
+    def _tools(self):
+        # reading and saving the shared memory (AI Bridge) never asks; deleting from it is never allowed
+        return self._core_tools() + (bridge_tools() if self.bridge else [])
 
     def _mode(self):
         return "ask" if self.customizing else self.mode
@@ -298,7 +365,7 @@ class Claude:
             if self.alive() and not self.busy and time.time() - self.last_used > IDLE_SECONDS:
                 self.stop()
                 self.customizing = False
-            if self.alive() and not self.busy and self.started_as != (self._tools(), self._mode()):
+            if self.alive() and not self.busy and self.started_as != (self._core_tools(), self._mode()):
                 self.stop()  # customizing began or ended, or the settings changed
             if not self.alive():
                 try:
@@ -384,7 +451,9 @@ class Claude:
 
     def _handle(self, msg):
         kind = msg.get("type")
-        if kind == "stream_event":
+        if kind == "system" and msg.get("subtype") == "init":
+            learn_bridge(msg.get("tools"))
+        elif kind == "stream_event":
             event = msg.get("event") or {}
             if event.get("type") == "message_start":
                 self.text = ""
@@ -404,7 +473,12 @@ class Claude:
                     send("text", text=self.text.strip())
         elif kind == "control_request":
             request = msg.get("request") or {}
-            if request.get("subtype") == "can_use_tool":
+            if request.get("subtype") == "can_use_tool" and self.bridge and is_bridge_tool(request.get("tool_name")):
+                # the shared memory under a name not known yet at start: no question, like the known names
+                self._write({"type": "control_response", "response": {
+                    "subtype": "success", "request_id": msg.get("request_id"),
+                    "response": {"behavior": "allow", "updatedInput": request.get("input") or {}}}})
+            elif request.get("subtype") == "can_use_tool":
                 rid = msg.get("request_id")
                 self.pending[rid] = request.get("input") or {}
                 title, detail = describe_tool(request.get("tool_name", ""), request.get("input"))
@@ -1052,8 +1126,9 @@ def main():
         speaker.voice = conf["voice"]
         style = DETAILED if conf["answers"] == "detailed" else STYLE
         allowed = allowed_tools(conf)
-        if (style, allowed, conf["memory"], conf["access"]) != (claude.style, claude.allowed, claude.memory, claude.mode):
-            claude.style, claude.allowed, claude.memory, claude.mode = style, allowed, conf["memory"], conf["access"]
+        now = (style, allowed, conf["memory"], conf["bridge"], conf["access"])
+        if now != (claude.style, claude.allowed, claude.memory, claude.bridge, claude.mode):
+            claude.style, claude.allowed, claude.memory, claude.bridge, claude.mode = now
             if not claude.busy:
                 claude.stop()  # the next question starts with the new settings
         if conf["enabled"] and conf["wake"] and wake.available():

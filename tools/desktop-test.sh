@@ -433,6 +433,23 @@ shot 31-pc-health.png
 ev "$ext.hide(); 'ok'" >/dev/null
 sleep 0.5
 
+# 23) voice first, like Siri: a rainbow wave while it listens, your words and a short answer; ⌨ to type
+ev "$ext.newConversation(); $ext._clearChips(); $ext.show(false); $ext._setTyping(false);
+    $ext._setState('listening'); $ext._wave.setLevel(0.7); 'ok'" >/dev/null
+sleep 0.8
+[[ $(ev "$ext._voice.visible && !$ext._inputRow.visible") == *"'true'"* ]] || fail 'the voice-first panel did not show the wave'
+shot 32-voice-first.png
+ev "$ext._setState('idle'); $ext._newTurn('What time is it in Tehran?');
+    $ext._turn.a.text = 'It is 9:40 in the evening in Tehran.'; $ext._turn.a.show(); $ext._placeCard(); 'ok'" >/dev/null
+sleep 0.8
+shot 33-voice-answer.png
+ev "$ext._keyboardButton.emit('clicked', 1); 'ok'" >/dev/null
+sleep 0.5
+[[ $(ev "$ext._inputRow.visible && !$ext._voice.visible") == *"'true'"* ]] || fail 'the keyboard button did not switch to typing'
+shot 34-keyboard.png
+ev "$ext.hide(); 'ok'" >/dev/null
+sleep 0.5
+
 # 15) the welcome tour, step by step
 gdbus call --session --dest org.aiworkspace.Claude --object-path /org/aiworkspace/Claude \
     --method org.aiworkspace.Claude.Welcome >/dev/null

@@ -45,6 +45,13 @@
   $DATA/mac/taskbar-was-on) and the Mac look (WhiteSur-Dark release archive + WhiteSur cursors from GitHub, unpacked
   only — never run their install.sh; GTK 4 styles extracted from the gresource to $DATA/mac/gtk4 and imported in
   ~/.config/gtk-4.0/gtk.css; the old look saved in $DATA/mac/previous; `aiw undo` puts it all back).
+  Voice first, like the new Siri (owner's wish): calling Claude with the voice on (voiceFirst(): voice installed +
+  autolisten) opens the panel listening with VoiceWave (rainbow bars that follow the level) and no text box; only the
+  current turn shows; ⌨ or any typed letter switches to the keyboard (_setTyping). Asking with words (Ask, menus,
+  files, search) opens with the keyboard. Shared memory (owner's wish): AI Bridge, the claude.ai connector of the
+  owner's AIs, setting `bridge`: its bridge_context/search/read/list/save tools are allowed (never bridge_delete),
+  the server name Claude Code uses is learned from the init message ($DATA/bridge-server) and its tools are allowed
+  on the fly; off = --disallowedTools. claude.ai chats and claude.ai memory can't be reached from Claude Code.
   Friendlier (owner's wish): presets Simple/Balanced/Everything (taste.js PRESETS, D-Bus Preset), example
   questions + help line in the panel, one-time tips ($DATA/tips-seen).
   extras.js (owner's wish): ControlCenter (Mac-style; shows GNOME's own quick toggles/sliders, opens instead of
