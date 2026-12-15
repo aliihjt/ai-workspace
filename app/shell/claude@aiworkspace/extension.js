@@ -2656,6 +2656,8 @@ export default class ClaudeExtension extends Extension {
         this._turn = {box, q, a, question: question || ''};
         this._scroll.show();
         this._compact();
+        this._syncVoice();
+        this._emitEvent({type: 'turn', text: question || ''});  // AI Home shows the same question
         this._scrollDown();
         return this._turn;
     }

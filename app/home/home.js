@@ -450,6 +450,9 @@ class HomeWindow {
         case 'speaking':
             this._setMode(msg.on ? 'speaking' : 'idle');
             break;
+        case 'turn':  // a new question, asked here, in the panel or by voice
+            this._turn(msg.text);
+            break;
         case 'heard':
             if (msg.text) this._turn(msg.text);
             else this._activity('I didn’t catch that. Try again, or type.');
