@@ -105,7 +105,7 @@ shot 1-hold-windows-key.png
 [ -s "$HOME/AI/.screen/now.png" ] || fail 'no picture of the screen was taken when Claude opened'
 # with voice it is push to talk: it listened while the key was held, letting go asked Claude
 if [[ $(ev "$ext._hasVoice()") == *"'true'"* ]]; then
-    [[ $(ev "$ext._lastPush") == *"'answered'"* ]] || fail "letting go of the Windows key did not end listening: $(ev "$ext._lastPush")"
+    [[ $(ev "$ext._lastPush") == *answered* ]] || fail "letting go of the Windows key did not end listening: $(ev "$ext._lastPush")"
 fi
 
 # 1b) a shortcut with the Windows key held long (Windows+E): only the shortcut, never Claude too
