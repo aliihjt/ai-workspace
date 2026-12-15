@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -177,6 +178,24 @@ class VoiceTest(unittest.TestCase):
             self.assertIn({"type": "state", "state": "transcribing"}, seen)
             levels = [m["value"] for m in seen if m["type"] == "level"]
             self.assertGreater(max(levels), 0.5, "the glow follows the voice")
+            done, _ = h.until("done")
+            self.assertIn("Hello", done["text"])
+        finally:
+            h.close()
+
+    def test_push_to_talk_listens_until_let_go(self):
+        """Holding the Windows key: it keeps listening through pauses, letting go ends it, then Claude answers."""
+        h = Helper(voice=True)
+        try:
+            h.until("ready")
+            h.send(type="listen", hold=True)
+            _, seen = h.until("level")
+            time.sleep(3.2)  # the voice ended 1.5 s ago: still listening while the key is held
+            h.send(type="stop")  # let go
+            heard, more = h.until("heard", timeout=20)
+            self.assertEqual(heard["text"], "hi سلام")
+            states = [m["state"] for m in seen + more if m["type"] == "state"]
+            self.assertEqual(states, ["listening", "transcribing"])
             done, _ = h.until("done")
             self.assertIn("Hello", done["text"])
         finally:

@@ -412,16 +412,18 @@ export class ControlCenter {
             card.add_child(row);
         }
 
-        // Claude: six buttons, two by two
+        // Claude: eight buttons, two by two
         const claude = new St.BoxLayout({style_class: 'aiw-cc-module aiw-cc-claude', vertical: true});
         let pair = null;
         for (const [label, run] of [
-            ['✦  Ask Claude', () => this._ext.show(false)],
+            ['✦  Ask Claude', () => this._ext.show(this._ext.voiceFirst())],
+            ['🏠  AI Home', () => this._ext.openHome()],
             ['⬚  Ask about the screen', () => this._ext.askAboutArea()],
             ['📋  Clipboard', () => this._ext.showClipboard()],
             ['🎙  Voice typing', () => this._ext.toggleDictation()],
             ['🩺  PC health', () => this._ext.checkHealth()],
             ['⚙  4lii’s Taste', () => this._ext.openTaste()],
+            ['🧠  Memory', () => this._ext.openHome('memory')],
         ]) {
             const b = new St.Button({label, style_class: 'aiw-cc-action', x_expand: true, can_focus: true});
             b.connect('clicked', () => {

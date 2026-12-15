@@ -2,10 +2,15 @@
 
 **AI Workspace** turns your Zorin OS PC into a **Claude-first** computer:
 
-- ✨ **Claude is part of the desktop, like Siri**: **hold the Windows key** and let go. The screen edges glow and Claude rises from the bottom.
-  **Talk** (Persian or English) or **type**. Shortcuts like Windows+E never open Claude by mistake.
-  **Voice first**, like the new Siri: it opens listening, with a rainbow wave that moves with your voice. When you stop
-  talking your words appear, then a short answer. Tap **⌨** (or just start typing) to type instead.
+- ✨ **Claude is part of the desktop, like Siri**: **hold the Windows key and talk, then let go**: Claude answers.
+  It listens for as long as you hold the key, with a rainbow wave that moves with your voice; your words appear, then a short
+  answer. Tap **⌨** (or just start typing) to type instead. Shortcuts like Windows+E never open Claude by mistake.
+- 🏠 **AI Home**: one app for everything about Claude (in the app menu and the dock, or `aiw home`). It opens **voice
+  first** with a glowing orb: tap it (or press Space) and talk. It also has **Chats** (the same conversation as the
+  Windows-key panel), **Memory** (what Claude remembers, and the shared memory of your AIs), **Customize your OS**,
+  **PC Health** and your **Claude account** (opens the official Claude app for Linux when it's installed, or claude.ai).
+- 🪟 **Modern glass look**: Claude's panel, the smart menu, the dock, the Control Center and AI Home are see-through
+  glass with big rounded corners, like the newest macOS.
 - 🔍 **Smart menu**: a short tap of the Windows key opens a new menu: search apps and files, a calculator, your pinned and
   suggested apps, recent files, and **Ask Claude** (questions go straight to Claude). Zorin's own menu stays on its taskbar button.
 - 🖥️ **Mac dock**: your apps in a floating dock at the bottom that zooms under the pointer, with Claude and the Trash. Right-click an app to keep it there or remove it. Zorin's taskbar steps aside while the dock is on.
@@ -15,7 +20,7 @@
 - 📋 **Clipboard history**: **Windows+V** shows the last 30 things you copied. Enter pastes; ✦ asks Claude about it. Kept in memory only: gone when you lock or log out.
 - ⬚ **Ask about part of the screen**: **Windows+Shift+S**, drag a box around anything, and Claude opens with a picture of it.
 - 🎙️ **Voice typing anywhere**: **Windows+H**, speak Persian or English, and your words are typed where the cursor is, in any app (browser, Telegram, LibreOffice, Terminal). Heard on this PC only. It stops when you stop talking, or press Windows+H again.
-- 🎨 **Customize your OS how you want**: in 4lii's Taste › **Customize**, tell Claude what to change in your own words ("make the text bigger", "night light in the evening", "show seconds on the clock"), or tap an idea. Claude asks before every change, and every change is listed there with an **Undo** button (**Undo all** puts everything back). In a terminal: `aiw tweak list`, `aiw tweak undo all`.
+- 🎨 **Customize your OS how you want**: in AI Home or 4lii's Taste › **Customize**, tell Claude what to change in your own words ("make the text bigger", "night light in the evening", "show seconds on the clock"), or tap an idea. Claude asks before every change, and every change is listed there with an **Undo** button (**Undo all** puts everything back). In a terminal: `aiw tweak list`, `aiw tweak undo all`.
 - 🩺 **PC health check**: ask "why is my PC slow?" (or open **PC Health Check** from the app menu). Claude looks at memory, disk space, heat, the NVIDIA driver, what is running and waiting updates, then tells you in simple words what to fix first. It only looks; it changes nothing. In a terminal: `aiw health`.
 - 🍎 **Top bar like macOS**: a 4lii menu (About, Settings, App Store, Sleep, Restart, Shut Down, Lock), the app you're using in bold, Claude, Control Center and the clock.
 - 🤖 **"AI" in the top bar**: a rainbow sparkle shows Claude is built in, and what it's doing (Listening… Thinking… Talking…).

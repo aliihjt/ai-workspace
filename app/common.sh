@@ -185,7 +185,10 @@ EOF
 
 open_claude() {
     local b
-    if b=$(app_browser); then
+    # the official Claude app (Linux beta: chats, projects and memory of the Claude account) when it is installed
+    if command -v claude-desktop >/dev/null; then
+        nohup claude-desktop >/dev/null 2>&1 &
+    elif b=$(app_browser); then
         nohup "$b" --app=https://claude.ai/new --class=AIWorkspaceClaude >/dev/null 2>&1 &
     elif command -v firefox >/dev/null; then
         nohup firefox --no-remote --class AIWorkspaceClaude --name AIWorkspaceClaude \

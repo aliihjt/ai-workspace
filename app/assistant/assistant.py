@@ -600,14 +600,15 @@ def clean_heard(text):
 class Listener:
     CHUNK = 3200  # 100 ms of 16 kHz 16-bit mono
     # (seconds of quiet that end it, longest it listens, how long it waits for the first word)
-    LIMITS = {"ask": (1.2, 15, 7), "test": (1.2, 15, 7), "dictate": (1.6, 60, 8)}
+    # "hold": push to talk (the Windows key held down): it listens until the key is let go, never stops by itself early
+    LIMITS = {"ask": (1.2, 15, 7), "test": (1.2, 15, 7), "dictate": (1.6, 60, 8), "hold": (None, 60, 60)}
 
     def __init__(self, on_text, conf=None):
         self.on_text = on_text
         self.conf = conf if conf is not None else {}
         self.stopping = threading.Event()
         self.discard = False
-        self.mode = "ask"  # "ask" Claude, "test" (the welcome tour's microphone test) or "dictate" (voice typing)
+        self.mode = "ask"  # "ask" Claude, "hold" (push to talk), "test" (the tour's microphone test), "dictate" (voice typing)
         self.thread = None
 
     def busy(self):
@@ -681,7 +682,10 @@ class Listener:
                     loud = 0
                     quiet += 1
                 elapsed = time.time() - started
-                if (speaking and quiet >= quiet_end * 10) or elapsed > longest or (not speaking and elapsed > first_word):
+                if quiet_end is None:  # push to talk: only letting go of the key (or a minute) ends it
+                    if elapsed > longest:
+                        break
+                elif (speaking and quiet >= quiet_end * 10) or elapsed > longest or (not speaking and elapsed > first_word):
                     break
         finally:
             proc.terminate()
@@ -690,6 +694,8 @@ class Listener:
             except subprocess.TimeoutExpired:
                 proc.kill()
         self._out("level", value=0)
+        if self.mode == "hold":  # they talked while holding the key: use it all, even when it started right away
+            speaking = speaking or len(audio) >= 16000 * 2 * 0.4
         if self.discard or (self.stopping.is_set() and not speaking and len(audio) < 16000):
             self._out("state", state="idle")
             return
@@ -713,7 +719,7 @@ class Listener:
         finally:
             os.unlink(path)
         self._out("heard", text=text)
-        if text and self.mode == "ask":
+        if text and self.mode in ("ask", "hold"):
             self.on_text(text, True)
         else:
             self._out("state", state="idle")
@@ -1156,7 +1162,7 @@ def main():
             claude.answer(msg.get("id"), bool(msg.get("allow")))
         elif kind == "listen":
             speaker.stop()
-            listener.start("test" if msg.get("test") else "ask")
+            listener.start("test" if msg.get("test") else "hold" if msg.get("hold") else "ask")
         elif kind == "dictate":  # voice typing (Windows+H)
             speaker.stop()
             listener.start("dictate")

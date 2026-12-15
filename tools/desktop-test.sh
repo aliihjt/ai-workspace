@@ -91,6 +91,7 @@ if [[ $state != *'"1 '* ]]; then
     ls -la "${XDG_DATA_HOME:-$HOME/.local/share}/gnome-shell/extensions/"
 fi
 
+ext='Main.extensionManager.lookup("claude@aiworkspace").stateObj'
 # 1) hold the Windows key: Claude opens, Zorin's menu / the overview does not
 key pressed
 sleep 0.9
@@ -102,6 +103,10 @@ shot 1-hold-windows-key.png
     fail 'holding the Windows key did not open Claude'
 
 [ -s "$HOME/AI/.screen/now.png" ] || fail 'no picture of the screen was taken when Claude opened'
+# with voice it is push to talk: it listened while the key was held, letting go asked Claude
+if [[ $(ev "$ext._hasVoice()") == *"'true'"* ]]; then
+    [[ $(ev "$ext._lastPush") == *answered* ]] || fail "letting go of the Windows key did not end listening: $(ev "$ext._lastPush")"
+fi
 
 # 1b) a shortcut with the Windows key held long (Windows+E): only the shortcut, never Claude too
 claude Hide
@@ -168,7 +173,6 @@ sleep 1.2
 ev 'Main.overview.hide(); Main.extensionManager.lookup("claude@aiworkspace").stateObj.setSetting("smartmenu", "on"); "ok"' >/dev/null
 sleep 1
 
-ext='Main.extensionManager.lookup("claude@aiworkspace").stateObj'
 # 6) 4lii's Taste: its own settings window (Settings › 4lii's Taste), no longer a tile in the top-right menu
 # shellcheck disable=SC2016  # JavaScript, not shell
 [[ $(ev 'let n = 0; const walk = a => { if (typeof a.title === "string" && a.title.includes("Taste")) n++;
@@ -434,20 +438,40 @@ ev "$ext.hide(); 'ok'" >/dev/null
 sleep 0.5
 
 # 23) voice first, like Siri: a rainbow wave while it listens, your words and a short answer; ⌨ to type
-ev "$ext.newConversation(); $ext._clearChips(); $ext.show(false); $ext._setTyping(false);
-    $ext._setState('listening'); $ext._wave.setLevel(0.7); 'ok'" >/dev/null
+ev "$ext.newConversation(); $ext._clearChips(); $ext.show(false); 'ok'" >/dev/null
+sleep 1.5  # the panel opens once the picture of the screen is taken
+ev "$ext._setTyping(false); $ext._setState('listening'); $ext._wave.setLevel(0.7); 'ok'" >/dev/null
 sleep 0.8
 [[ $(ev "$ext._voice.visible && !$ext._inputRow.visible") == *"'true'"* ]] || fail 'the voice-first panel did not show the wave'
 shot 32-voice-first.png
 ev "$ext._setState('idle'); $ext._newTurn('What time is it in Tehran?');
-    $ext._turn.a.text = 'It is 9:40 in the evening in Tehran.'; $ext._turn.a.show(); $ext._placeCard(); 'ok'" >/dev/null
+    $ext._turn.a.text = 'It is 9:40 in the evening in Tehran.'; $ext._turn.a.show(); $ext._syncExamples(); 'ok'" >/dev/null
 sleep 0.8
+[[ $(ev "$ext._voice.visible && $ext._turn.box.visible && $ext._thread.get_children().filter(c => c.visible).length === 1") == *"'true'"* ]] ||
+    fail 'voice mode did not show only the question and answer of now'
 shot 33-voice-answer.png
 ev "$ext._keyboardButton.emit('clicked', 1); 'ok'" >/dev/null
 sleep 0.5
 [[ $(ev "$ext._inputRow.visible && !$ext._voice.visible") == *"'true'"* ]] || fail 'the keyboard button did not switch to typing'
 shot 34-keyboard.png
 ev "$ext.hide(); 'ok'" >/dev/null
+sleep 0.5
+
+# 24) AI Home: everything about Claude in one app, voice first; asked there, the answer comes back there
+aiw_home="${XDG_DATA_HOME:-$HOME/.local/share}/aiworkspace/app/home/home.js"
+gjs -m "$aiw_home" --quiet &
+home_app=$!
+sleep 5
+kill -0 "$home_app" 2>/dev/null || fail 'AI Home did not start'
+shot 35-ai-home.png
+[[ $(ev "$ext._homeActive") == *"'true'"* ]] || fail 'AI Home did not tell the desktop it is in front'
+claude HomeAsk 'سلام، حالت چطوره؟'
+sleep 4
+[[ $(visible) == *'Visible = false'* ]] || fail 'asking in AI Home opened the panel too'
+shot 36-ai-home-answer.png
+claude NewConversation
+kill "$home_app" 2>/dev/null
+wait "$home_app" 2>/dev/null
 sleep 0.5
 
 # 15) the welcome tour, step by step

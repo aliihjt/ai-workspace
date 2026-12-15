@@ -41,7 +41,7 @@ export const PAGES = [
     ]},
     {title: 'Claude', icon: 'starred-symbolic', groups: [
         {title: 'Calling Claude', rows: [
-            ['hold', 'Hold the Windows key', 'Hold it, then let go. A tap opens the menu; Windows+E and other shortcuts never open Claude.'],
+            ['hold', 'Hold the Windows key', 'Hold it and talk; let go and Claude answers. A tap opens the menu; Windows+E and other shortcuts never open Claude.'],
             ['holdtime', 'Hold time'],
             ['wake', 'Wake word', 'Heard on this PC only, nothing is sent'],
             ['wakeword', 'Say', 'The word that calls Claude'],

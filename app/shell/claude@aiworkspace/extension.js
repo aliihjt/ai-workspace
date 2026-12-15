@@ -50,6 +50,14 @@ const DBUS_XML = `<node>
     <method name="ControlCenter"/>
     <method name="VoiceTyping"/>
     <method name="Customize"><arg type="s" direction="in" name="text"/></method>
+    <method name="HomeAsk"><arg type="s" direction="in" name="text"/></method>
+    <method name="HomeCustomize"><arg type="s" direction="in" name="text"/></method>
+    <method name="HomeListen"><arg type="b" direction="in" name="on"/></method>
+    <method name="HomeApprove"><arg type="b" direction="in" name="allow"/></method>
+    <method name="HomeActive"><arg type="b" direction="in" name="active"/></method>
+    <method name="NewConversation"/>
+    <method name="History"><arg type="s" direction="out" name="json"/></method>
+    <signal name="Event"><arg type="s" name="json"/></signal>
     <property name="Visible" type="b" access="read"/>
   </interface>
 </node>`;
@@ -765,7 +773,8 @@ class SmartMenu {
         this._section('Claude');
         const chips = [['✨ Ask Claude', () => this._ext.show(this._ext.voiceFirst())],
             ['👀 What’s on my screen?', () => this._ext.Ask('What is on my screen?')],
-            ['🩺 Check my PC', () => this._ext.checkHealth()]];
+            ['🩺 Check my PC', () => this._ext.checkHealth()],
+            ['🏠 AI Home', () => this._ext.openHome()]];
         const reminders = this._ext.reminderCount();
         chips.push([reminders ? `⏰ ${reminders} reminder${reminders > 1 ? 's' : ''}` : '⏰ Set a reminder',
             () => this._ext.Ask(reminders ? 'What reminders do I have?' : 'Help me set a reminder.')]);
@@ -944,6 +953,7 @@ class MacBar {
             this._ext.openTaste();
         });
         menu.addAction('Ask Claude', () => this._ext.show(this._ext.voiceFirst()));
+        menu.addAction('AI Home', () => this._ext.openHome());
         menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
         menu.addAction('Sleep', () => spawn(['systemctl', 'suspend']));
         menu.addAction('Restart…', () => spawn(['gnome-session-quit', '--reboot']));
@@ -1900,6 +1910,12 @@ export default class ClaudeExtension extends Extension {
         }
     }
 
+    // AI Home (app/home/home.js): everything about Claude in one app
+    openHome(page = null) {
+        this.hide();
+        this.runAiw(page ? ['home', page] : ['home']);
+    }
+
     runAiw(args, message = null) {
         try {
             Gio.Subprocess.new([AIW, ...args], Gio.SubprocessFlags.NONE);
@@ -1917,6 +1933,9 @@ export default class ClaudeExtension extends Extension {
         this._smart = null;
         if (this._welcomeTimer) GLib.source_remove(this._welcomeTimer);
         this._welcomeTimer = 0;
+        this._pushing = false;
+        if (this._acceleratorId) global.display.disconnect(this._acceleratorId);
+        this._acceleratorId = null;
         this._stopTourPoll();
         this._macbar?.disable();
         this._macbar = null;
@@ -1975,6 +1994,48 @@ export default class ClaudeExtension extends Extension {
         else this._ask(text);
     }
 
+    // ---- AI Home (app/home/home.js): the same Claude and conversation, in a window of its own.
+    // It hears every message of the helper (signal Event) and asks without the panel opening.
+    HomeAsk(text) {
+        this._ask(text);
+    }
+
+    HomeCustomize(text) {
+        this._send({type: 'customize'});
+        this._ask(text);
+    }
+
+    HomeListen(on) {
+        if (!on) this._send({type: 'stop'});
+        else if (this._hasVoice()) this._send({type: 'listen'});
+        else this._emitEvent({type: 'error', text: 'Voice is not installed. Run AI Workspace update (4lii’s Taste › Update).'});
+    }
+
+    HomeApprove(allow) {
+        this._decide(allow);
+    }
+
+    NewConversation() {
+        this.newConversation();
+    }
+
+    HomeActive(active) {  // AI Home is in front: what Claude says goes there, the panel stays down
+        this._homeActive = active;
+    }
+
+    History() {
+        const turn = this._turn && !this._history.some(h => h.q === this._turn.question && h.a === this._turn.a.text)
+            ? [{q: this._turn.question, a: this._turn.a.text, now: true}] : [];
+        return JSON.stringify({history: this._history.concat(turn), state: this._state ?? 'idle',
+            approval: this._pendingApproval ?? null, voice: this._hasVoice(), speaking: !!this._speaking});
+    }
+
+    _emitEvent(msg) {
+        try {
+            this._dbus?.emit_signal('Event', new GLib.Variant('(s)', [JSON.stringify(msg)]));
+        } catch {}
+    }
+
     AskAbout(paths) {  // Files › right-click › Scripts › Ask Claude
         this._files = paths;
         this._showChip('files', `📄 ${paths.map(p => GLib.path_get_basename(p)).join(', ')}`);
@@ -2011,11 +2072,17 @@ export default class ClaudeExtension extends Extension {
     // ---- holding the Windows key
     // The Windows key, one thing at a time:
     //  - a tap opens the smart menu (or Zorin's own menu if the smart menu is off), or closes Claude
-    //  - a long hold opens Claude: decided when the key is released, and only if no other key was
-    //    pressed with it (GNOME then reports "overlay-key"), so Windows+E, Windows+Left… never open Claude
+    //  - hold it and talk, like Siri: once it is held long enough Claude opens and listens while it is held;
+    //    letting go (seen by the key poll: with the panel open GNOME reports no "overlay-key") ends what you say
+    //    and Claude answers ("push to talk"). Another key pressed meanwhile (Windows+E…) puts it away again.
+    //    Without voice, a long hold opens Claude when the key is released.
     // Everyone else's Windows-key handlers are paused; a tap is passed on to them when it isn't ours.
     _takeWindowsKey() {
         if (this._keyHandler) return;
+        // a shortcut (Windows+E…) that GNOME ran while the key was held: it was not push to talk
+        this._acceleratorId ??= global.display.connect('accelerator-activated', () => {
+            if (this._pushing) this._cancelPush();
+        });
         GObject.signal_handlers_block_matched(global.display, {signalId: 'overlay-key'});
         this._keyHandler = global.display.connect('overlay-key', () => this._windowsKey());
     }
@@ -2028,7 +2095,12 @@ export default class ClaudeExtension extends Extension {
     }
 
     _windowsKey() {
+        if (this._pushing) {  // let go after talking: Claude answers what was said
+            this._finishPush();
+            return;
+        }
         const now = GLib.get_monotonic_time() / 1000;
+        if (now - (this._pushEndedAt || 0) < 1500) return;  // the same press as the push to talk that just ended
         const held = this._superSince > 0 ? now - this._superSince
             : now - (this._releasedAt || 0) < 400 ? this._lastHold || 0 : 0;
         this._stopHoldPreview();
@@ -2070,6 +2142,8 @@ export default class ClaudeExtension extends Extension {
                 this._releasedAt = now;
             }
             this._superSince = 0;
+            this._pushDone = false;
+            if (this._pushing) this._finishPush();  // let go: Claude answers what was said
             if (this._holdPreview) {  // released after a shortcut like Windows+E: no Claude
                 GLib.timeout_add(GLib.PRIORITY_DEFAULT, 300, () => {
                     this._stopHoldPreview();
@@ -2081,11 +2155,17 @@ export default class ClaudeExtension extends Extension {
         if (mods & others) {
             this._superSince = -1;  // Windows+Shift…, Windows+drag: not for us
             this._stopHoldPreview();
+            if (this._pushing) this._cancelPush();
             return;
         }
         if (this._superSince === 0) this._superSince = now;
         const holdMs = HOLD_TIMES[this.conf.holdtime] || HOLD_MS;
-        // while it is held long enough, the edges start to glow: "let go to talk to Claude"
+        // held long enough with voice: Claude opens and listens right away, while the key is held (push to talk)
+        if (this._superSince > 0 && !this._pushing && now - this._superSince >= holdMs && this._canPush()) {
+            this._startPush();
+            return;
+        }
+        // without voice: while it is held long enough, the edges start to glow: "let go to talk to Claude"
         if (this._superSince > 0 && !this._holdPreview && !this._visible && now - this._superSince >= holdMs &&
             this.conf.enabled === 'on' && this.conf.hold === 'on' && this.conf.glow === 'on' && this._workGlow) {
             this._holdPreview = true;
@@ -2096,6 +2176,44 @@ export default class ClaudeExtension extends Extension {
             Main.layoutManager.uiGroup.set_child_above_sibling(this._workGlow, null);
             this._workGlow.start();
         }
+    }
+
+    _canPush() {
+        return this.conf.enabled === 'on' && this.conf.hold === 'on' && this._hasVoice() && !this._tourOn &&
+            !this._shooting && !this._dictation?.active && !['thinking', 'working'].includes(this._state) &&
+            !this._pushDone;  // once per press
+    }
+
+    _startPush() {
+        this._pushing = true;
+        this._pushDone = true;
+        this._lastPush = 'listening';
+        this._pushOpened = !this._visible;  // put away again if it turns out to be a shortcut
+        this._stopHoldPreview();
+        this._smart?.close();
+        if (this._visible) {  // held again while the panel is open: the next question
+            this._setTyping(false);
+            this._listen(true);
+        } else {
+            this.show('hold');
+        }
+    }
+
+    _finishPush() {
+        this._pushing = false;
+        this._lastPush = 'answered';
+        this._pushEndedAt = GLib.get_monotonic_time() / 1000;
+        if (this._shooting) return;  // let go before the panel was up: it opens listening as usual (ends on silence)
+        this._send({type: 'stop'});
+    }
+
+    // a shortcut was used (Windows+E…), not push to talk: forget what was heard and put Claude away
+    _cancelPush() {
+        this._pushing = false;
+        this._pushEndedAt = GLib.get_monotonic_time() / 1000;
+        this._lastPush = 'cancelled';
+        this._send({type: 'quiet'});
+        if (this._pushOpened) this.hide();
     }
 
     _stopHoldPreview() {
@@ -2119,7 +2237,13 @@ export default class ClaudeExtension extends Extension {
         this._root = new St.Widget({reactive: true, visible: false, can_focus: true});
         this._root.connect('key-press-event', (_a, event) => {
             if (event.get_key_symbol() === Clutter.KEY_Escape) {
+                if (this._pushing) this._cancelPush();
                 this.hide();
+                return Clutter.EVENT_STOP;
+            }
+            if (this._pushing && ![Clutter.KEY_Super_L, Clutter.KEY_Super_R, Clutter.KEY_Meta_L, Clutter.KEY_Meta_R]
+                .includes(event.get_key_symbol())) {
+                this._cancelPush();  // Windows+E and the like: not push to talk
                 return Clutter.EVENT_STOP;
             }
             // voice mode: start typing and the keyboard takes over, with what you typed
@@ -2379,6 +2503,7 @@ export default class ClaudeExtension extends Extension {
             working: '',
         };
         let text = words[this._state] ?? '';
+        if (this._state === 'listening' && this._pushing) text = 'Listening… let go when you’re done';
         if (!text && ['idle', 'ready', undefined].includes(this._state) && !this._turn)
             text = this._hasVoice() ? 'What can I do for you?' : 'Voice is not installed: press ⌨ to type.';
         this._voiceText.text = text;
@@ -2457,6 +2582,7 @@ export default class ClaudeExtension extends Extension {
 
     _reveal(listen) {
         if (!this._root) return;
+        if (listen === 'hold' && this._lastPush === 'cancelled') return;  // it was a shortcut (Windows+E…), not for us
         const opening = !this._visible;
         if (!this._visible) {
             this._grabSelection();
@@ -2478,7 +2604,8 @@ export default class ClaudeExtension extends Extension {
         else if (this._typing) this._entry.grab_key_focus();
         else this._root.grab_key_focus();
         if (this._pendingApproval) this._showApproval(this._pendingApproval);
-        if (listen && this._state !== 'thinking' && this._state !== 'working') this._listen();
+        if (listen === 'hold' && !this._pushing) listen = true;  // let go before it opened: listen as usual
+        if (listen && this._state !== 'thinking' && this._state !== 'working') this._listen(listen === 'hold');
         this._wave.start();
         this._dbus?.emit_property_changed('Visible', GLib.Variant.new_boolean(true));
         this._syncWorkGlow();
@@ -2506,13 +2633,14 @@ export default class ClaudeExtension extends Extension {
         this._stopPanelAccents();
     }
 
-    _listen() {
+    // hold = push to talk: it listens until the Windows key is let go
+    _listen(hold = false) {
         if (!this._hasVoice()) {
             this._setActivity('Voice is not installed: type your question.');
             return;
         }
         if (this._typing && !this._tourOn && !this._entry.get_text().trim()) this._setTyping(false);
-        this._send({type: 'listen'});
+        this._send({type: 'listen', hold});
     }
 
     _newTurn(question) {
@@ -2528,6 +2656,8 @@ export default class ClaudeExtension extends Extension {
         this._turn = {box, q, a, question: question || ''};
         this._scroll.show();
         this._compact();
+        this._syncVoice();
+        this._emitEvent({type: 'turn', text: question || ''});  // AI Home shows the same question
         this._scrollDown();
         return this._turn;
     }
@@ -2681,6 +2811,7 @@ export default class ClaudeExtension extends Extension {
 
     // ---- the helper process
     _handle(msg) {
+        if (!['dictation', 'dictated'].includes(msg.type)) this._emitEvent(msg);  // AI Home follows along
         switch (msg.type) {
         case 'ready':
             this._flags = msg;
@@ -2695,6 +2826,7 @@ export default class ClaudeExtension extends Extension {
                 break;
             }
             if (this._visible) this._listen();
+            else if (this._homeActive) this._send({type: 'listen'});  // AI Home is in front: it listens there
             else this.show(true);
             break;
         case 'dictation':  // voice typing (Windows+H)
@@ -2744,6 +2876,7 @@ export default class ClaudeExtension extends Extension {
             break;
         case 'approve':
             this._pendingApproval = msg;
+            if (!this._visible && this._homeActive) break;  // asked in AI Home
             if (!this._visible) this.show(false);
             else this._showApproval(msg);
             break;
@@ -2753,12 +2886,12 @@ export default class ClaudeExtension extends Extension {
                 this._history.push({q: this._turn.question, a: msg.text});
                 this._saveHistory();
             }
-            if (!this._visible && msg.text) Main.notify('Claude', msg.text);
+            if (!this._visible && !this._homeActive && msg.text) Main.notify('Claude', msg.text);
             break;
         case 'error':
             this._setAnswer(msg.text);
             this._setState('idle');
-            if (!this._visible) Main.notify('Claude', msg.text);
+            if (!this._visible && !this._homeActive) Main.notify('Claude', msg.text);
             break;
         }
     }
