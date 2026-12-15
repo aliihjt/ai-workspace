@@ -1,6 +1,7 @@
 // "4lii's Taste": every setting of Claude in the desktop, shared by the extension (extension.js), the settings
 // window (prefs.js), the assistant and `aiw set`. Stored as one "key=value" per line.
 
+import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
 export const SETTINGS_FILE = GLib.build_filenamev([GLib.get_user_config_dir(), 'aiworkspace', 'settings']);
@@ -128,6 +129,33 @@ export const ACTIONS = [
     ['forget', 'Forget what Claude remembers', 'Empties ~/AI/memory.md'],
     ['update', 'Update AI Workspace', 'Get the newest version now'],
 ];
+
+// "Customize your OS how you want": ideas to tap (each one is asked like a typed request)
+export const CUSTOMIZE_IDEAS = [
+    'Make the text bigger', 'Turn on dark mode', 'Night light in the evening', 'Show seconds on the clock',
+    'Show the weekday on the clock', 'Show battery percentage', 'Make the mouse faster',
+    'Don’t dim the screen so soon',
+];
+
+// the changes Claude made there (aiw tweak set): one file each, undone with `aiw tweak undo ID|all`
+export const TWEAKS_DIR = GLib.build_filenamev([GLib.get_user_data_dir(), 'aiworkspace', 'tweaks']);
+
+export function readTweaks() {
+    const out = [];
+    try {
+        const dir = Gio.File.new_for_path(TWEAKS_DIR);
+        const list = dir.enumerate_children('standard::name', Gio.FileQueryInfoFlags.NONE, null);
+        for (let info = list.next_file(null); info; info = list.next_file(null)) {
+            const id = info.get_name();
+            if (!id.startsWith('tweak-')) continue;
+            const [ok, bytes] = GLib.file_get_contents(GLib.build_filenamev([TWEAKS_DIR, id]));
+            if (!ok) continue;
+            const [date, what, schema, key, old, now] = new TextDecoder().decode(bytes).split('\n');
+            out.push({id, date, what, schema, key, old, now});
+        }
+    } catch {}
+    return out.sort((a, b) => (a.id < b.id ? 1 : -1));  // newest first
+}
 
 export function readSettings() {
     const conf = {...DEFAULTS};

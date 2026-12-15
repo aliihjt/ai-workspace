@@ -55,6 +55,9 @@ for line in sys.stdin:
         elif "which tools" in text:
             tools = sys.argv[sys.argv.index("--allowedTools") + 1]
             out({"type": "result", "subtype": "success", "is_error": False, "result": tools})
+        elif "Customize your OS how you want" in text:
+            say("Customizing.")
+            out({"type": "result", "subtype": "success", "is_error": False, "result": "Customizing."})
         elif "your instructions" in text:
             prompt = sys.argv[sys.argv.index("--append-system-prompt") + 1]
             out({"type": "result", "subtype": "success", "is_error": False, "result": prompt})

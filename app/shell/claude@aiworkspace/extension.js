@@ -49,6 +49,7 @@ const DBUS_XML = `<node>
     <method name="AskArea"/>
     <method name="ControlCenter"/>
     <method name="VoiceTyping"/>
+    <method name="Customize"><arg type="s" direction="in" name="text"/></method>
     <property name="Visible" type="b" access="read"/>
   </interface>
 </node>`;
@@ -66,6 +67,7 @@ const ASK_DESKTOP = GLib.build_filenamev([GLib.get_user_data_dir(), 'application
 const NAUTILUS_SCRIPT = GLib.build_filenamev([GLib.get_user_data_dir(), 'nautilus', 'scripts', 'Ask Claude']);
 const NAUTILUS_SOURCE = GLib.build_filenamev([DATA, 'app', 'nautilus', 'Ask Claude']);
 const TIPS_SEEN = GLib.build_filenamev([DATA, 'tips-seen']);
+const TASTE_PAGE = GLib.build_filenamev([DATA, 'taste-page']);
 
 // the Mac look: a dark macOS-style theme for apps and the Mac cursor (files from Setup, step "Mac look")
 const MAC_DIR = GLib.build_filenamev([DATA, 'mac']);
@@ -1372,8 +1374,10 @@ export default class ClaudeExtension extends Extension {
     }
 
     // 4lii's Taste is a settings window of its own (prefs.js), listed with the other Settings apps
-    openTaste() {
+    openTaste(page = null) {
         try {
+            // the window opens on this page (it reads the note once): "customize"
+            if (page) GLib.file_set_contents(TASTE_PAGE, `${page}\n`);
             this.openPreferences();
         } catch (e) {
             Main.notify("4lii's Taste", `Could not open: ${e.message}`);
@@ -1492,6 +1496,14 @@ export default class ClaudeExtension extends Extension {
 
     VoiceTyping() {
         this.toggleDictation();
+    }
+
+    // ---- 4lii's Taste › "Customize your OS how you want": Claude changes the OS as asked, asking before each change
+    Customize(text) {
+        text = (text ?? '').trim();
+        if (!text || this.conf.enabled !== 'on') return;
+        this._send({type: 'customize'});
+        this.Ask(text);
     }
 
     // ---- PC health check: Claude runs `aiw health` (it only looks) and explains it in simple words

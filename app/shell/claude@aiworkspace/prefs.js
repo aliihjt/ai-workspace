@@ -9,11 +9,12 @@ import Gtk from 'gi://Gtk';
 
 import {ExtensionPreferences} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
-import {ACTIONS, CHOICES, PAGES, PRESET_NAMES, PRESETS, SETTINGS_FILE, currentPreset, readSettings, validValue,
-    writeSettings} from './taste.js';
+import {ACTIONS, CHOICES, CUSTOMIZE_IDEAS, PAGES, PRESET_NAMES, PRESETS, SETTINGS_FILE, TWEAKS_DIR, currentPreset,
+    readSettings, readTweaks, validValue, writeSettings} from './taste.js';
 
 const NAME = 'org.aiworkspace.Claude';
 const PATH = '/org/aiworkspace/Claude';
+const AIW = GLib.build_filenamev([GLib.get_home_dir(), '.local', 'bin', 'aiw']);
 
 function callDesktop(method, params, replyType = null) {
     try {
@@ -52,7 +53,15 @@ export default class TastePreferences extends ExtensionPreferences {
             }
             if (n === 0) page.add(this._actions());
             window.add(page);
+            if (n === 0) window.add(this._customizePage());
         });
+        // opened on a page (the desktop leaves a note: "customize")
+        const note = GLib.build_filenamev([GLib.get_user_data_dir(), 'aiworkspace', 'taste-page']);
+        try {
+            const [ok, bytes] = GLib.file_get_contents(note);
+            GLib.unlink(note);
+            if (ok && new TextDecoder().decode(bytes).trim() === 'customize') window.set_visible_page(this._customize_page);
+        } catch {}
         this._sync();
 
         // `aiw set`, the welcome tour or the panel changed something: show it here too
@@ -64,6 +73,8 @@ export default class TastePreferences extends ExtensionPreferences {
         window.connect('close-request', () => {
             this._monitor?.cancel();
             this._monitor = null;
+            this._tweaksMonitor?.cancel();
+            this._tweaksMonitor = null;
             return false;
         });
     }
@@ -141,6 +152,98 @@ export default class TastePreferences extends ExtensionPreferences {
             Object.assign(this._conf, PRESETS[name]);
         }
         this._sync();
+    }
+
+    // "Customize your OS how you want": tell Claude what to change; it asks before each change, each can be undone
+    _customizePage() {
+        const page = new Adw.PreferencesPage({title: 'Customize', icon_name: 'document-edit-symbolic'});
+        this._customize_page = page;
+        const ask = new Adw.PreferencesGroup({title: 'Customize your OS how you want',
+            description: 'Tell Claude what to change on your computer, in your own words (English or Persian). ' +
+                'Claude asks before every change, and you can undo each one below.'});
+        const entry = new Adw.EntryRow({title: 'What do you want to change?', show_apply_button: true});
+        entry.connect('apply', () => this._customize(entry.text, entry));
+        ask.add(entry);
+        const ideas = new Gtk.FlowBox({selection_mode: Gtk.SelectionMode.NONE, column_spacing: 6, row_spacing: 6,
+            margin_top: 12, max_children_per_line: 4, homogeneous: false});
+        for (const idea of CUSTOMIZE_IDEAS) {
+            const button = new Gtk.Button({label: idea, css_classes: ['pill']});
+            button.connect('clicked', () => this._customize(idea));
+            ideas.append(button);
+        }
+        ask.add(ideas);
+        this._customizeStatus = new Gtk.Label({wrap: true, xalign: 0, css_classes: ['dim-label'], margin_top: 8,
+            visible: false});
+        ask.add(this._customizeStatus);
+        page.add(ask);
+
+        this._tweaksGroup = new Adw.PreferencesGroup({title: 'Your changes',
+            description: 'Everything Claude changed here, newest first. Undo puts the setting back as it was.'});
+        this._undoAll = new Gtk.Button({label: 'Undo all', css_classes: ['flat'], valign: Gtk.Align.CENTER});
+        this._undoAll.connect('clicked', () => this._aiw(['tweak', 'undo', 'all']));
+        this._tweaksGroup.set_header_suffix(this._undoAll);
+        this._tweakRows = [];
+        page.add(this._tweaksGroup);
+        this._fillTweaks();
+        // Claude changes things while this window is open: the list follows
+        try {
+            GLib.mkdir_with_parents(TWEAKS_DIR, 0o755);
+            this._tweaksMonitor = Gio.File.new_for_path(TWEAKS_DIR).monitor_directory(Gio.FileMonitorFlags.NONE, null);
+            this._tweaksMonitor.connect('changed', () => this._fillTweaks());
+        } catch {}
+        return page;
+    }
+
+    _customize(text, entry = null) {
+        text = (text ?? '').trim();
+        if (!text) return;
+        let note;
+        if (this._conf.enabled !== 'on') {
+            note = 'Turn on Claude first (the switch at the top of the Simple page).';
+        } else if (!callDesktop('Customize', new GLib.Variant('(s)', [text]))) {
+            note = 'Claude in the desktop is not running. Log out and in, then try again.';
+        } else {
+            note = `Sent to Claude: “${text}”. Choose Allow or Don’t allow in the Claude panel for each change.`;
+            if (entry) entry.text = '';
+        }
+        this._customizeStatus.label = note;
+        this._customizeStatus.visible = true;
+    }
+
+    _fillTweaks() {
+        if (!this._tweaksGroup) return;
+        this._tweakRows.forEach(row => this._tweaksGroup.remove(row));
+        this._tweakRows = [];
+        const tweaks = readTweaks();
+        for (const t of tweaks) {
+            const row = new Adw.ActionRow({title: t.what || t.key, use_markup: false,
+                subtitle: `${t.date}  ·  ${t.key}: ${t.old} → ${t.now}`});
+            const undo = new Gtk.Button({label: 'Undo', valign: Gtk.Align.CENTER});
+            undo.connect('clicked', () => {
+                undo.sensitive = false;
+                this._aiw(['tweak', 'undo', t.id]);
+            });
+            row.add_suffix(undo);
+            this._tweaksGroup.add(row);
+            this._tweakRows.push(row);
+        }
+        if (!tweaks.length) {
+            const row = new Adw.ActionRow({title: 'No changes yet',
+                subtitle: 'What Claude changes here shows up in this list, with an Undo button.'});
+            this._tweaksGroup.add(row);
+            this._tweakRows.push(row);
+        }
+        this._undoAll.sensitive = tweaks.length > 0;
+    }
+
+    _aiw(args) {
+        try {
+            const proc = Gio.Subprocess.new([AIW, ...args], Gio.SubprocessFlags.STDOUT_SILENCE);
+            proc.wait_async(null, () => this._fillTweaks());
+        } catch (e) {
+            this._customizeStatus.label = `Could not undo: ${e.message}`;
+            this._customizeStatus.visible = true;
+        }
     }
 
     _actions() {

@@ -36,6 +36,11 @@
   put back); Windows+H is freed from GNOME's minimize while on (super-h-was-minimize). PC health check:
   app/assistant/health.py (`aiw health`, read-only, stdlib), always allowed for Claude (PC_HELP in the system prompt),
   4lii's Taste action `health`, the "PC Health Check" menu entry (`aiw health ask`).
+  "Customize your OS how you want" (owner's wish; only in 4lii's Taste, page Customize in prefs.js): the person types
+  what to change › D-Bus Customize(text) › assistant "customize" mode (CUSTOMIZE context; only looking is allowed,
+  every change asks, even with access=full, until a new conversation). Claude changes GNOME settings with
+  `aiw tweak set SCHEMA KEY VALUE "what"` (common.sh tweak_*; $DATA/tweaks/tweak-<ns>: date, what, schema, key, old,
+  new); the page lists them with Undo / Undo all (`aiw tweak undo ID|all`). openTaste('customize') opens that page.
   Mac style (owner's wish, dark): MacDock (dock.js; disables zorin-taskbar@zorinos.com while on, flag
   $DATA/mac/taskbar-was-on) and the Mac look (WhiteSur-Dark release archive + WhiteSur cursors from GitHub, unpacked
   only — never run their install.sh; GTK 4 styles extracted from the gresource to $DATA/mac/gtk4 and imported in

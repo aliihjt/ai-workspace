@@ -5,7 +5,7 @@ The GNOME Shell extension (app/shell/claude@aiworkspace) starts this once and ta
 with one JSON object per line on stdin/stdout.
 
   in:  ask {text}   approve {id, allow}   listen   stop   cancel   reset   quiet   screen {path}
-       selection {text}   files {paths}   forget   settings   dictate
+       selection {text}   files {paths}   forget   settings   dictate   customize
   out: ready {voice, speak, wake, screen}   state {state: idle|listening|transcribing|thinking|working}
        level {value 0..1}   heard {text}   text {text}   activity {text}   approve {id, title, detail}
        done {text}   error {text}   speaking {on}   wake
@@ -13,6 +13,8 @@ with one JSON object per line on stdin/stdout.
 
 "dictate" is voice typing (Windows+H): it listens like "listen", but the words go back as "dictated" for the
 desktop to type where the cursor is, instead of to Claude.
+"customize" comes before a question from 4lii's Taste › "Customize your OS how you want": Claude changes the OS as
+asked, with `aiw tweak set` (each change can be undone there), and asks before every change, whatever the freedom setting.
 
 Only the Python standard library is used (Zorin has Python 3; nothing to install).
 Speech-to-text runs on this PC (sherpa-onnx + Whisper from GitHub): no Google, no cloud.
@@ -29,6 +31,7 @@ import json
 import math
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -94,6 +97,19 @@ SMART = [
     "Bash(flatpak install --user:*)", "Bash(flatpak update --user:*)", "Bash(flatpak remote-add --user:*)",
     "Bash(flatpak search:*)", "Bash(flatpak list:*)",
 ]
+# "Customize your OS how you want": only looking is allowed without asking; every change asks first (the owner's choice)
+LOOK_AT_SETTINGS = ["Bash(gsettings get:*)", "Bash(gsettings list-keys:*)", "Bash(gsettings list-recursively:*)",
+                    "Bash(gsettings list-schemas:*)", "Bash(gsettings range:*)", "Bash(gsettings describe:*)",
+                    "Bash(aiw tweak list:*)"]
+CUSTOMIZE = (
+    "they asked from “Customize your OS how you want” (4lii's Taste): change their computer (Zorin OS, GNOME) the "
+    "way they describe. Make every settings change with  aiw tweak set SCHEMA KEY VALUE \"what it does, in a few "
+    "words\"  (VALUE as gsettings takes it, e.g. 1.25, true or \"'prefer-dark'\"; one setting per command), so "
+    "they can undo it in 4lii's Taste. Find the right keys with gsettings list-recursively, get, range and describe "
+    "(these only look). They are asked to allow each change, so do one change per command. For things that are not "
+    "a GNOME setting (files, themes, apps), say what you will do first. Never use sudo. When done, say in one or two "
+    "sentences what changed and that they can undo it in 4lii's Taste › Customize"
+)
 # Claude's own notes about the person ("Remembers you")
 MEMORY_TOOLS = ["Edit(~/AI/memory.md)", "Write(~/AI/memory.md)"]
 
@@ -113,8 +129,10 @@ def memory_prompt(on):
             "What you remember now:\n" + (notes or "(nothing yet)"))
 
 
-def allowed_tools(conf):
+def allowed_tools(conf, customizing=False):
     tools = list(ALWAYS_ALLOWED)
+    if customizing:  # look without asking, ask before every change
+        return tools + LOOK_AT_SETTINGS + (MEMORY_TOOLS if conf.get("memory") else [])
     if conf.get("access", "smart") in ("smart", "full"):
         tools += QUICK_ACTIONS + SMART
     if conf.get("memory"):
@@ -174,7 +192,16 @@ def describe_tool(name, data):
     """A short line a person understands, for activity text and approval requests."""
     data = data or {}
     if name == "Bash":
-        return data.get("description") or "Run a command", data.get("command", "")
+        command = data.get("command", "")
+        if command.startswith("aiw tweak set "):  # "Customize your OS": say the change in their words
+            try:
+                parts = shlex.split(command)
+            except ValueError:
+                parts = []
+            if len(parts) >= 6:
+                what = parts[6] if len(parts) > 6 else parts[4]
+                return "Change: " + what, f"{parts[3]} {parts[4]} → {parts[5]}"
+        return data.get("description") or "Run a command", command
     if name in ("Write", "Edit", "MultiEdit", "NotebookEdit"):
         path = data.get("file_path") or data.get("notebook_path") or ""
         return ("Change " if os.path.exists(path) else "Create ") + os.path.basename(path or "a file"), path
@@ -196,6 +223,9 @@ class Claude:
         self.allowed = list(ALWAYS_ALLOWED)
         self.memory = True
         self.mode = "smart"
+        self.conf = {}
+        self.customizing = False  # this conversation came from "Customize your OS how you want"
+        self.started_as = None    # (tools, mode) the running Claude was started with
         self.selection = None  # text selected when Claude was called
         self.files = None      # files chosen with right-click › Ask Claude
         self.lock = threading.Lock()
@@ -232,9 +262,11 @@ class Claude:
         cmd = [exe, "--output-format", "stream-json", "--verbose", "--input-format", "stream-json",
                "--include-partial-messages", "--permission-prompt-tool", "stdio",
                "--append-system-prompt", self.style + "\n\n" + PC_HELP + "\n\n" + memory_prompt(self.memory),
-               "--allowedTools", ",".join(self.allowed)]
-        if self.mode == "full":  # "Full access": no Allow questions (the deny list still blocks disks and sudo)
+               "--allowedTools", ",".join(self._tools())]
+        # "Full access": no Allow questions (the deny list still blocks disks and sudo); never while customizing
+        if self._mode() == "full":
             cmd += ["--permission-mode", "bypassPermissions"]
+        self.started_as = (self._tools(), self._mode())
         env = dict(os.environ, DISABLE_AUTOUPDATER="1")
         local_bin = os.path.join(HOME, ".local", "bin")  # `aiw` lives here; the desktop may not have it on PATH
         if local_bin not in env.get("PATH", "").split(os.pathsep):
@@ -246,11 +278,28 @@ class Claude:
         self._write({"type": "control_request", "request_id": self._rid(),
                      "request": {"subtype": "initialize", "hooks": None}})
 
+    def _tools(self):
+        return allowed_tools(self.conf, True) if self.customizing else self.allowed
+
+    def _mode(self):
+        return "ask" if self.customizing else self.mode
+
+    def customize(self):
+        """The next question is from "Customize your OS how you want": a fresh conversation that asks first."""
+        with self.lock:
+            if not self.customizing:
+                self.customizing = True
+                if not self.busy:
+                    self.stop()
+
     def ask(self, text, spoken=False):
         self.spoken = spoken
         with self.lock:
             if self.alive() and not self.busy and time.time() - self.last_used > IDLE_SECONDS:
                 self.stop()
+                self.customizing = False
+            if self.alive() and not self.busy and self.started_as != (self._tools(), self._mode()):
+                self.stop()  # customizing began or ended, or the settings changed
             if not self.alive():
                 try:
                     self.start()
@@ -274,6 +323,8 @@ class Claude:
             if self.screen and time.time() - self.screen[1] < 600 and os.path.exists(self.screen[0]):
                 context.append(f"a screenshot of their screen from the moment they called you is at {self.screen[0]} "
                                "(look at it with the Read tool only if the question is about what is on the screen)")
+            if self.customizing:
+                context.append(CUSTOMIZE)
             self.selection = self.files = self.clip = self.area = None  # these belong to this one question
             if context:
                 text = ("(Context from AI Workspace, not from the person:\n- " + "\n- ".join(context) + ")\n\n" + text)
@@ -989,6 +1040,7 @@ def main():
         sys.exit(wake_test())
     conf = settings()
     claude = Claude()
+    claude.conf = conf  # the same settings, kept up to date by apply()
     speaker = Speaker()
     listener = Listener(claude.ask, conf)
     wake = WakeWord(paused=lambda: listener.busy() or speaker.busy(), conf=conf)
@@ -1068,6 +1120,9 @@ def main():
             claude.stop()
         elif kind == "reset":
             claude.stop()
+            claude.customizing = False
+        elif kind == "customize":  # 4lii's Taste › "Customize your OS how you want"
+            claude.customize()
         elif kind == "settings":
             apply(settings())
     wake.stop()

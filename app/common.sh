@@ -589,3 +589,34 @@ remove_reminder() {  # id
     rm -f "${UNITS:?}/$id.timer" "${UNITS:?}/$id.service" "${REMINDERS:?}/$id"
     systemctl --user daemon-reload 2>/dev/null
 }
+
+# "Customize your OS how you want" (4lii's Taste): every change Claude makes there is a GNOME setting changed with
+# `aiw tweak set`, and kept here (one file per change: date, what, schema, key, old value, new value) so it can be undone
+TWEAKS="$DATA/tweaks"
+
+tweak_set() {  # schema key value "what it does"
+    local schema="${1:?}" key="${2:?}" value="${3?}" what="${4:-$2}" old new id
+    old=$(gsettings get "$schema" "$key" 2>&1) || { echo "There is no setting $schema $key: $old"; return 1; }
+    gsettings set "$schema" "$key" "$value" || return 1
+    new=$(gsettings get "$schema" "$key" 2>/dev/null)
+    mkdir -p "$TWEAKS"
+    id="tweak-$(date +%s%N)"
+    printf '%s\n' "$(date '+%Y-%m-%d %H:%M')" "${what//$'\n'/ }" "$schema" "$key" "$old" "$new" >"$TWEAKS/$id"
+    echo "Changed: $what"
+    echo "To undo it: 4lii's Taste › Customize, or  aiw tweak undo $id"
+}
+
+tweak_undo() {  # id
+    local id="${1:?}" t
+    case "$id" in tweak-*) ;; *) return 1 ;; esac
+    [ -f "$TWEAKS/$id" ] || { echo "No change $id"; return 1; }
+    mapfile -t t <"$TWEAKS/$id"
+    gsettings set "${t[2]}" "${t[3]}" "${t[4]}" || return 1
+    rm -f "${TWEAKS:?}/$id"
+    echo "Undone: ${t[1]}"
+}
+
+tweak_ids() {  # newest first
+    local f
+    for f in "$TWEAKS"/tweak-*; do [ -f "$f" ] && basename "$f"; done | sort -r
+}

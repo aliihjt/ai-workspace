@@ -201,6 +201,31 @@ ev 'global.get_window_actors().forEach(a => a.meta_window.title?.includes("Taste
     a.meta_window.delete(global.get_current_time())); "ok"' >/dev/null
 sleep 1
 
+# 6b) 4lii's Taste › "Customize your OS how you want": the page, a change Claude made with its Undo button
+tweaks="${XDG_DATA_HOME:-$HOME/.local/share}/aiworkspace/tweaks"
+mkdir -p "$tweaks"
+printf '%s\n' '2026-12-15 10:00' 'Make the text bigger' org.gnome.desktop.interface text-scaling-factor 1.0 1.25 \
+    >"$tweaks/tweak-1"
+ev "$ext.openTaste('customize'); 'ok'" >/dev/null
+for _ in $(seq 1 30); do
+    [[ $(ev 'global.get_window_actors().some(a => a.meta_window.title?.includes("Taste"))') == *"'true'"* ]] && break
+    sleep 1
+done
+sleep 2
+shot 7b-customize.png
+[ ! -e "${XDG_DATA_HOME:-$HOME/.local/share}/aiworkspace/taste-page" ] || fail 'the Customize page was not opened'
+ev 'global.get_window_actors().forEach(a => a.meta_window.title?.includes("Taste") &&
+    a.meta_window.delete(global.get_current_time())); "ok"' >/dev/null
+rm -f "$tweaks/tweak-1"
+sleep 1
+# a request from the page: Claude opens with it
+claude Customize 'Make the text bigger'
+sleep 1.5
+[[ $(ev "$ext._turn?.question ?? ''") == *'text bigger'* ]] || fail 'Customize did not ask Claude'
+shot 7c-customize-asked.png
+ev "$ext.hide(); 'ok'" >/dev/null
+sleep 0.5
+
 # 7) selected text goes with the next question (a chip shows it)
 ev 'imports.gi.St.Clipboard.get_default().set_text(imports.gi.St.ClipboardType.PRIMARY, "Bonjour tout le monde"); "ok"' >/dev/null
 claude Show false
