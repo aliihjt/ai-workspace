@@ -1933,9 +1933,9 @@ export default class ClaudeExtension extends Extension {
         this._smart = null;
         if (this._welcomeTimer) GLib.source_remove(this._welcomeTimer);
         this._welcomeTimer = 0;
-        if (this._pushCheck) GLib.source_remove(this._pushCheck);
-        this._pushCheck = 0;
         this._pushing = false;
+        if (this._acceleratorId) global.display.disconnect(this._acceleratorId);
+        this._acceleratorId = null;
         this._stopTourPoll();
         this._macbar?.disable();
         this._macbar = null;
@@ -2073,12 +2073,16 @@ export default class ClaudeExtension extends Extension {
     // The Windows key, one thing at a time:
     //  - a tap opens the smart menu (or Zorin's own menu if the smart menu is off), or closes Claude
     //  - hold it and talk, like Siri: once it is held long enough Claude opens and listens while it is held;
-    //    letting go ends what you say and Claude answers ("push to talk"). If another key was pressed with it
-    //    (Windows+E, Windows+Left…) GNOME reports no "overlay-key" on release: then it is quietly put away.
+    //    letting go (seen by the key poll: with the panel open GNOME reports no "overlay-key") ends what you say
+    //    and Claude answers ("push to talk"). Another key pressed meanwhile (Windows+E…) puts it away again.
     //    Without voice, a long hold opens Claude when the key is released.
     // Everyone else's Windows-key handlers are paused; a tap is passed on to them when it isn't ours.
     _takeWindowsKey() {
         if (this._keyHandler) return;
+        // a shortcut (Windows+E…) that GNOME ran while the key was held: it was not push to talk
+        this._acceleratorId ??= global.display.connect('accelerator-activated', () => {
+            if (this._pushing) this._cancelPush();
+        });
         GObject.signal_handlers_block_matched(global.display, {signalId: 'overlay-key'});
         this._keyHandler = global.display.connect('overlay-key', () => this._windowsKey());
     }
@@ -2092,12 +2096,11 @@ export default class ClaudeExtension extends Extension {
 
     _windowsKey() {
         if (this._pushing) {  // let go after talking: Claude answers what was said
-            this._pushing = false;
-            this._lastPush = 'answered';
-            this._send({type: 'stop'});
+            this._finishPush();
             return;
         }
         const now = GLib.get_monotonic_time() / 1000;
+        if (now - (this._pushEndedAt || 0) < 1500) return;  // the same press as the push to talk that just ended
         const held = this._superSince > 0 ? now - this._superSince
             : now - (this._releasedAt || 0) < 400 ? this._lastHold || 0 : 0;
         this._stopHoldPreview();
@@ -2140,13 +2143,7 @@ export default class ClaudeExtension extends Extension {
             }
             this._superSince = 0;
             this._pushDone = false;
-            if (this._pushing && !this._pushCheck) {  // no "overlay-key" soon after: it was a shortcut like Windows+E
-                this._pushCheck = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 400, () => {
-                    this._pushCheck = 0;
-                    if (this._pushing) this._cancelPush();
-                    return GLib.SOURCE_REMOVE;
-                });
-            }
+            if (this._pushing) this._finishPush();  // let go: Claude answers what was said
             if (this._holdPreview) {  // released after a shortcut like Windows+E: no Claude
                 GLib.timeout_add(GLib.PRIORITY_DEFAULT, 300, () => {
                     this._stopHoldPreview();
@@ -2202,9 +2199,18 @@ export default class ClaudeExtension extends Extension {
         }
     }
 
+    _finishPush() {
+        this._pushing = false;
+        this._lastPush = 'answered';
+        this._pushEndedAt = GLib.get_monotonic_time() / 1000;
+        if (this._shooting) return;  // let go before the panel was up: it opens listening as usual (ends on silence)
+        this._send({type: 'stop'});
+    }
+
     // a shortcut was used (Windows+E…), not push to talk: forget what was heard and put Claude away
     _cancelPush() {
         this._pushing = false;
+        this._pushEndedAt = GLib.get_monotonic_time() / 1000;
         this._lastPush = 'cancelled';
         this._send({type: 'quiet'});
         if (this._pushOpened) this.hide();
@@ -2231,7 +2237,13 @@ export default class ClaudeExtension extends Extension {
         this._root = new St.Widget({reactive: true, visible: false, can_focus: true});
         this._root.connect('key-press-event', (_a, event) => {
             if (event.get_key_symbol() === Clutter.KEY_Escape) {
+                if (this._pushing) this._cancelPush();
                 this.hide();
+                return Clutter.EVENT_STOP;
+            }
+            if (this._pushing && ![Clutter.KEY_Super_L, Clutter.KEY_Super_R, Clutter.KEY_Meta_L, Clutter.KEY_Meta_R]
+                .includes(event.get_key_symbol())) {
+                this._cancelPush();  // Windows+E and the like: not push to talk
                 return Clutter.EVENT_STOP;
             }
             // voice mode: start typing and the keyboard takes over, with what you typed
@@ -2570,6 +2582,7 @@ export default class ClaudeExtension extends Extension {
 
     _reveal(listen) {
         if (!this._root) return;
+        if (listen === 'hold' && this._lastPush === 'cancelled') return;  // it was a shortcut (Windows+E…), not for us
         const opening = !this._visible;
         if (!this._visible) {
             this._grabSelection();
