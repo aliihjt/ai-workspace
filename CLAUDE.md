@@ -45,6 +45,16 @@
   $DATA/mac/taskbar-was-on) and the Mac look (WhiteSur-Dark release archive + WhiteSur cursors from GitHub, unpacked
   only — never run their install.sh; GTK 4 styles extracted from the gresource to $DATA/mac/gtk4 and imported in
   ~/.config/gtk-4.0/gtk.css; the old look saved in $DATA/mac/previous; `aiw undo` puts it all back).
+  Push to talk (owner's wish): holding the Windows key past the hold time opens the panel listening while it is held
+  (_startPush, assistant Listener mode "hold": no silence end); letting go = overlay-key › {type:'stop'} › Claude answers;
+  no overlay-key within 400 ms after release (a shortcut like Windows+E) › _cancelPush (quiet + hide). Without voice
+  the old "open on release" stays. AI Home (owner's wish): app/home/home.js (gjs -m, GTK 4 + libadwaita, `aiw home`,
+  aiworkspace-home.desktop, pinned to the dock once: $DATA/home-pinned) with pages Talk (voice-first orb), Chats,
+  Memory, Customize (customize.js, shared with prefs.js), PC Health, Claude account (claude-desktop, the official Linux
+  beta app, when installed; open_claude prefers it). It drives the same Claude through the extension's D-Bus
+  (HomeAsk/HomeCustomize/HomeListen/HomeApprove/HomeActive/NewConversation/History) and follows signal Event (every
+  helper message); while it is in front (HomeActive) approvals and answers stay in it. Glass look (owner's wish, "Apple
+  2026 glass"): tinted gradient panes, light edges, 30px corners (stylesheet.css; AI Home's CSS in home.js).
   Voice first, like the new Siri (owner's wish): calling Claude with the voice on (voiceFirst(): voice installed +
   autolisten) opens the panel listening with VoiceWave (rainbow bars that follow the level) and no text box; only the
   current turn shows; ⌨ or any typed letter switches to the keyboard (_setTyping). Asking with words (Ask, menus,

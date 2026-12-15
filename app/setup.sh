@@ -56,6 +56,18 @@ write_desktop "$APPS/aiworkspace-ask.desktop" 'Ask Claude' \
     'Keywords=claude;ai;assistant;siri;'
 write_desktop "$APPS/aiworkspace-claude.desktop" 'Claude' 'Chat with Claude' "$LOCALBIN/aiw claude" "$icon" false \
     'StartupWMClass=AIWorkspaceClaude'
+# AI Home: everything about Claude in one app, voice first
+write_desktop "$APPS/aiworkspace-home.desktop" 'AI Home' \
+    'Talk to Claude, your chats, memory, Customize your OS and PC health, all in one place' "$LOCALBIN/aiw home" \
+    "$icon" false $'Keywords=claude;ai;assistant;siri;home;voice;chat;memory;\nStartupWMClass=org.aiworkspace.Home'
+# AI Home goes in the dock once (if it is taken out later, it stays out)
+if [ ! -e "$DATA/home-pinned" ] && favs=$(gsettings get org.gnome.shell favorite-apps 2>/dev/null); then
+    if [[ $favs != *"'aiworkspace-home.desktop'"* ]]; then
+        if [[ $favs == *'[]'* ]]; then favs="['aiworkspace-home.desktop']"; else favs="${favs%]}, 'aiworkspace-home.desktop']"; fi
+        gsettings set org.gnome.shell favorite-apps "$favs" 2>/dev/null
+    fi
+    : >"$DATA/home-pinned"
+fi
 # 4lii's Taste: Claude's settings window, with the other Settings apps
 CATEGORIES='Settings;DesktopSettings;GTK;' write_desktop "$APPS/aiworkspace-taste.desktop" "4lii's Taste" \
     'Settings for Claude in the desktop: voice, privacy, rainbow, top bar' "$LOCALBIN/aiw taste" "$icon" false \

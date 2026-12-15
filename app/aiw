@@ -148,6 +148,11 @@ case "$cmd" in
             *) echo 'Usage: aiw tweak set SCHEMA KEY VALUE "what it does" | list | undo ID|all'; exit 1 ;;
         esac
         ;;
+    home)
+        # AI Home: everything about Claude in one app, voice first (talk, chats, memory, customize, PC health)
+        shift
+        exec gjs -m "$APP/home/home.js" "$@"
+        ;;
     taste)
         # 4lii's Taste: the settings window (the extension's preferences)
         gnome-extensions prefs claude@aiworkspace 2>/dev/null || echo 'Log out and in once first.'
@@ -255,6 +260,14 @@ case "$cmd" in
         done
         desk=$(desktop_dir)
         rm -f "$desk/aiworkspace-ask.desktop" "$desk/aiworkspace-claude.desktop" "$APPS"/aiworkspace-*.desktop
+        # AI Home out of the dock
+        if favs=$(gsettings get org.gnome.shell favorite-apps 2>/dev/null) && [[ $favs == *aiworkspace-home* ]]; then
+            favs=${favs//", 'aiworkspace-home.desktop'"/}
+            favs=${favs//"'aiworkspace-home.desktop', "/}
+            favs=${favs//"'aiworkspace-home.desktop'"/}
+            [[ $favs == *'[]'* ]] && favs='@as []'
+            gsettings set org.gnome.shell favorite-apps "$favs" 2>/dev/null
+        fi
         update-desktop-database "$APPS" >/dev/null 2>&1
         rm -f "$LOCALBIN/aiw" "$LOCALBIN/claude"
         if [ -e "$LOCALBIN/claude.before-aiw" ]; then mv "$LOCALBIN/claude.before-aiw" "$LOCALBIN/claude"; fi
@@ -272,6 +285,7 @@ aiw show        open Claude in the desktop (same as holding the Windows key)
 aiw ask         ask Claude in this terminal
 aiw claude      open Claude in its own window
 aiw login       sign in to Claude          aiw welcome     the welcome tour again
+aiw home        open AI Home: talk, chats, memory, Customize, PC health (voice first)
 aiw taste       open 4lii's Taste (all settings)
 aiw wake-test   check that "Hey Claude" works: shows the microphone level and what it hears
 aiw tweak list  the changes Claude made in "Customize your OS how you want"; aiw tweak undo ID|all  undoes them

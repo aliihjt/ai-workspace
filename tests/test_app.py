@@ -283,6 +283,42 @@ class DesktopTest(unittest.TestCase):
         self.assertIn('"aiworkspace", "settings"', py)
         self.assertIn('aiworkspace/settings"', read("app", "common.sh"))
 
+    def test_ai_home_works_with_the_desktop(self):
+        """AI Home: an app of its own (menu, dock, `aiw home`) that asks the same Claude over D-Bus."""
+        home = read("app", "home", "home.js")
+        ext = read("app", "shell", "claude@aiworkspace", "extension.js")
+        xml = ext[ext.index("const DBUS_XML"):ext.index("</node>")]
+        for method in set(re.findall(r"call\('(\w+)'", home)):
+            self.assertRegex(xml, f'<method name="{method}"/?>', method)
+        self.assertIn('<signal name="Event">', xml)
+        self.assertIn("this._emitEvent(msg)", ext)
+        # only GTK, libadwaita, GLib and the extension's own shared files: nothing to install
+        for module in re.findall(r"^import .* from '([^']+)';", home, re.M):
+            self.assertTrue(module.startswith(("gi://", "../shell/claude@aiworkspace/")) or module in ("cairo", "system"),
+                            module)
+        self.assertNotIn("resource:///org/gnome/shell", read("app", "shell", "claude@aiworkspace", "customize.js"))
+        setup = read("app", "setup.sh")
+        self.assertIn("aiworkspace-home.desktop", setup)
+        self.assertIn("StartupWMClass=org.aiworkspace.Home", setup)
+        self.assertIn("org.aiworkspace.Home", home)
+        aiw = read("app", "aiw")
+        self.assertIn('exec gjs -m "$APP/home/home.js"', aiw)
+        self.assertIn("aiworkspace-home.desktop", aiw)  # `aiw undo` takes it out of the dock
+        # everything about Claude, voice first; the same Customize page as 4lii's Taste
+        for page in ("talk", "chats", "memory", "customize", "health", "account"):
+            self.assertIn(f"['{page}', ", home)
+        self.assertIn("new CustomizePage(", home)
+        self.assertIn("new CustomizePage(", read("app", "shell", "claude@aiworkspace", "prefs.js"))
+        self.assertIn("openHome()", read("app", "shell", "claude@aiworkspace", "extras.js"))
+
+    def test_push_to_talk(self):
+        """Hold the Windows key and talk, let go and Claude answers; a shortcut like Windows+E puts it away."""
+        ext = read("app", "shell", "claude@aiworkspace", "extension.js")
+        self.assertIn("this._send({type: 'listen', hold})", ext)
+        self.assertIn("this._send({type: 'stop'});", ext[ext.index("    _windowsKey() {"):])
+        self.assertIn("_cancelPush()", ext)
+        self.assertIn('"hold": (None, 60, 60)', read("app", "assistant", "assistant.py"))
+
     def test_shortcuts_have_their_keys(self):
         """Every Windows+… shortcut the desktop adds has its key in the extension's settings schema."""
         ext = read("app", "shell", "claude@aiworkspace", "extension.js")
