@@ -5,14 +5,17 @@ The GNOME Shell extension (app/shell/claude@aiworkspace) starts this once and ta
 with one JSON object per line on stdin/stdout.
 
   in:  ask {text}   approve {id, allow}   listen   stop   cancel   reset   quiet   screen {path}
-       selection {text}   files {paths}   forget   settings   dictate   customize
+       selection {text}   files {paths}   forget   settings   dictate   customize   watching {on}
   out: ready {voice, speak, wake, screen}   state {state: idle|listening|transcribing|thinking|working}
        level {value 0..1}   heard {text}   text {text}   activity {text}   approve {id, title, detail}
-       done {text}   error {text}   speaking {on}   wake
+       done {text}   error {text}   speaking {on}   wake   live {on, bye}
        dictation {state: listening|transcribing|idle|error, text} or {level}   dictated {text}
 
 "dictate" is voice typing (Windows+H): it listens like "listen", but the words go back as "dictated" for the
 desktop to type where the cursor is, instead of to Claude.
+Live conversation (setting "live"): after a spoken question is answered (out loud, when Claude talks back), it
+listens again by itself while the panel or AI Home is in front ("watching"), so the person can talk back. Silence,
+or "thanks" / "مرسی", ends it ("live" {on: false}; bye: true when they said goodbye).
 "customize" comes before a question from 4lii's Taste › "Customize your OS how you want": Claude changes the OS as
 asked, with `aiw tweak set` (each change can be undone there), and asks before every change, whatever the freedom setting.
 
@@ -63,12 +66,55 @@ STYLE = (
 _out_lock = threading.Lock()
 
 
-SWITCHES = ("enabled", "speak", "wake", "screen", "selection", "memory", "bridge")
+SWITCHES = ("enabled", "speak", "wake", "screen", "selection", "memory", "bridge", "live", "notifications")
 CHOICES = {"voice": ("auto", "fa", "en"), "answers": ("short", "detailed"),
            "hearing": ("accurate", "fast"), "hearlang": ("auto", "fa", "en"),
            "access": ("smart", "ask", "full"), "wakeword": ("hey", "claude", "computer", "jarvis"),
            "wakesense": ("normal", "easy", "strict")}
 MEMORY = os.path.join(AI, "memory.md")
+# "What did I miss?": the desktop writes the notifications waiting in GNOME's list here before each question
+NOTIFICATIONS = os.path.join(DATA, "notifications.json")
+ABOUT_NOTIFICATIONS = re.compile(r"miss|notif|alert|messages?\b|اعلان|نوتیف|پیام|از دست|جا موند", re.I)
+# said in a live conversation, these end it (Whisper also hears "Thank you." in near silence)
+GOODBYE = re.compile(r"^(ok(ay)?,? )?(thanks?( you)?( so much| a lot)?|that'?s (all|it)|bye( bye)?|goodbye|stop|"
+                     r"no,? thanks?( you)?|nothing|never ?mind|i'?m done|done|"
+                     r"مرسی|ممنون(م)?|متشکرم|کافیه|بسه|خداحافظ|هیچی|نه ممنون|تموم|تمام|باشه ممنون|دمت گرم)$", re.I)
+
+
+def is_goodbye(text):
+    words = re.sub(r"[^\w\s'،]", " ", text or "").replace("،", " ")
+    words = re.sub(r"\s+", " ", words).strip().lower()
+    return bool(words) and len(words.split()) <= 5 and bool(GOODBYE.match(words))
+
+
+def waiting_notifications():
+    """The notifications waiting on the desktop, as the desktop saved them: [{app, title, text, time}]."""
+    try:
+        with open(NOTIFICATIONS, encoding="utf-8") as f:
+            items = json.load(f)
+    except (OSError, ValueError):
+        return []
+    return [n for n in items if isinstance(n, dict)] if isinstance(items, list) else []
+
+
+def notifications_context(question, on):
+    if not on:
+        return None
+    items = waiting_notifications()
+    if not items:
+        if ABOUT_NOTIFICATIONS.search(question or ""):
+            return "no notifications are waiting on their desktop right now"
+        return None
+    if not ABOUT_NOTIFICATIONS.search(question or ""):
+        return (f"{len(items)} notifications are waiting on their desktop; they are listed in {NOTIFICATIONS} "
+                "(read it only if the question is about notifications or what they missed)")
+    lines = []
+    for n in items[:60]:
+        line = " · ".join(str(n.get(k) or "").strip() for k in ("time", "app", "title", "text") if n.get(k))
+        lines.append(line[:300])
+    return (f"the {len(items)} notifications waiting on their desktop (oldest first), for “what did I miss?”: sum "
+            "them up briefly, most important first and grouped by app, and don't read every one out:\n  "
+            + "\n  ".join(lines))
 
 # Always allowed without asking: looking at files, and reminders (they change nothing that can't be undone)
 ALWAYS_ALLOWED = ["Read(~/**)", "Glob", "Grep", "Bash(aiw remind:*)", "Bash(aiw reminders:*)", "Bash(date:*)",
@@ -390,6 +436,9 @@ class Claude:
             if self.screen and time.time() - self.screen[1] < 600 and os.path.exists(self.screen[0]):
                 context.append(f"a screenshot of their screen from the moment they called you is at {self.screen[0]} "
                                "(look at it with the Read tool only if the question is about what is on the screen)")
+            missed = notifications_context(text, self.conf.get("notifications", True))
+            if missed:
+                context.append(missed)
             if self.customizing:
                 context.append(CUSTOMIZE)
             self.selection = self.files = self.clip = self.area = None  # these belong to this one question
@@ -601,7 +650,9 @@ class Listener:
     CHUNK = 3200  # 100 ms of 16 kHz 16-bit mono
     # (seconds of quiet that end it, longest it listens, how long it waits for the first word)
     # "hold": push to talk (the Windows key held down): it listens until the key is let go, never stops by itself early
-    LIMITS = {"ask": (1.2, 15, 7), "test": (1.2, 15, 7), "dictate": (1.6, 60, 8), "hold": (None, 60, 60)}
+    # "follow": a live conversation listens again after the answer; quiet for a few seconds ends it
+    LIMITS = {"ask": (1.2, 15, 7), "test": (1.2, 15, 7), "dictate": (1.6, 60, 8), "hold": (None, 60, 60),
+              "follow": (1.2, 20, 6)}
 
     def __init__(self, on_text, conf=None):
         self.on_text = on_text
@@ -639,6 +690,8 @@ class Listener:
             return
         self.stopping.clear()
         self.discard = False
+        if self.mode == "follow":
+            send("live", on=True)
         self.thread = threading.Thread(target=self._run, args=(cmd,), daemon=True)
         self.thread.start()
 
@@ -700,7 +753,10 @@ class Listener:
             self._out("state", state="idle")
             return
         if not speaking and not self.stopping.is_set():
-            self._out("heard", text="")
+            if self.mode == "follow":  # nothing more to say: the live conversation ends quietly
+                send("live", on=False)
+            else:
+                self._out("heard", text="")
             self._out("state", state="idle")
             return
         self._out("state", state="transcribing")
@@ -719,7 +775,10 @@ class Listener:
         finally:
             os.unlink(path)
         self._out("heard", text=text)
-        if text and self.mode in ("ask", "hold"):
+        if self.mode == "follow" and (not text or is_goodbye(text)):
+            send("live", on=False, bye=bool(text))
+            self._out("state", state="idle")
+        elif text and self.mode in ("ask", "hold", "follow"):
             self.on_text(text, True)
         else:
             self._out("state", state="idle")
@@ -778,16 +837,19 @@ class Speaker:
     def busy(self):
         return self.proc is not None and self.proc.poll() is None
 
-    def speak(self, text):
+    def speak(self, text, then=None):
+        """Say it; then() runs when it was said to the end (not when it was stopped)."""
         text = speakable(text)
         if not text or not self.available():
+            if then:
+                then()
             return
         with self.lock:
             self.generation += 1
             gen = self.generation
-        threading.Thread(target=self._run, args=(text, gen), daemon=True).start()
+        threading.Thread(target=self._run, args=(text, gen, then), daemon=True).start()
 
-    def _run(self, text, gen):
+    def _run(self, text, gen, then=None):
         fd, path = tempfile.mkstemp(prefix="aiw-say-", suffix=".wav")
         os.close(fd)
         try:
@@ -805,6 +867,8 @@ class Speaker:
             os.unlink(path)
             if gen == self.generation:
                 send("speaking", on=False)
+                if then:
+                    then()
 
     def stop(self):
         with self.lock:
@@ -1146,7 +1210,22 @@ def main():
              wake=wake.running() or (conf["enabled"] and conf["wake"] and wake.available()), screen=conf["screen"],
              can_speak=speaker.available(), can_wake=wake.available())
 
-    claude.on_done = lambda text, spoken: speaker.speak(text) if spoken and conf["speak"] else None
+    watching = [False]  # the panel or AI Home is in front: a live conversation may listen again
+
+    def follow():
+        if conf["live"] and conf["enabled"] and watching[0] and not claude.busy and not listener.busy():
+            # a moment after the voice stops, so the microphone doesn't hear the end of it
+            threading.Timer(0.35, lambda: watching[0] and not listener.busy() and listener.start("follow")).start()
+
+    def answered(text, spoken):
+        if not spoken:
+            return
+        if conf["speak"]:
+            speaker.speak(text, then=follow)
+        else:
+            follow()
+
+    claude.on_done = answered
     apply(settings())
     for line in sys.stdin:
         try:
@@ -1168,6 +1247,10 @@ def main():
             listener.start("dictate")
         elif kind == "stop":
             listener.stop()
+        elif kind == "watching":  # the panel or AI Home is in front (or not anymore)
+            watching[0] = bool(msg.get("on"))
+            if not watching[0] and listener.mode == "follow":
+                listener.cancel()
         elif kind == "cancel":
             listener.cancel()
             speaker.stop()

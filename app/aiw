@@ -104,6 +104,12 @@ case "$cmd" in
         fi
         exec python3 "$APP/assistant/assistant.py" --wake-test
         ;;
+    missed)
+        # "What did I miss?": Claude sums up the notifications waiting in GNOME's list
+        gdbus call --session --dest org.aiworkspace.Claude --object-path /org/aiworkspace/Claude \
+            --method org.aiworkspace.Claude.Action missed >/dev/null 2>&1 ||
+            { echo "Claude in the desktop is not running. Log out and in again." >&2; exit 1; }
+        ;;
     health)
         # a quick, read-only check of this PC (memory, disk, heat, the NVIDIA driver...); Claude explains it
         if [ "${1:-}" = ask ]; then  # the app menu: Claude in the desktop checks and explains it
@@ -215,12 +221,12 @@ case "$cmd" in
         key="${1:-}"
         value="${2:-}"
         usage="Usage: aiw set KEY VALUE   (the same settings as the 4lii's Taste window)
-  enabled|hold|wake|autolisten|speak|screen|glow|selection|memory|bridge|aiindicator|files|history|search|rainbowmenus|rainbowwork|rainbowaccent|rainbowapps|macbar|smartmenu|maclook|macdock|maccc|clipboard|dictation  on|off
+  enabled|hold|wake|autolisten|speak|screen|glow|selection|memory|bridge|aiindicator|files|history|search|rainbowmenus|rainbowwork|rainbowaccent|rainbowapps|macbar|smartmenu|maclook|macdock|maccc|clipboard|dictation|live|notifications  on|off
   rainbowmotion  gentle|lively|active   access  smart|ask|full (Claude's freedom)
   holdtime  short|normal|long   voice|hearlang  auto|fa|en   hearing  accurate|fast   answers  short|detailed
   wakeword  hey|claude|computer|jarvis   wakesense  easy|normal|strict"
         case "$key" in
-            enabled | hold | wake | autolisten | speak | screen | glow | selection | memory | bridge | aiindicator | files | history | search | rainbowmenus | rainbowwork | rainbowaccent | rainbowapps | macbar | smartmenu | maclook | macdock | maccc | clipboard | dictation)
+            enabled | hold | wake | autolisten | speak | screen | glow | selection | memory | bridge | aiindicator | files | history | search | rainbowmenus | rainbowwork | rainbowaccent | rainbowapps | macbar | smartmenu | maclook | macdock | maccc | clipboard | dictation | live | notifications)
                 [[ $value =~ ^(on|off)$ ]] ;;
             holdtime) [[ $value =~ ^(short|normal|long)$ ]] ;;
             voice | hearlang) [[ $value =~ ^(auto|fa|en)$ ]] ;;
@@ -289,6 +295,7 @@ aiw home        open AI Home: talk, chats, memory, Customize, PC health (voice f
 aiw taste       open 4lii's Taste (all settings)
 aiw wake-test   check that "Hey Claude" works: shows the microphone level and what it hears
 aiw tweak list  the changes Claude made in "Customize your OS how you want"; aiw tweak undo ID|all  undoes them
+aiw missed      "What did I miss?": Claude sums up the notifications waiting for you
 aiw health      a quick check of this PC: memory, disk, heat, the NVIDIA driver (only looks, changes nothing)
 aiw set KEY VALUE   change a 4lii's Taste setting (aiw set with nothing after it lists them)
 aiw remind --in 10m "text"  |  --at "17:30" "text"  |  --cancel ID      aiw reminders   list them

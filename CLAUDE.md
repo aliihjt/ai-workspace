@@ -46,9 +46,18 @@
   only — never run their install.sh; GTK 4 styles extracted from the gresource to $DATA/mac/gtk4 and imported in
   ~/.config/gtk-4.0/gtk.css; the old look saved in $DATA/mac/previous; `aiw undo` puts it all back).
   Push to talk (owner's wish): holding the Windows key past the hold time opens the panel listening while it is held
-  (_startPush, assistant Listener mode "hold": no silence end); letting go = overlay-key › {type:'stop'} › Claude answers;
-  no overlay-key within 400 ms after release (a shortcut like Windows+E) › _cancelPush (quiet + hide). Without voice
-  the old "open on release" stays. AI Home (owner's wish): app/home/home.js (gjs -m, GTK 4 + libadwaita, `aiw home`,
+  (_startPush, assistant Listener mode "hold": no silence end); letting go is seen by the key poll (GNOME sends no
+  overlay-key on release while the panel is modal) › _finishPush › {type:'stop'} › Claude answers; another key, a GNOME
+  shortcut (accelerator-activated, like Windows+E) or Esc › _cancelPush (quiet + hide). Without voice the old "open on
+  release" stays. Live conversation (owner's wish, setting `live`): after a spoken answer is said to the end (Speaker
+  then=), the assistant listens again (Listener mode "follow", 6 s for a first word) while the extension reports
+  `watching` (panel in voice mode, or AI Home in front); message `live {on, bye}`; silence or a goodbye ("thanks",
+  «مرسی»: is_goodbye) ends it, and bye closes the panel. "What did I miss?" (owner's wish, setting `notifications`): the
+  extension saves GNOME's waiting notifications (Main.messageTray.getSources) to $DATA/notifications.json before each
+  question; the assistant puts them in the context of a question about notifications (else only says where they are);
+  whatDidIMiss() from the smart menu chip (with the count), Control Center, AI Home, Action `missed`, `aiw missed`;
+  _nudgeMissed offers the summary (a MessageTray notification) after unlock or Do Not Disturb off when 3+ new ones came
+  ($DATA/missed-seen). AI Home (owner's wish): app/home/home.js (gjs -m, GTK 4 + libadwaita, `aiw home`,
   aiworkspace-home.desktop, pinned to the dock once: $DATA/home-pinned) with pages Talk (voice-first orb), Chats,
   Memory, Customize (customize.js, shared with prefs.js), PC Health, Claude account (claude-desktop, the official Linux
   beta app, when installed; open_claude prefers it). It drives the same Claude through the extension's D-Bus

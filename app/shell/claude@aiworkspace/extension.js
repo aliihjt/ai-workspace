@@ -14,6 +14,7 @@ import St from 'gi://St';
 import Cairo from 'cairo';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import * as MessageTray from 'resource:///org/gnome/shell/ui/messageTray.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import {Extension, InjectionManager} from 'resource:///org/gnome/shell/extensions/extension.js';
@@ -69,6 +70,12 @@ const LOGO = GLib.build_filenamev([DATA, 'app', 'assets', 'ai-workspace.svg']);
 const SYMBOLIC = GLib.build_filenamev([DATA, 'app', 'assets', 'claude-symbolic.svg']);
 const AIW = GLib.build_filenamev([GLib.get_home_dir(), '.local', 'bin', 'aiw']);
 const HISTORY_FILE = GLib.build_filenamev([DATA, 'history.json']);
+// "What did I miss?": the notifications waiting in GNOME's list, saved for Claude before each question
+const NOTIFICATIONS_FILE = GLib.build_filenamev([DATA, 'notifications.json']);
+const MISSED_SEEN = GLib.build_filenamev([DATA, 'missed-seen']);  // when they last heard what they missed
+const MISSED_NUDGE = 3;  // this many new ones while away (locked or Do Not Disturb): offer a summary
+// when a notification was first seen, for a GNOME that doesn't say when it came (kept while the screen is locked)
+const FIRST_SEEN = new WeakMap();
 const WELCOME_DONE = GLib.build_filenamev([DATA, 'welcome-done']);
 const CREDENTIALS = GLib.build_filenamev([GLib.get_home_dir(), '.claude', '.credentials.json']);
 const ASK_DESKTOP = GLib.build_filenamev([GLib.get_user_data_dir(), 'applications', 'aiworkspace-ask.desktop']);
@@ -775,6 +782,8 @@ class SmartMenu {
             ['👀 What’s on my screen?', () => this._ext.Ask('What is on my screen?')],
             ['🩺 Check my PC', () => this._ext.checkHealth()],
             ['🏠 AI Home', () => this._ext.openHome()]];
+        const missed = this._ext.missedCount();
+        if (missed) chips.push([`🔔 What did I miss? (${missed})`, () => this._ext.whatDidIMiss()]);
         const reminders = this._ext.reminderCount();
         chips.push([reminders ? `⏰ ${reminders} reminder${reminders > 1 ? 's' : ''}` : '⏰ Set a reminder',
             () => this._ext.Ask(reminders ? 'What reminders do I have?' : 'Help me set a reminder.')]);
@@ -1116,6 +1125,17 @@ export default class ClaudeExtension extends Extension {
 
         // started now (not on first use) so it can listen for "Hey Claude"
         this._startHelper();
+
+        // back at the PC (this runs again after unlocking) or out of Do Not Disturb: offer what was missed
+        this._notifySettings = new Gio.Settings({schema_id: 'org.gnome.desktop.notifications'});
+        this._bannersId = this._notifySettings.connect('changed::show-banners', () => {
+            if (this._notifySettings.get_boolean('show-banners')) this._nudgeMissed();
+        });
+        this._nudgeTimer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 4, () => {
+            this._nudgeTimer = 0;
+            this._nudgeMissed();
+            return GLib.SOURCE_REMOVE;
+        });
     }
 
     get flags() { return this._flags; }
@@ -1475,6 +1495,7 @@ export default class ClaudeExtension extends Extension {
             update: () => this.runAiw(['update'], 'Updating AI Workspace in the background…'),
             waketest: () => this.runAiw(['wake-test', 'window']),
             health: () => this.checkHealth(),
+            missed: () => this.whatDidIMiss(),
         };
         actions[name]?.();
     }
@@ -1828,6 +1849,7 @@ export default class ClaudeExtension extends Extension {
 
     _applySetting(key, value) {
         if (key === 'clipboard') this._syncClipboard();
+        if (key === 'notifications') this._saveNotifications();
         if (key === 'dictation' || key === 'enabled') this._syncDictation();
         if (key === 'maccc') this._syncControlCenter();
         if (key === 'maclook') this._syncMacLook();
@@ -1927,6 +1949,11 @@ export default class ClaudeExtension extends Extension {
 
     disable() {
         this._enabled = false;
+        if (this._bannersId) this._notifySettings.disconnect(this._bannersId);
+        this._bannersId = 0;
+        this._notifySettings = null;
+        if (this._nudgeTimer) GLib.source_remove(this._nudgeTimer);
+        this._nudgeTimer = 0;
         this._ai?.destroy();
         this._ai = null;
         this._smart?.destroy();
@@ -2021,6 +2048,97 @@ export default class ClaudeExtension extends Extension {
 
     HomeActive(active) {  // AI Home is in front: what Claude says goes there, the panel stays down
         this._homeActive = active;
+        this._syncWatching();
+    }
+
+    // a live conversation listens again after a spoken answer only while someone is looking: the panel in voice
+    // mode, or AI Home in front
+    _syncWatching() {
+        const on = !!((this._visible && !this._typing) || this._homeActive);
+        if (on === this._watching) return;
+        this._watching = on;
+        this._send({type: 'watching', on});
+    }
+
+    // ---- "What did I miss?": the notifications waiting in GNOME's list (not the ones already dismissed)
+    _waitingNotifications() {
+        const items = [];
+        let sources = [];
+        try {
+            sources = Main.messageTray.getSources();
+        } catch {}
+        for (const source of sources) {
+            for (const n of source.notifications ?? []) {
+                if (n === this._missedNote) continue;
+                const title = String(n.title ?? '').trim();
+                const text = String(n.body ?? n.bannerBodyText ?? '').replace(/\s+/g, ' ').trim();
+                if (!title && !text) continue;
+                if (!FIRST_SEEN.has(n)) FIRST_SEEN.set(n, GLib.DateTime.new_now_local());
+                const when = n.datetime instanceof GLib.DateTime ? n.datetime : FIRST_SEEN.get(n);
+                items.push({app: String(source.title ?? ''), title, text: text.slice(0, 500),
+                    time: when.format('%a %H:%M'), at: when.to_unix()});
+            }
+        }
+        return items.sort((a, b) => a.at - b.at);
+    }
+
+    missedCount() {
+        return this.conf.notifications === 'on' ? this._waitingNotifications().length : 0;
+    }
+
+    // Claude reads them from this file (the helper puts them with a question about notifications)
+    _saveNotifications() {
+        try {
+            if (this.conf.notifications !== 'on') {
+                if (GLib.file_test(NOTIFICATIONS_FILE, GLib.FileTest.EXISTS)) GLib.unlink(NOTIFICATIONS_FILE);
+                return;
+            }
+            GLib.mkdir_with_parents(DATA, 0o755);
+            GLib.file_set_contents(NOTIFICATIONS_FILE, JSON.stringify(this._waitingNotifications()));
+        } catch (e) {
+            console.error(`Claude (AI Workspace): notifications: ${e.message}`);
+        }
+    }
+
+    whatDidIMiss() {
+        if (this.conf.notifications !== 'on') {
+            Main.notify('Claude can’t see your notifications', 'Turn on 4lii’s Taste › Privacy › Notifications.');
+            return;
+        }
+        try {
+            GLib.file_set_contents(MISSED_SEEN, `${Math.floor(Date.now() / 1000)}\n`);
+        } catch {}
+        this._missedNote?.destroy?.();
+        this._missedNote = null;
+        this.Ask('What did I miss?');
+    }
+
+    _nudgeMissed() {
+        if (this.conf.notifications !== 'on' || this.conf.enabled !== 'on' || this._visible) return;
+        let since = 0;
+        try {
+            const [ok, bytes] = GLib.file_get_contents(MISSED_SEEN);
+            if (ok) since = Number(new TextDecoder().decode(bytes).trim()) || 0;
+        } catch {}
+        const fresh = this._waitingNotifications().filter(n => n.at > since);
+        if (fresh.length < MISSED_NUDGE) return;
+        try {
+            GLib.file_set_contents(MISSED_SEEN, `${Math.floor(Date.now() / 1000)}\n`);
+        } catch {}
+        const title = `You missed ${fresh.length} notifications`;
+        const body = 'Claude can sum them up for you.';
+        try {
+            const source = MessageTray.getSystemSource();
+            const note = new MessageTray.Notification({source, title, body, isTransient: true});
+            note.addAction('What did I miss?', () => this.whatDidIMiss());
+            note.connect('destroy', () => {
+                if (this._missedNote === note) this._missedNote = null;
+            });
+            this._missedNote = note;
+            source.addNotification(note);
+        } catch (e) {
+            console.error(`Claude (AI Workspace): missed: ${e.message}`);
+        }
     }
 
     History() {
@@ -2477,6 +2595,7 @@ export default class ClaudeExtension extends Extension {
         }
         if (on) this._entry.grab_key_focus();
         else this._root.grab_key_focus();
+        this._syncWatching();
         this._compact();
         this._syncVoice();
         this._syncExamples();
@@ -2504,6 +2623,7 @@ export default class ClaudeExtension extends Extension {
         };
         let text = words[this._state] ?? '';
         if (this._state === 'listening' && this._pushing) text = 'Listening… let go when you’re done';
+        else if (this._state === 'listening' && this._live) text = 'I’m listening… say “thanks” when you’re done';
         if (!text && ['idle', 'ready', undefined].includes(this._state) && !this._turn)
             text = this._hasVoice() ? 'What can I do for you?' : 'Voice is not installed: press ⌨ to type.';
         this._voiceText.text = text;
@@ -2607,6 +2727,7 @@ export default class ClaudeExtension extends Extension {
         if (listen === 'hold' && !this._pushing) listen = true;  // let go before it opened: listen as usual
         if (listen && this._state !== 'thinking' && this._state !== 'working') this._listen(listen === 'hold');
         this._wave.start();
+        this._syncWatching();
         this._dbus?.emit_property_changed('Visible', GLib.Variant.new_boolean(true));
         this._syncWorkGlow();
         this._startPanelAccents();
@@ -2615,6 +2736,8 @@ export default class ClaudeExtension extends Extension {
     hide() {
         if (!this._visible) return;
         this._visible = false;
+        this._live = false;
+        this._syncWatching();
         this._send({type: 'quiet'});  // stop listening and stop talking
         Main.popModal(this._grab);
         this._grab = null;
@@ -2741,6 +2864,7 @@ export default class ClaudeExtension extends Extension {
         this._entry.set_text('');
         this._newTurn(text);
         this._clearChips();  // selection and files went with this question
+        this._saveNotifications();
         this._send({type: 'ask', text});
     }
 
@@ -2792,6 +2916,7 @@ export default class ClaudeExtension extends Extension {
     }
 
     _setState(state) {
+        if (state === 'listening' && this._state !== 'listening') this._saveNotifications();  // a spoken question
         this._state = state;
         this._syncWorkGlow();
         this._ai?.setState(state, this._speaking);
@@ -2844,6 +2969,16 @@ export default class ClaudeExtension extends Extension {
             break;
         case 'state':
             this._setState(msg.state);
+            break;
+        case 'live':  // a live conversation: listening again after the answer, or over
+            this._live = !!msg.on;
+            this._syncVoice();
+            if (msg.bye && this._visible && !this._homeActive) {
+                GLib.timeout_add(GLib.PRIORITY_DEFAULT, 700, () => {
+                    if (!this._live && this._state !== 'listening') this.hide();
+                    return GLib.SOURCE_REMOVE;
+                });
+            }
             break;
         case 'level':
             this._glow.setLevel(msg.value);
@@ -2945,6 +3080,7 @@ export default class ClaudeExtension extends Extension {
         this._readLine();
         const queued = this._queue;
         this._queue = [];
+        if (this._watching) queued.unshift({type: 'watching', on: true});  // a new helper starts not watching
         queued.forEach(obj => this._send(obj));
     }
 

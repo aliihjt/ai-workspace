@@ -474,6 +474,40 @@ kill "$home_app" 2>/dev/null
 wait "$home_app" 2>/dev/null
 sleep 0.5
 
+# 25) "What did I miss?": the notifications waiting in GNOME's list; after time away, an offer to sum them up
+ev "Main.notify('Sara', 'Are you coming tomorrow?'); Main.notify('Updates ready', '3 apps can be updated');
+    Main.notify('Calendar', 'Dentist at 17:00'); 'ok'" >/dev/null
+sleep 1
+[[ $(ev "$ext.missedCount() >= 3") == *"'true'"* ]] || fail "the waiting notifications were not counted: $(ev "$ext.missedCount()")"
+ev "$ext._saveNotifications(); 'ok'" >/dev/null
+grep -q 'Dentist at 17:00' "${XDG_DATA_HOME:-$HOME/.local/share}/aiworkspace/notifications.json" ||
+    fail 'the waiting notifications were not saved for Claude'
+echo 0 >"${XDG_DATA_HOME:-$HOME/.local/share}/aiworkspace/missed-seen"
+ev "$ext._nudgeMissed(); 'ok'" >/dev/null
+sleep 0.8
+[[ $(ev "!!$ext._missedNote") == *"'true'"* ]] || fail 'coming back to many notifications did not offer a summary'
+shot 37-missed-offer.png
+ev "$ext._nudgeMissed(); 'ok'" >/dev/null  # once: not again for the same notifications
+ev "$ext.whatDidIMiss(); 'ok'" >/dev/null
+sleep 2
+[[ $(ev "$ext._turn?.question ?? ''") == *'What did I miss'* ]] || fail '“What did I miss?” did not ask Claude'
+shot 38-what-did-i-miss.png
+ev "$ext.hide(); 'ok'" >/dev/null
+sleep 0.5
+
+# 26) live conversation: after a spoken answer Claude listens again; “thanks” closes the panel
+ev "$ext.newConversation(); $ext.show(false); 'ok'" >/dev/null
+sleep 1.5
+ev "$ext._setTyping(false); $ext._newTurn('What is the weather like?');
+    $ext._turn.a.text = 'Sunny and 18 degrees in Tehran.'; $ext._turn.a.show();
+    $ext._handle({type: 'live', on: true}); $ext._setState('listening'); $ext._wave.setLevel(0.5); 'ok'" >/dev/null
+sleep 0.8
+[[ $(ev "$ext._voiceText.text") == *thanks* ]] || fail "the live conversation hint did not show: $(ev "$ext._voiceText.text")"
+shot 39-live-conversation.png
+ev "$ext._setState('idle'); $ext._handle({type: 'live', on: false, bye: true}); 'ok'" >/dev/null
+sleep 1.5
+[[ $(visible) == *'Visible = false'* ]] || fail 'saying “thanks” did not close the panel'
+
 # 15) the welcome tour, step by step
 gdbus call --session --dest org.aiworkspace.Claude --object-path /org/aiworkspace/Claude \
     --method org.aiworkspace.Claude.Welcome >/dev/null

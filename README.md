@@ -5,6 +5,13 @@
 - ✨ **Claude is part of the desktop, like Siri**: **hold the Windows key and talk, then let go**: Claude answers.
   It listens for as long as you hold the key, with a rainbow wave that moves with your voice; your words appear, then a short
   answer. Tap **⌨** (or just start typing) to type instead. Shortcuts like Windows+E never open Claude by mistake.
+- 🗣️ **Live conversation**: after Claude answers out loud, it listens again by itself, so you can just talk back,
+  like a real conversation. Stay quiet for a few seconds, or say **"thanks"** (or «مرسی»), and it stops; "thanks" also
+  closes the panel. Turn it off in 4lii's Taste › Claude › Voice › **Live conversation**.
+- 🔔 **What did I miss?**: ask it out loud, or tap **🔔 What did I miss?** in the smart menu, the Control Center or AI Home.
+  Claude sums up the notifications waiting for you, the important ones first. When 3 or more came while you were away
+  (screen locked or Focus on), a notification offers the summary. Claude only reads them when you ask; turn it off in
+  4lii's Taste › Privacy › **Notifications**. In a terminal: `aiw missed`.
 - 🏠 **AI Home**: one app for everything about Claude (in the app menu and the dock, or `aiw home`). It opens **voice
   first** with a glowing orb: tap it (or press Space) and talk. It also has **Chats** (the same conversation as the
   Windows-key panel), **Memory** (what Claude remembers, and the shared memory of your AIs), **Customize your OS**,
