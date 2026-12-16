@@ -1068,6 +1068,7 @@ export default class ClaudeExtension extends Extension {
         this._queue = [];
         this._flags = {};
         this._restarts = 0;
+        this._watching = false;
         this._enabled = true;
         this.conf = readSettings();
 
@@ -1091,6 +1092,9 @@ export default class ClaudeExtension extends Extension {
         this._dbus.export(Gio.DBus.session, '/org/aiworkspace/Claude');
         this._nameId = Gio.bus_own_name_on_connection(Gio.DBus.session, 'org.aiworkspace.Claude',
             Gio.BusNameOwnerFlags.REPLACE, null, null);
+        // AI Home closed or crashed without saying so: it is not in front anymore
+        this._homeWatch = Gio.bus_watch_name_on_connection(Gio.DBus.session, 'org.aiworkspace.Home',
+            Gio.BusNameWatcherFlags.NONE, null, () => this.HomeActive(false));
 
         this._startRainbow();
         this._macbar = new MacBar(this);
@@ -1954,6 +1958,9 @@ export default class ClaudeExtension extends Extension {
         this._notifySettings = null;
         if (this._nudgeTimer) GLib.source_remove(this._nudgeTimer);
         this._nudgeTimer = 0;
+        this._missedSource?.destroy();
+        this._missedSource = null;
+        this._missedNote = null;
         this._ai?.destroy();
         this._ai = null;
         this._smart?.destroy();
@@ -1997,6 +2004,8 @@ export default class ClaudeExtension extends Extension {
         this._giveBackWindowsKey();
         if (this._nameId) Gio.bus_unown_name(this._nameId);
         this._nameId = 0;
+        if (this._homeWatch) Gio.bus_unwatch_name(this._homeWatch);
+        this._homeWatch = 0;
         this._dbus?.unexport();
         this._dbus = null;
         if (this._visible) Main.popModal(this._grab);
@@ -2068,8 +2077,8 @@ export default class ClaudeExtension extends Extension {
             sources = Main.messageTray.getSources();
         } catch {}
         for (const source of sources) {
+            if (source === this._missedSource) continue;  // Claude's own offer
             for (const n of source.notifications ?? []) {
-                if (n === this._missedNote) continue;
                 const title = String(n.title ?? '').trim();
                 const text = String(n.body ?? n.bannerBodyText ?? '').replace(/\s+/g, ' ').trim();
                 if (!title && !text) continue;
@@ -2128,7 +2137,15 @@ export default class ClaudeExtension extends Extension {
         const title = `You missed ${fresh.length} notifications`;
         const body = 'Claude can sum them up for you.';
         try {
-            const source = MessageTray.getSystemSource();
+            // a source of its own: GNOME keeps only 3 notifications per source, so the offer pushes none of theirs out
+            if (!this._missedSource) {
+                this._missedSource = new MessageTray.Source({title: 'Claude', iconName: 'starred-symbolic'});
+                this._missedSource.connect('destroy', () => {
+                    this._missedSource = null;
+                });
+                Main.messageTray.add(this._missedSource);
+            }
+            const source = this._missedSource;
             const note = new MessageTray.Notification({source, title, body, isTransient: true});
             note.addAction('What did I miss?', () => this.whatDidIMiss());
             note.connect('destroy', () => {

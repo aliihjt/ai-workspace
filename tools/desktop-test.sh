@@ -491,6 +491,7 @@ ev "$ext._nudgeMissed(); 'ok'" >/dev/null  # once: not again for the same notifi
 ev "$ext.whatDidIMiss(); 'ok'" >/dev/null
 sleep 2
 [[ $(ev "$ext._turn?.question ?? ''") == *'What did I miss'* ]] || fail '“What did I miss?” did not ask Claude'
+[[ $(ev "$ext._turn?.a.text ?? ''") == *Sara* ]] || fail 'Claude did not get every waiting notification'
 shot 38-what-did-i-miss.png
 ev "$ext.hide(); 'ok'" >/dev/null
 sleep 0.5
