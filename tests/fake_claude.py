@@ -65,6 +65,12 @@ for line in sys.stdin:
         elif "which are off" in text:
             off = sys.argv[sys.argv.index("--disallowedTools") + 1] if "--disallowedTools" in sys.argv else "none"
             out({"type": "result", "subtype": "success", "is_error": False, "result": off})
+        elif "notifications waiting on their desktop (oldest first)" in text or "no notifications are waiting" in text:
+            answer = ("Nothing waiting." if "no notifications are waiting" in text else
+                      " | ".join(line.strip().rstrip(")") for line in text.split("\n") if " · " in line))
+            out({"type": "result", "subtype": "success", "is_error": False, "result": answer})
+        elif "notifications are waiting on their desktop; they are listed in" in text:
+            out({"type": "result", "subtype": "success", "is_error": False, "result": "Notifications offered."})
         elif "Customize your OS how you want" in text:
             say("Customizing.")
             out({"type": "result", "subtype": "success", "is_error": False, "result": "Customizing."})

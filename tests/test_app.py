@@ -270,14 +270,14 @@ class DesktopTest(unittest.TestCase):
                                  "holdtime", "voice", "answers", "hearing", "hearlang",
                                  "rainbowmenus", "rainbowwork", "rainbowmotion", "rainbowaccent", "rainbowapps",
                                  "macbar", "smartmenu", "maclook", "macdock", "wakeword", "wakesense",
-                                 "maccc", "clipboard", "dictation"})
+                                 "maccc", "clipboard", "dictation", "live", "notifications"})
         for name in names:
             self.assertIn(name, aiw)
         # every setting has a row in the window (the Claude switch is the header)
         pages = js[js.index("export const PAGES"):js.index("const PRESET_KEYS")]
         self.assertEqual(set(re.findall(r"\['(\w+)', '", pages)) | {"enabled"}, names)
         for name in ("enabled", "speak", "wake", "screen", "voice", "answers", "selection", "memory", "bridge", "access",
-                     "hearing", "hearlang", "wakeword", "wakesense"):
+                     "hearing", "hearlang", "wakeword", "wakesense", "live", "notifications"):
             self.assertIn(f'"{name}"', py)
         self.assertIn("'aiworkspace', 'settings'", js)
         self.assertIn('"aiworkspace", "settings"', py)

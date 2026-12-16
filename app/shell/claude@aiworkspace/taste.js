@@ -10,7 +10,7 @@ export const DEFAULTS = {
     enabled: 'on', hold: 'on', wake: 'on', speak: 'on', screen: 'on', glow: 'on', autolisten: 'on',
     selection: 'on', memory: 'on', bridge: 'on', files: 'on', history: 'on', search: 'on', aiindicator: 'on',
     rainbowmenus: 'on', rainbowwork: 'on', rainbowaccent: 'on', rainbowapps: 'on', macbar: 'on', smartmenu: 'on',
-    maclook: 'on', macdock: 'on', maccc: 'on', clipboard: 'on', dictation: 'on',
+    maclook: 'on', macdock: 'on', maccc: 'on', clipboard: 'on', dictation: 'on', live: 'on', notifications: 'on',
     holdtime: 'normal', voice: 'auto', answers: 'short', hearing: 'accurate', hearlang: 'auto', rainbowmotion: 'gentle',
     access: 'smart', wakeword: 'hey', wakesense: 'normal',
 };
@@ -32,6 +32,7 @@ export const PAGES = [
     {title: 'Simple', icon: 'emblem-default-symbolic', simple: true, groups: [
         {title: 'Most used', rows: [
             ['speak', 'Talk back', 'Claude says its answers out loud'],
+            ['live', 'Live conversation', 'After answering out loud, Claude listens again so you can talk back. Say “thanks” to finish.'],
             ['wake', 'Wake word', 'Call Claude with your voice, without touching anything'],
             ['wakeword', 'Say', 'Hey Claude, Claude, Computer or Jarvis'],
             ['access', 'Claude’s freedom', 'Ask first: Claude asks before every change. Smart: everyday things without asking.'],
@@ -59,6 +60,7 @@ export const PAGES = [
             ['hearing', 'Hearing', 'Accurate understands Persian better'],
             ['hearlang', 'I speak'],
             ['speak', 'Talk back'],
+            ['live', 'Live conversation', 'After a spoken answer Claude listens again. Silence or “thanks” ends it.'],
             ['voice', 'Claude’s voice'],
         ]},
     ]},
@@ -67,6 +69,7 @@ export const PAGES = [
             ['screen', 'See the screen', 'A picture of the screen when you call Claude'],
             ['selection', 'Selected text', 'Text you selected goes with your question'],
             ['memory', 'Remember me', 'What you ask it to remember, in ~/AI/memory.md'],
+            ['notifications', 'Notifications', '“What did I miss?”: Claude sums up the notifications waiting for you, and tells you when many came while you were away'],
             ['bridge', 'Shared memory (AI Bridge)', 'Uses and adds to the memory your other AIs share (Claude account connector)'],
             ['access', 'Claude’s freedom',
                 'Smart: everyday things and your own files without asking. Disks and the admin password stay off limits.'],
@@ -97,12 +100,12 @@ export const PAGES = [
 ];
 
 // one tap sets many options at once (the Simple page); voice and hold time stay as they are
-const PRESET_KEYS = ['hold', 'wake', 'speak', 'screen', 'selection', 'memory', 'bridge', 'files', 'search', 'history', 'autolisten',
+const PRESET_KEYS = ['hold', 'wake', 'speak', 'live', 'notifications', 'screen', 'selection', 'memory', 'bridge', 'files', 'search', 'history', 'autolisten',
     'glow', 'rainbowmenus', 'rainbowwork', 'rainbowaccent', 'rainbowapps', 'rainbowmotion', 'aiindicator',
     'smartmenu', 'macbar', 'maclook', 'macdock', 'answers', 'access'];
 export const PRESETS = {
     simple: Object.fromEntries(PRESET_KEYS.map(k => [k, DEFAULTS[k]]).concat([
-        ['wake', 'off'], ['speak', 'off'], ['screen', 'off'], ['selection', 'off'], ['rainbowmenus', 'off'],
+        ['wake', 'off'], ['speak', 'off'], ['live', 'off'], ['screen', 'off'], ['selection', 'off'], ['rainbowmenus', 'off'],
         ['rainbowaccent', 'off'], ['rainbowapps', 'off'], ['access', 'ask']])),
     balanced: Object.fromEntries(PRESET_KEYS.map(k => [k, DEFAULTS[k]])),
     everything: Object.fromEntries(PRESET_KEYS.map(k => [k, k in CHOICES ? DEFAULTS[k] : 'on']).concat([
@@ -125,6 +128,7 @@ export const ACTIONS = [
     ['tour', 'Welcome tour', 'Show me around again'],
     ['waketest', 'Test “Hey Claude”', 'Checks the microphone and shows what Claude hears'],
     ['health', 'PC health check', 'Claude looks at memory, disk, heat and the NVIDIA driver, and says what to fix'],
+    ['missed', 'What did I miss?', 'Claude sums up the notifications waiting for you'],
     ['new', 'New conversation', 'Claude starts fresh'],
     ['clearhistory', 'Clear history', 'Remove old questions and answers from the panel'],
     ['forget', 'Forget what Claude remembers', 'Empties ~/AI/memory.md'],

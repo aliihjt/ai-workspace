@@ -423,7 +423,7 @@ export class ControlCenter {
             ['🎙  Voice typing', () => this._ext.toggleDictation()],
             ['🩺  PC health', () => this._ext.checkHealth()],
             ['⚙  4lii’s Taste', () => this._ext.openTaste()],
-            ['🧠  Memory', () => this._ext.openHome('memory')],
+            ['🔔  What I missed', () => this._ext.whatDidIMiss()],
         ]) {
             const b = new St.Button({label, style_class: 'aiw-cc-action', x_expand: true, can_focus: true});
             b.connect('clicked', () => {

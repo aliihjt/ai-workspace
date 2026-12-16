@@ -25,8 +25,10 @@ time.sleep(5)
 """
 SHERPA = """#!/bin/sh
 echo "$@" | grep -q -- "--whisper-task=transcribe" || exit 3
+said=" hi سلام"
+[ -f "$HOME/said" ] && said=$(cat "$HOME/said")  # a test can change what is "heard" next
 echo /tmp/x.wav
-echo '{"lang": "", "emotion": "", "event": "", "text": " hi سلام", "timestamps": [], "tokens": []}'
+echo '{"lang": "", "emotion": "", "event": "", "text": "'"$said"'", "timestamps": [], "tokens": []}'
 """
 
 
@@ -269,6 +271,70 @@ class TalkBackTest(unittest.TestCase):
         finally:
             h.close()
 
+    def test_live_conversation_listens_again(self):
+        """After a spoken answer, Claude listens again while the panel is open; “thanks” ends it."""
+        h = Helper(voice=True, extras=True)
+        try:
+            h.until("ready")
+            h.send(type="watching", on=True)
+            h.send(type="listen")
+            h.until("done", timeout=20)
+            h.until("speaking", timeout=10)  # on
+            off, _ = h.until("speaking", timeout=10)
+            self.assertFalse(off["on"])
+            live, _ = h.until("live", timeout=10)  # said to the end: it listens again by itself
+            self.assertTrue(live["on"])
+            heard, seen = h.until("heard", timeout=20)
+            self.assertIn("listening", [m.get("state") for m in seen])
+            self.assertEqual(heard["text"], "hi سلام")
+            with open(os.path.join(h.home, "said"), "w") as f:
+                f.write(" Thank you.")
+            h.until("done", timeout=20)  # the second question is answered, out loud again
+            live, _ = h.until("live", timeout=20)
+            self.assertTrue(live["on"])
+            bye, seen = h.until("live", timeout=20)
+            self.assertEqual(bye, {"type": "live", "on": False, "bye": True})
+            self.assertIn({"type": "heard", "text": "Thank you."}, seen)
+            self.assertFalse(any(m["type"] == "done" for m in seen), "a goodbye is not a question")
+        finally:
+            h.close()
+
+    def test_live_conversation_only_while_watching(self):
+        """The panel closed (or typing): the answer is said, and Claude doesn't listen again."""
+        h = Helper(voice=True, extras=True)
+        try:
+            h.until("ready")
+            h.send(type="listen")
+            h.until("done", timeout=20)
+            h.until("speaking", timeout=10)
+            _, seen = h.until("speaking", timeout=10)
+            time.sleep(1.5)
+            h.send(type="ask", text="hi")
+            _, seen = h.until("done", timeout=10)
+            self.assertFalse(any(m["type"] in ("live", "heard") for m in seen))
+        finally:
+            h.close()
+
+    def test_live_conversation_can_be_turned_off(self):
+        h = Helper(voice=True, extras=True)
+        try:
+            h.until("ready")
+            with open(os.path.join(h.home, ".config", "aiworkspace", "settings"), "a") as f:
+                f.write("live=off\n")
+            h.send(type="settings")
+            h.until("ready")
+            h.send(type="watching", on=True)
+            h.send(type="listen")
+            h.until("done", timeout=20)
+            h.until("speaking", timeout=10)
+            h.until("speaking", timeout=10)
+            time.sleep(1.5)
+            h.send(type="ask", text="hi")
+            _, seen = h.until("done", timeout=10)
+            self.assertFalse(any(m["type"] in ("live", "heard") for m in seen))
+        finally:
+            h.close()
+
     def test_typed_question_stays_quiet(self):
         h = Helper(voice=True, extras=True)
         try:
@@ -341,6 +407,20 @@ class ContextTest(unittest.TestCase):
     def ask(self, text):
         self.h.send(type="ask", text=text)
         return self.h.until("done")[0]["text"]
+
+    def test_what_did_i_miss(self):
+        """The notifications the desktop saved go with a question about them; other questions only hear of them."""
+        self.assertEqual(self.ask("What did I miss?"), "Nothing waiting.")
+        path = os.path.join(self.h.home, "data", "aiworkspace", "notifications.json")
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump([{"app": "Telegram", "title": "Sara", "text": "سلام، فردا میای؟", "time": "Tue 09:12", "at": 1},
+                       {"app": "Software", "title": "Updates ready", "text": "3 updates", "time": "Tue 10:00", "at": 2}], f)
+        answer = self.ask("What did I miss?")
+        self.assertEqual(answer, "Tue 09:12 · Telegram · Sara · سلام، فردا میای؟ | Tue 10:00 · Software · Updates ready · 3 updates")
+        self.assertEqual(self.ask("hello there"), "Notifications offered.")
+        self.settings("notifications=off\n")
+        self.assertIn("Hello", self.ask("what did I miss"))  # private: nothing goes with it
 
     def test_selected_text_goes_with_the_next_question_only(self):
         self.h.send(type="selection", text="Bonjour tout le monde")

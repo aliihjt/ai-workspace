@@ -308,7 +308,12 @@ class HomeWindow {
         this.entry = new Gtk.Entry({placeholder_text: 'Ask Claude…', css_classes: ['aiw-entry'], width_chars: 46,
             visible: false});
         this.entry.connect('activate', () => this._ask(this.entry.text));
+        // “What did I miss?”: Claude sums up the notifications waiting in GNOME's list
+        const missed = new Gtk.Button({icon_name: 'preferences-system-notifications-symbolic',
+            tooltip_text: 'What did I miss?', css_classes: ['aiw-round', 'aiw-glass']});
+        missed.connect('clicked', () => this._ask('What did I miss?'));
         bar.append(this.keyboard);
+        bar.append(missed);
         bar.append(this.entry);
         page.append(bar);
         this.hint = label('', ['aiw-small'], {xalign: 0.5, halign: Gtk.Align.CENTER});
@@ -340,7 +345,9 @@ class HomeWindow {
         };
         this.status.label = words[mode] ?? (this.typing ? 'Type your question' : 'Tap the orb and talk');
         this.status.visible = !!this.status.label;
-        this.hint.label = mode === 'listening' ? 'Tap the orb when you’re done'
+        if (mode === 'listening' && this.live) this.status.label = 'I’m listening…';
+        this.hint.label = mode === 'listening' && this.live ? 'Talk back, or say “thanks” when you’re done'
+            : mode === 'listening' ? 'Tap the orb when you’re done'
             : this.typing ? 'Enter to send   ·   🎙 to talk' : 'Space to talk   ·   ⌨ or just start typing   ·   or hold the Windows key anywhere';
     }
 
@@ -446,6 +453,10 @@ class HomeWindow {
             break;
         case 'level':
             this.orb.setLevel(msg.value);
+            break;
+        case 'live':  // a live conversation: Claude listens again after its answer, until silence or “thanks”
+            this.live = !!msg.on;
+            this._setMode(this.orb.mode);
             break;
         case 'speaking':
             this._setMode(msg.on ? 'speaking' : 'idle');
