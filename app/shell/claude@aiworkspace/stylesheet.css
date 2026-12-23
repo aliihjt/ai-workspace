@@ -257,6 +257,7 @@
 .aiw-dock-item { padding: 0 3px; border-radius: 12px; }
 .aiw-dock-item:focus { background-color: rgba(255, 255, 255, 0.10); }
 .aiw-dock-dot { width: 5px; height: 5px; border-radius: 3px; margin-top: 2px; background-color: rgba(255, 255, 255, 0.75); }
+.aiw-dock.aiw-light .aiw-dock-apps, .aiw-dock.aiw-light .aiw-dock-apps StIcon { color: rgba(0, 0, 0, 0.7); }
 .aiw-dock.aiw-light .aiw-dock-dot { background-color: rgba(0, 0, 0, 0.6); }
 .aiw-dock-dot-focus { background-color: #ffffff; }
 .aiw-dock-separator { width: 1px; height: 40px; margin: 0 6px; background-color: rgba(255, 255, 255, 0.22); }

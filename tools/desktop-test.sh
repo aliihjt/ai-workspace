@@ -296,7 +296,8 @@ shot 15-rainbow-accents.png
 ev 'Main.panel.statusArea.quickSettings.menu.close(); if (globalThis._aiwTile) _aiwTile.checked = _aiwWas; "ok"' >/dev/null
 sleep 0.8
 # nothing left behind once the menu closed: no rainbow edge, no rainbow colour on its tiles
-[[ $(ev "$ext._rainbow._frames.size") == *"'0'"* ]] || fail 'a rainbow edge stayed after the menu closed'
+# (a notification still on the screen keeps its own edge)
+[[ $(ev "$ext._rainbow._frames.has(Main.panel.statusArea.quickSettings.menu.box)") == *"'false'"* ]] || fail 'a rainbow edge stayed after the menu closed'
 # shellcheck disable=SC2016  # JavaScript, not shell
 [[ $(ev 'let n = 0; const walk = a => { if (a.get_style?.()?.includes("background-gradient-start")) n++; a.get_children().forEach(walk); };
     walk(Main.panel.statusArea.quickSettings.menu.box); `${n}`') == *'"0"'* ]] || fail 'rainbow colours stayed after the menu closed'
