@@ -30,9 +30,8 @@ export class MacDock {
             y_align: Clutter.ActorAlign.END});
         this._outer = new St.Widget({layout_manager: new Clutter.BinLayout(), reactive: false});
         this._outer.add_child(this._box);
-        try {
-            this._box.add_effect(new Shell.BlurEffect({mode: Shell.BlurMode.BACKGROUND, brightness: 0.75, radius: 40}));
-        } catch {}
+        // no background blur: on GNOME 46 it fills the whole square (dark corners around the rounded dock) and it
+        // flickers on some graphics drivers; a deeper glass colour (stylesheet.css) looks the same and stays steady
         this._label = new St.Label({style_class: 'aiw-dock-label', visible: false});
         Main.layoutManager.addChrome(this._outer, {affectsStruts: true, trackFullscreen: true});
         Main.layoutManager.addTopChrome(this._label);

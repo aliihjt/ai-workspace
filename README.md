@@ -46,7 +46,7 @@
   **Ask first**, or **Full access** (no questions at all; disks and the admin password stay off limits).
 - 🕘 **History**: scroll up in the panel to see earlier questions and answers.
 - 🌈 **Rainbow AI glow**: every menu and notification gets a gently moving rainbow edge, the accent colour (switched-on tiles, switches,
-  sliders, main buttons) turns into a moving rainbow, in apps too, and the screen edges glow softly while Claude works in the background.
+  sliders, main buttons) turns into a moving rainbow (a still one in apps), and the screen edges glow softly while Claude works in the background.
 - 🔎 **Search**: type a question in the search (Activities) and choose **Ask Claude**.
 - 🎙️ **All voice works on your PC**: hearing (an accurate model for Persian), speaking and "Hey Claude" run offline (no Google, no cloud).
 - ⚙️ **4lii's Taste**: every option in its own settings window, with the other Settings apps (apps menu › Settings › **4lii's Taste**).
@@ -136,7 +136,7 @@ The options are in five groups that fold open:
 | | Menus and notifications | a moving rainbow edge on the system menu, top-bar menus, Zorin's menu and notifications |
 | | Screen edges while Claude works | a soft glow while Claude works with the panel closed, or a reminder rings |
 | | Buttons, switches and sliders | the accent colour becomes a moving rainbow in the system menus and Claude's panel |
-| | In apps too | the same in apps (Settings, Files…); apps pick it up the next time they open |
+| | In apps too | a still rainbow in apps (Settings, Files…), so apps never flicker; apps pick it up the next time they open |
 | | Motion | Gentle (always, slow) / Lively / Only when Claude works |
 | **Tools** | Clipboard history | Windows+V: the last 30 things you copied (Windows+M still opens notifications) |
 | | Voice typing | Windows+H: speak, and your words are typed where the cursor is (Windows+H no longer minimizes a window while it's on) |

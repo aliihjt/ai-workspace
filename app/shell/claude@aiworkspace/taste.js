@@ -82,7 +82,7 @@ export const PAGES = [
             ['rainbowmenus', 'Menus and notifications'],
             ['rainbowwork', 'Screen edges while Claude works'],
             ['rainbowaccent', 'Buttons, switches and sliders'],
-            ['rainbowapps', 'In apps too', 'Apps pick it up the next time they open'],
+            ['rainbowapps', 'In apps too', 'A still rainbow; apps pick it up the next time they open'],
             ['rainbowmotion', 'Motion'],
         ]},
         {title: 'Mac style', rows: [
