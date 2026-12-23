@@ -78,6 +78,12 @@
   toggle-message-tray, flag $DATA/super-v-was-notifications), AreaPicker (Windows+Shift+S › ~/AI/.screen/area.png ›
   assistant 'area' context). Shortcuts live in the extension's schema (schemas/, compiled by install_extension).
   tools/desktop-test.sh tests it on a headless GNOME Shell and takes screenshots.
+- Steady screen (owner's report: random visual glitches; stability first): no Shell.BlurEffect (square on GNOME 46,
+  flickers on NVIDIA); RainbowLayer places its edges in a BEFORE_REDRAW later, just above the menu (not above all),
+  repaints only while the colours move, drops a menu's edge and accents as soon as it starts closing, and forgets
+  actors GNOME destroys; set_style/text only when changed; no CSS animation in apps; the work glow gives up after
+  GLOW_GIVE_UP_S of silence from the helper. desktop-test section 16 turns the extension off and on and fails on any
+  new Gjs-CRITICAL.
 - CI runs the whole setup on ubuntu-24.04; only `main` publishes
   releases/download/linux-latest/AI-Workspace.tar.gz, which installed PCs update from daily.
 - Checks: `python3 -m unittest discover -s tests`, `shellcheck -x Setup.sh app/setup.sh app/aiw app/common.sh`,

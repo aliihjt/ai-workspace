@@ -275,6 +275,11 @@ shot 14-claude-working.png
 ev "$ext._setState('idle'); 'ok'" >/dev/null
 sleep 0.5
 [[ $(ev "$ext._workGlow.visible") == *"'false'"* ]] || fail 'the glow stayed after Claude finished'
+# Claude stuck "thinking" with no word for minutes: the glow must not stay on the screen
+ev "$ext._setState('thinking'); $ext._lastHelperAt = GLib.get_monotonic_time() / 1e6 - 600; $ext._syncWorkGlow(); 'ok'" >/dev/null
+sleep 0.3
+[[ $(ev "$ext._workGlow.visible") == *"'false'"* ]] || fail 'the glow stays on when Claude is stuck'
+ev "$ext._lastHelperAt = GLib.get_monotonic_time() / 1e6; $ext._setState('idle'); 'ok'" >/dev/null
 
 # 12) the rainbow on accent colours: switched-on tiles, switches and sliders in the system menu
 # (one tile is switched on for the picture: Dark Style)
@@ -290,6 +295,12 @@ shot 15-rainbow-accents.png
     walk(Main.panel.statusArea.quickSettings.menu.box); `${n}`') != *'"0"'* ]] || fail 'no rainbow on the switched-on tiles'
 ev 'Main.panel.statusArea.quickSettings.menu.close(); if (globalThis._aiwTile) _aiwTile.checked = _aiwWas; "ok"' >/dev/null
 sleep 0.8
+# nothing left behind once the menu closed: no rainbow edge, no rainbow colour on its tiles
+# (a notification still on the screen keeps its own edge)
+[[ $(ev "$ext._rainbow._frames.has(Main.panel.statusArea.quickSettings.menu.box)") == *"'false'"* ]] || fail 'a rainbow edge stayed after the menu closed'
+# shellcheck disable=SC2016  # JavaScript, not shell
+[[ $(ev 'let n = 0; const walk = a => { if (a.get_style?.()?.includes("background-gradient-start")) n++; a.get_children().forEach(walk); };
+    walk(Main.panel.statusArea.quickSettings.menu.box); `${n}`') == *'"0"'* ]] || fail 'rainbow colours stayed after the menu closed'
 
 # 13) the rainbow in apps (GTK 4 and GTK 3)
 grep -q 'AI Workspace rainbow' "${XDG_CONFIG_HOME:-$HOME/.config}/gtk-4.0/gtk.css" || fail 'apps did not get the rainbow'
@@ -524,6 +535,21 @@ for step in 1 2 3 4 5 6; do
 done
 sleep 0.8
 [ -f "${XDG_DATA_HOME:-$HOME/.local/share}/aiworkspace/welcome-done" ] || fail 'the tour did not finish'
+
+# 16) turned off and on again: nothing left on the screen, nothing touched after GNOME destroyed it
+criticals=$(grep -c 'Gjs-CRITICAL' "$shots/gnome-shell.log")
+ev 'Main.panel.statusArea.quickSettings.menu.open(); "ok"' >/dev/null
+sleep 1
+ev 'Main.extensionManager.disableExtension("claude@aiworkspace"); "ok"' >/dev/null
+sleep 1.5
+# shellcheck disable=SC2016  # JavaScript, not shell
+[[ $(ev 'const n = Main.layoutManager.uiGroup.get_children().filter(a => a.constructor.$gtype?.name === "StDrawingArea").length; `${n}`') == *'"0"'* ]] ||
+    fail 'rainbow edges stayed on the screen after the extension was turned off'
+ev 'Main.panel.statusArea.quickSettings.menu.close(); Main.extensionManager.enableExtension("claude@aiworkspace"); "ok"' >/dev/null
+sleep 2
+[[ $(ev 'Main.extensionManager.lookup("claude@aiworkspace").state') == *"'1'"* ]] || fail 'the extension did not come back on'
+[ "$(grep -c 'Gjs-CRITICAL' "$shots/gnome-shell.log")" = "$criticals" ] ||
+    fail "GNOME Shell warned about destroyed objects: $(grep -A3 'Gjs-CRITICAL' "$shots/gnome-shell.log" | tail -4)"
 
 grep -E 'JS ERROR|claude@aiworkspace' "$shots/gnome-shell.log" | grep -v 'has been moved' | head -20
 exit $failed
