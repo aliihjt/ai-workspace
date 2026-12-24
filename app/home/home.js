@@ -1,5 +1,6 @@
-// AI Home: everything about Claude on this PC in one app, voice first (owner's wish).
-// Talk (a glowing orb that listens), Chats, Memory, Customize your OS, PC health and the Claude account.
+// AI Home: the one place for everything about Claude on this PC, voice first (owner's wish).
+// Talk (a glowing orb that listens), Chats, Memory, Tools, Customize your OS, PC health, the Claude account and
+// 4lii's Taste (every setting). It follows the system's light or dark style, like GNOME's own apps.
 // It is a window onto the same Claude as the Windows-key panel: the desktop (the GNOME Shell extension) runs
 // Claude and the voice; this app asks over D-Bus (org.aiworkspace.Claude, Home* methods) and follows the
 // signal Event. Started with `aiw home` (gjs -m). GTK 4 + libadwaita, nothing else.
@@ -15,7 +16,8 @@ import Gtk from 'gi://Gtk?version=4.0';
 import Pango from 'gi://Pango';
 
 import {CustomizePage} from '../shell/claude@aiworkspace/customize.js';
-import {readSettings, writeSettings} from '../shell/claude@aiworkspace/taste.js';
+import {TasteSettings} from '../shell/claude@aiworkspace/settings.js';
+import {readSettings} from '../shell/claude@aiworkspace/taste.js';
 
 const NAME = 'org.aiworkspace.Claude';
 const PATH = '/org/aiworkspace/Claude';
@@ -27,38 +29,16 @@ const CLAUDE_LINUX = 'https://code.claude.com/docs/en/desktop-linux';
 const COLORS = [[1.00, 0.45, 0.25], [1.00, 0.26, 0.60], [0.62, 0.38, 1.00], [0.25, 0.56, 1.00], [0.20, 0.84, 0.80]];
 
 const CSS = `
-window.aiw-home {
-  background-color: #0b0d18;
-  background-image: radial-gradient(circle at 12% 8%, rgba(124, 77, 255, 0.35), transparent 42%),
-                    radial-gradient(circle at 88% 92%, rgba(0, 170, 200, 0.28), transparent 48%),
-                    radial-gradient(circle at 70% 15%, rgba(255, 80, 150, 0.18), transparent 40%);
-  color: #f3f3f5;
-}
-.aiw-home headerbar { background: transparent; box-shadow: none; }
-.aiw-home .sidebar-pane { background-color: rgba(255, 255, 255, 0.045); }
-.aiw-home .content-pane, .aiw-home preferencespage, .aiw-home scrolledwindow, .aiw-home viewport { background: transparent; }
-.aiw-home .navigation-sidebar { background: transparent; }
-.aiw-home .navigation-sidebar row { border-radius: 12px; margin: 2px 6px; padding: 8px 10px; }
-.aiw-home .navigation-sidebar row:selected { background-color: rgba(255, 255, 255, 0.12); }
-@define-color accent_bg_color #7a5cff;
-@define-color accent_color #a99bff;
-.aiw-glass, .aiw-home .boxed-list, .aiw-home list.boxed-list {
-  background-color: rgba(255, 255, 255, 0.07);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 22px;
-  box-shadow: 0 10px 34px rgba(0, 0, 0, 0.35);
-}
-.aiw-home .boxed-list row { background: transparent; }
+.aiw-home .navigation-sidebar row { min-height: 38px; }
+.aiw-glass { background-color: alpha(currentColor, 0.06); border-radius: 18px; }
 .aiw-card { padding: 22px 26px; }
-.aiw-status { font-size: 22pt; font-weight: 800; }
-.aiw-small { opacity: 0.65; }
-.aiw-heard { font-style: italic; opacity: 0.72; font-size: 12pt; }
-.aiw-answer { font-size: 14pt; }
+.aiw-status { font-size: 20pt; font-weight: 800; }
+.aiw-small { opacity: 0.7; }
+.aiw-heard { font-style: italic; opacity: 0.75; font-size: 12pt; }
+.aiw-answer { font-size: 13pt; }
 .aiw-report { font-family: monospace; font-size: 10.5pt; }
 .aiw-round { border-radius: 999px; min-width: 44px; min-height: 44px; padding: 0; }
-.aiw-allow { background-color: #6f5cff; color: white; }
-.aiw-entry { border-radius: 999px; min-height: 44px; padding: 0 18px; background-color: rgba(255, 255, 255, 0.10); }
-.aiw-title { font-size: 26pt; font-weight: 800; }
+.aiw-entry { border-radius: 999px; min-height: 44px; padding: 0 18px; }
 `;
 
 function call(method, params = null, replyType = null) {
@@ -179,7 +159,7 @@ class HomeWindow {
         this.conf = readSettings();
         this.typing = false;
         this.window = new Adw.ApplicationWindow({application: app, title: 'AI Home', default_width: 1040,
-            default_height: 720, css_classes: ['aiw-home']});
+            default_height: 720, css_classes: ['background', 'aiw-home']});
         const split = new Adw.NavigationSplitView({min_sidebar_width: 220, max_sidebar_width: 260});
         this.stack = new Gtk.Stack({transition_type: Gtk.StackTransitionType.CROSSFADE});
 
@@ -187,10 +167,14 @@ class HomeWindow {
             ['talk', 'Talk', 'audio-input-microphone-symbolic', () => this._talkPage()],
             ['chats', 'Chats', 'document-open-recent-symbolic', () => this._chatsPage()],
             ['memory', 'Memory', 'user-bookmarks-symbolic', () => this._memoryPage()],
+            ['tools', 'Tools', 'applications-utilities-symbolic', () => this._toolsPage()],
             ['customize', 'Customize', 'document-edit-symbolic', () => this._customizePage()],
             ['health', 'PC Health', 'computer-symbolic', () => this._healthPage()],
             ['account', 'Claude account', 'avatar-default-symbolic', () => this._accountPage()],
+            ['taste', "4lii's Taste", 'emblem-system-symbolic', () => this._tastePage()],
         ];
+        this._titles = Object.fromEntries(pages.map(([id, title]) => [id, title]));
+        this.taste = new TasteSettings(call);
         const list = new Gtk.ListBox({css_classes: ['navigation-sidebar']});
         this._rows = {};
         for (const [id, title, icon, build] of pages) {
@@ -203,21 +187,14 @@ class HomeWindow {
             list.append(row);
             this._rows[id] = row;
         }
-        const settings = new Gtk.Button({child: new Adw.ButtonContent({icon_name: 'emblem-system-symbolic',
-            label: "4lii's Taste"}), css_classes: ['flat'], margin_start: 8, margin_end: 8, margin_bottom: 10});
-        settings.connect('clicked', () => run([AIW, 'taste']));
         list.connect('row-activated', (_l, row) => {
             this.show(row._id);
             split.show_content = true;
         });
 
         const sideBox = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL});
-        const sideHeader = new Adw.HeaderBar({show_title: false});
-        sideBox.append(sideHeader);
-        const brand = label('AI Home', ['aiw-title'], {margin_start: 18, margin_bottom: 10});
-        sideBox.append(brand);
+        sideBox.append(new Adw.HeaderBar());
         sideBox.append(new Gtk.ScrolledWindow({child: list, vexpand: true}));
-        sideBox.append(settings);
         split.sidebar = new Adw.NavigationPage({title: 'AI Home', child: sideBox});
 
         const contentBox = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL});
@@ -246,11 +223,12 @@ class HomeWindow {
         this.window.add_controller(keys);
     }
 
-    show(id) {
+    show(id, tab = null) {
         this.stack.visible_child_name = id;
         this._list.select_row(this._rows[id]);
-        this._contentPage.title = {talk: 'Talk', chats: 'Chats', memory: 'Memory', customize: 'Customize',
-            health: 'PC Health', account: 'Claude account'}[id];
+        this._contentPage.title = this._titles[id];
+        this.window.title = id === 'talk' ? 'AI Home' : `${this._titles[id]} · AI Home`;
+        if (tab && this._tabs.get_child_by_name(tab)) this._tabs.visible_child_name = tab;
         if (id === 'chats') this._fillChats();
         if (id === 'memory') this._fillMemory();
     }
@@ -279,7 +257,7 @@ class HomeWindow {
         this.approvalDetail = label('', ['aiw-small', 'aiw-report']);
         const buttons = new Gtk.Box({spacing: 10, halign: Gtk.Align.END});
         const deny = new Gtk.Button({label: 'Don’t allow', css_classes: ['pill']});
-        const allow = new Gtk.Button({label: 'Allow', css_classes: ['pill', 'aiw-allow']});
+        const allow = new Gtk.Button({label: 'Allow', css_classes: ['pill', 'suggested-action']});
         deny.connect('clicked', () => this._decide(false));
         allow.connect('clicked', () => this._decide(true));
         buttons.append(deny);
@@ -308,12 +286,7 @@ class HomeWindow {
         this.entry = new Gtk.Entry({placeholder_text: 'Ask Claude…', css_classes: ['aiw-entry'], width_chars: 46,
             visible: false});
         this.entry.connect('activate', () => this._ask(this.entry.text));
-        // “What did I miss?”: Claude sums up the notifications waiting in GNOME's list
-        const missed = new Gtk.Button({icon_name: 'preferences-system-notifications-symbolic',
-            tooltip_text: 'What did I miss?', css_classes: ['aiw-round', 'aiw-glass']});
-        missed.connect('clicked', () => this._ask('What did I miss?'));
         bar.append(this.keyboard);
-        bar.append(missed);
         bar.append(this.entry);
         page.append(bar);
         this.hint = label('', ['aiw-small'], {xalign: 0.5, halign: Gtk.Align.CENTER});
@@ -557,9 +530,7 @@ class HomeWindow {
             ['bridge', 'Shared memory (AI Bridge)',
                 'Claude also uses and adds to the memory your other AIs share (the AI Bridge connector of your Claude account)'],
         ]) {
-            const row = new Adw.SwitchRow({title, subtitle, active: this.conf[key] !== 'off'});
-            row.connect('notify::active', () => this._set(key, row.active ? 'on' : 'off'));
-            switches.add(row);
+            switches.add(this.taste.row(key, title, subtitle));  // the same switch as in 4lii's Taste
         }
         page.add(switches);
 
@@ -618,16 +589,69 @@ class HomeWindow {
         });
     }
 
-    _set(key, value) {
-        if (!call('Set', new GLib.Variant('(ss)', [key, value]))) {
-            const conf = readSettings();
-            conf[key] = value;
-            writeSettings(conf);
+    // ---- Tools: what Claude can do anywhere on the desktop, each with its shortcut
+    _toolsPage() {
+        const page = new Adw.PreferencesPage();
+        const group = new Adw.PreferencesGroup({title: 'Tools', description: 'They work anywhere, with their shortcut.'});
+        const action = (name, away) => () => {
+            if (away) this.window.minimize();  // out of the way: the tool is about what is behind this window
+            if (!call('Action', new GLib.Variant('(s)', [name]))) {
+                this._notRunning();
+                this.show('talk');
+                this.window.present();
+            }
+        };
+        for (const [title, subtitle, icon, keys, run_] of [
+            ['Ask about part of the screen', 'Draw a box around anything and ask Claude about it', 'zoom-fit-best-symbolic',
+                'Windows + Shift + S', action('area', true)],
+            ['Clipboard history', 'The last things you copied; pick one to paste it', 'edit-paste-symbolic',
+                'Windows + V', action('clipboard', true)],
+            ['Voice typing', 'Click where you want to write in any app, press the keys and speak', 'audio-input-microphone-symbolic',
+                'Windows + H', null],
+            ['What did I miss?', 'Claude sums up the notifications waiting for you', 'preferences-system-notifications-symbolic',
+                '', () => this._ask('What did I miss?')],
+            ['Reminders', 'See the reminders you set, or ask for a new one', 'alarm-symbolic', '',
+                () => this._ask('What reminders do I have?')],
+        ]) {
+            const row = new Adw.ActionRow({title, subtitle, activatable: !!run_});
+            row.add_prefix(new Gtk.Image({icon_name: icon}));
+            if (keys) row.add_suffix(label(keys, ['aiw-small'], {wrap: false}));
+            if (run_) {
+                row.add_suffix(new Gtk.Image({icon_name: 'go-next-symbolic'}));
+                row.connect('activated', run_);
+            }
+            group.add(row);
         }
-        this.conf[key] = value;
+        page.add(group);
+        return page;
     }
 
-    // ---- Customize your OS how you want (customize.js, the same page as in 4lii's Taste)
+    // ---- 4lii's Taste: every setting (settings.js), in tabs, and removing AI Workspace
+    _tastePage() {
+        this._tabs = new Gtk.Stack({vexpand: true});
+        for (const [id, title, page] of this.taste.pages()) {
+            this._tabs.add_titled(page, id, title);
+            if (id === 'simple') page.add(this._removeGroup());
+        }
+        this.taste.sync();
+        const box = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL});
+        box.append(new Gtk.StackSwitcher({stack: this._tabs, halign: Gtk.Align.CENTER, margin_top: 6, margin_bottom: 6}));
+        box.append(this._tabs);
+        return box;
+    }
+
+    _removeGroup() {
+        const group = new Adw.PreferencesGroup();
+        const row = new Adw.ActionRow({title: 'Remove AI Workspace…',
+            subtitle: 'Puts this PC back as it was. Your AI folder stays.', activatable: true});
+        row.add_suffix(new Gtk.Image({icon_name: 'go-next-symbolic'}));
+        // a terminal opens and asks once more before anything is removed
+        row.connect('activated', () => run(['gtk-launch', 'aiworkspace-undo']));
+        group.add(row);
+        return group;
+    }
+
+    // ---- Customize your OS how you want (customize.js, customize.js)
     _customizePage() {
         this.customizer = new CustomizePage({
             send: text => {
@@ -652,7 +676,7 @@ class HomeWindow {
         page.append(label('A quick look at memory, disk, heat, the NVIDIA driver and what is running. It only looks; ' +
             'nothing is changed.', ['aiw-small']));
         const buttons = new Gtk.Box({spacing: 10});
-        const check = new Gtk.Button({label: 'Check now', css_classes: ['pill', 'aiw-allow']});
+        const check = new Gtk.Button({label: 'Check now', css_classes: ['pill', 'suggested-action']});
         const ask = new Gtk.Button({label: 'Ask Claude what to fix', css_classes: ['pill']});
         buttons.append(check);
         buttons.append(ask);
@@ -718,15 +742,14 @@ class HomeWindow {
 
 const app = new Adw.Application({application_id: 'org.aiworkspace.Home', flags: Gio.ApplicationFlags.HANDLES_COMMAND_LINE});
 app.connect('startup', () => {
-    Adw.StyleManager.get_default().color_scheme = Adw.ColorScheme.FORCE_DARK;
     const css = new Gtk.CssProvider();
     css.load_from_string(CSS);
     Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION);
 });
 app.connect('command-line', (_a, cmd) => {
     if (!app._home) app._home = new HomeWindow(app);
-    const page = cmd.get_arguments().slice(1).find(a => !a.startsWith('-'));
-    if (page && app._home._rows[page]) app._home.show(page);
+    const [page, tab] = cmd.get_arguments().slice(1).filter(a => !a.startsWith('-'));
+    if (page && app._home._rows[page]) app._home.show(page, tab);
     app._home.window.present();
     // voice first: with voice on, it opens listening (like the panel); --quiet opens without listening
     const conf = readSettings();

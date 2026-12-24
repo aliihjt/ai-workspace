@@ -173,12 +173,12 @@ sleep 1.2
 ev 'Main.overview.hide(); Main.extensionManager.lookup("claude@aiworkspace").stateObj.setSetting("smartmenu", "on"); "ok"' >/dev/null
 sleep 1
 
-# 6) 4lii's Taste: its own settings window (Settings › 4lii's Taste), no longer a tile in the top-right menu
+# 6) 4lii's Taste: a page of AI Home, not a tile in the top-right menu
 # shellcheck disable=SC2016  # JavaScript, not shell
 [[ $(ev 'let n = 0; const walk = a => { if (typeof a.title === "string" && a.title.includes("Taste")) n++;
     a.get_children?.().forEach(walk); }; walk(Main.panel.statusArea.quickSettings.menu.box); `${n}`') == *'"0"'* ]] ||
     fail "4lii's Taste is still in the top-right menu"
-# the settings window is a separate app the desktop starts: give it the screen this test runs on
+# AI Home is a separate app the desktop starts: give it the screen this test runs on
 gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus \
     --method org.freedesktop.DBus.UpdateActivationEnvironment \
     "{'XDG_RUNTIME_DIR': '$XDG_RUNTIME_DIR', 'WAYLAND_DISPLAY': 'wayland-0', 'XDG_SESSION_TYPE': 'wayland',
@@ -192,7 +192,7 @@ done
 sleep 2
 shot 7-4liis-taste.png
 [[ $(ev 'global.get_window_actors().some(a => a.meta_window.title?.includes("Taste"))') == *"'true'"* ]] ||
-    fail "the 4lii's Taste window did not open"
+    fail "AI Home did not open at 4lii's Taste"
 # a change from the window (D-Bus Set) is saved and applied at once
 claude Set glow off
 sleep 0.5
@@ -212,13 +212,14 @@ printf '%s\n' '2026-12-15 10:00' 'Make the text bigger' org.gnome.desktop.interf
     >"$tweaks/tweak-1"
 ev "$ext.openTaste('customize'); 'ok'" >/dev/null
 for _ in $(seq 1 30); do
-    [[ $(ev 'global.get_window_actors().some(a => a.meta_window.title?.includes("Taste"))') == *"'true'"* ]] && break
+    [[ $(ev 'global.get_window_actors().some(a => a.meta_window.title?.includes("Customize"))') == *"'true'"* ]] && break
     sleep 1
 done
 sleep 2
 shot 7b-customize.png
-[ ! -e "${XDG_DATA_HOME:-$HOME/.local/share}/aiworkspace/taste-page" ] || fail 'the Customize page was not opened'
-ev 'global.get_window_actors().forEach(a => a.meta_window.title?.includes("Taste") &&
+[[ $(ev 'global.get_window_actors().some(a => a.meta_window.title?.includes("Customize"))') == *"'true'"* ]] ||
+    fail 'AI Home did not open at Customize'
+ev 'global.get_window_actors().forEach(a => a.meta_window.title?.includes("Customize") &&
     a.meta_window.delete(global.get_current_time())); "ok"' >/dev/null
 rm -f "$tweaks/tweak-1"
 sleep 1
@@ -287,7 +288,7 @@ ev "$ext._lastHelperAt = GLib.get_monotonic_time() / 1e6; $ext._setState('idle')
 ev 'const walk = a => [a, ...(a.get_children?.() ?? []).flatMap(walk)];
     globalThis._aiwTile = walk(Main.panel.statusArea.quickSettings.menu.box).find(a => a.title === "Dark Style");
     if (globalThis._aiwTile) { globalThis._aiwWas = _aiwTile.checked; _aiwTile.checked = true; } "ok"' >/dev/null
-ev "$ext.openGnomeQuickSettings(); 'ok'" >/dev/null  # GNOME's own menu (the Mac Control Center opens otherwise)
+ev "Main.panel.statusArea.quickSettings.menu.open(); 'ok'" >/dev/null
 sleep 1.5
 shot 15-rainbow-accents.png
 # shellcheck disable=SC2016  # JavaScript, not shell
@@ -405,19 +406,22 @@ shot 27-ask-area.png
 ev "$ext.hide(); 'ok'" >/dev/null
 sleep 0.5
 
-# 20) the Control Center like macOS opens instead of GNOME's top-right menu
+# 20) one Control Center: GNOME's own menu opens, with Ask Claude and AI Home in it; off: they are gone
 ev "Main.panel.statusArea.quickSettings.menu.open(); 'ok'" >/dev/null
 sleep 1
 shot 28-control-center.png
-[[ $(ev "$ext._cc.open") == *"'true'"* ]] || fail 'the Mac Control Center did not open'
-[[ $(ev "Main.panel.statusArea.quickSettings.menu.isOpen") == *"'false'"* ]] || fail 'GNOME menu opened as well'
-ev "$ext._cc.close(); 'ok'" >/dev/null
+[[ $(ev "Main.panel.statusArea.quickSettings.menu.isOpen") == *"'true'"* ]] || fail 'the Control Center did not open'
+# shellcheck disable=SC2016  # JavaScript, not shell
+tiles='let n = 0; const walk = a => { if (a.mapped && ["Ask Claude", "AI Home"].includes(a.title)) n++;
+    a.get_children?.().forEach(walk); }; walk(Main.panel.statusArea.quickSettings.menu.box); `${n}`'
+[[ $(ev "$tiles") == *"'2'"* || $(ev "$tiles") == *'"2"'* ]] || fail "Claude is not in the Control Center: $(ev "$tiles")"
 claude Set maccc off
-ev "Main.panel.statusArea.quickSettings.menu.open(); 'ok'" >/dev/null
-sleep 0.5
-[[ $(ev "Main.panel.statusArea.quickSettings.menu.isOpen") == *"'true'"* ]] || fail 'GNOME menu did not come back'
-ev "Main.panel.statusArea.quickSettings.menu.close(); 'ok'" >/dev/null
+sleep 0.3
+[[ $(ev "$ext._cc === null") == *"'true'"* ]] || fail 'the Control Center did not go back to normal'
+[[ $(ev "$tiles") == *0* ]] || fail "Claude stayed in the Control Center: $(ev "$tiles")"
 claude Set maccc on
+ev "Main.panel.statusArea.quickSettings.menu.close(); 'ok'" >/dev/null
+sleep 0.5
 
 # 21) voice typing (Windows+H): a pill while it listens, the words are pasted where the cursor is
 [[ $(gsettings get org.gnome.desktop.wm.keybindings minimize) != *'<Super>h'* ]] || fail 'Windows+H still minimizes the window'

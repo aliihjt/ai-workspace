@@ -82,7 +82,6 @@ const ASK_DESKTOP = GLib.build_filenamev([GLib.get_user_data_dir(), 'application
 const NAUTILUS_SCRIPT = GLib.build_filenamev([GLib.get_user_data_dir(), 'nautilus', 'scripts', 'Ask Claude']);
 const NAUTILUS_SOURCE = GLib.build_filenamev([DATA, 'app', 'nautilus', 'Ask Claude']);
 const TIPS_SEEN = GLib.build_filenamev([DATA, 'tips-seen']);
-const TASTE_PAGE = GLib.build_filenamev([DATA, 'taste-page']);
 
 // the Mac look: a dark macOS-style theme for apps and the Mac cursor (files from Setup, step "Mac look")
 const MAC_DIR = GLib.build_filenamev([DATA, 'mac']);
@@ -625,10 +624,6 @@ class SmartMenu {
             return b;
         };
         round('preferences-system-symbolic', 'Settings', () => spawn(['gnome-control-center']));
-        round('weather-clear-symbolic', "4lii's Taste", () => {
-            Main.panel.statusArea.quickSettings?.menu.open();
-            this._ext.openTaste();
-        });
         round('system-lock-screen-symbolic', 'Lock', () => Main.screenShield?.lock(true));
         round('weather-clear-night-symbolic', 'Sleep', () => spawn(['systemctl', 'suspend']));
         round('system-reboot-symbolic', 'Restart', () => spawn(['gnome-session-quit', '--reboot']));
@@ -784,8 +779,11 @@ class SmartMenu {
 
     _chips(chips) {
         const box = new St.BoxLayout({style_class: 'aiw-smart-chips'});
-        for (const [text, run] of chips) {
-            const chip = new St.Button({style_class: 'aiw-smart-chip', label: text, can_focus: true});
+        for (const [text, icon, run] of chips) {
+            const inside = new St.BoxLayout({style_class: 'aiw-smart-chip-box'});
+            inside.add_child(new St.Icon({icon_size: 16, ...typeof icon === 'string' ? {icon_name: icon} : {gicon: icon}}));
+            inside.add_child(new St.Label({text, y_align: Clutter.ActorAlign.CENTER}));
+            const chip = new St.Button({style_class: 'aiw-smart-chip', child: inside, can_focus: true, accessible_name: text});
             chip.connect('clicked', () => {
                 this.close();
                 run();
@@ -818,16 +816,19 @@ class SmartMenu {
             this._grid(suggested);
         }
         this._section('Claude');
-        const chips = [['✨ Ask Claude', () => this._ext.show(this._ext.voiceFirst())],
-            ['👀 What’s on my screen?', () => this._ext.Ask('What is on my screen?')],
-            ['🩺 Check my PC', () => this._ext.checkHealth()],
-            ['🏠 AI Home', () => this._ext.openHome()]];
+        // two ways in, and what is waiting for you; everything else about Claude is in AI Home
+        const chips = [['Ask Claude', this._ext.claudeIcon(), () => this._ext.show(this._ext.voiceFirst())],
+            ['AI Home', 'user-home-symbolic', () => this._ext.openHome()]];
         const missed = this._ext.missedCount();
-        if (missed) chips.push([`🔔 What did I miss? (${missed})`, () => this._ext.whatDidIMiss()]);
+        if (missed) {
+            chips.push([`What did I miss? (${missed})`, 'preferences-system-notifications-symbolic',
+                () => this._ext.whatDidIMiss()]);
+        }
         const reminders = this._ext.reminderCount();
-        chips.push([reminders ? `⏰ ${reminders} reminder${reminders > 1 ? 's' : ''}` : '⏰ Set a reminder',
-            () => this._ext.Ask(reminders ? 'What reminders do I have?' : 'Help me set a reminder.')]);
-        if (this._ext.hasHistory()) chips.push(['💬 Continue', () => this._ext.show(false)]);
+        if (reminders) {
+            chips.push([`${reminders} reminder${reminders > 1 ? 's' : ''}`, 'alarm-symbolic',
+                () => this._ext.Ask('What reminders do I have?')]);
+        }
         this._chips(chips);
         const files = recentFiles(5);
         if (files.length) {
@@ -886,12 +887,12 @@ function spawn(argv) {
     try {
         Gio.Subprocess.new(argv, Gio.SubprocessFlags.NONE);
     } catch (e) {
-        Main.notify("4lii's Taste", `Could not open ${argv[0]}`);
+        Main.notify('Claude', `Could not open ${argv[0]}`);
     }
 }
 
 // Left: the 4lii menu (like the Apple menu) and the app you are using, in bold, with its own menu.
-// Right (on Zorin, where the taskbar is at the bottom): Claude, Control Center and the clock.
+// Right (on Zorin, where the taskbar is at the bottom): the clock.
 // When GNOME's own top bar is already showing, the menu and app name go into it instead of a second bar.
 class MacBar {
     constructor(ext) {
@@ -925,10 +926,9 @@ class MacBar {
             b.set_style('padding: 0 12px; border-radius: 8px;');
             left.add_child(b.container);
         }
-        right.add_child(this._iconButton('aiw-claude', LOGO, () => this._ext.show(this._ext.voiceFirst())));
-        right.add_child(this._iconButton('aiw-control', null, () => {
-            Main.panel.statusArea.quickSettings?.menu.toggle();
-        }, 'view-grid-symbolic'));
+        // the taskbar below already has the Control Center and "AI": no second button for either
+        if (this._ext.conf.aiindicator !== 'on')
+            right.add_child(this._iconButton('aiw-claude', LOGO, () => this._ext.show(this._ext.voiceFirst())));
         this._clock = new St.Label({style_class: 'aiw-macbar-clock', y_align: Clutter.ActorAlign.CENTER});
         const clockButton = new St.Button({style_class: 'aiw-macbar-button', child: this._clock});
         clockButton.connect('clicked', () => Main.panel.statusArea.dateMenu?.menu.toggle());
@@ -995,13 +995,7 @@ class MacBar {
         menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
         menu.addAction('System Settings…', () => spawn(['gnome-control-center']));
         menu.addAction('App Store…', () => spawn(['gnome-software']));
-        menu.addAction("4lii's Taste…", () => {
-            const qs = Main.panel.statusArea.quickSettings;
-            qs?.menu.open();
-            this._ext.openTaste();
-        });
-        menu.addAction('Ask Claude', () => this._ext.show(this._ext.voiceFirst()));
-        menu.addAction('AI Home', () => this._ext.openHome());
+        menu.addAction('AI Home…', () => this._ext.openHome());
         menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
         menu.addAction('Sleep', () => spawn(['systemctl', 'suspend']));
         menu.addAction('Restart…', () => spawn(['gnome-session-quit', '--reboot']));
@@ -1021,9 +1015,7 @@ class MacBar {
         const tracker = Shell.WindowTracker.get_default();
         const update = () => {
             const app = tracker.focus_app;
-            // the settings window runs inside GNOME's "Extensions" helper: show it by its own name
-            const title = global.display.focus_window?.get_title?.() ?? '';
-            label.text = title === "4lii's Taste" ? title : app ? app.get_name() : 'Desktop';
+            label.text = app ? app.get_name() : 'Desktop';
             button._app = app;
         };
         this._ids.push([tracker, tracker.connect('notify::focus-app', update)]);
@@ -1450,7 +1442,7 @@ export default class ClaudeExtension extends Extension {
         case 3:
             if (this._flags.wake === false || this.conf.wake !== 'on') {
                 this._setTour(3, `«${this.wakeLabel()}» is off`,
-                    'You can turn it on later in 4lii’s Taste › Calling Claude.', ['Next', next]);
+                    'You can turn it on later in AI Home › 4lii’s Taste.', ['Next', next]);
                 break;
             }
             this._setTour(3, `Now say «${this.wakeLabel()}» 👂`,
@@ -1474,7 +1466,7 @@ export default class ClaudeExtension extends Extension {
                 return button;
             };
             this._setTour(4, 'Your taste',
-                'Tap to change. Everything else is in Settings › 4lii’s Taste (in the apps menu).',
+                'Tap to change. Everything else is in AI Home › 4lii’s Taste.',
                 ['Next', next], null,
                 [pick('speak', 'Talk back'), pick('voice', 'Claude’s voice'), pick('answers', 'Answers'),
                     pick('rainbowmotion', 'Rainbow')]);
@@ -1542,15 +1534,16 @@ export default class ClaudeExtension extends Extension {
         }
     }
 
-    // 4lii's Taste is a settings window of its own (prefs.js), listed with the other Settings apps
+    // 4lii's Taste is a page of AI Home; page: 'customize', or one of its tabs ('look', 'privacy'…)
     openTaste(page = null) {
-        try {
-            // the window opens on this page (it reads the note once): "customize"
-            if (page) GLib.file_set_contents(TASTE_PAGE, `${page}\n`);
-            this.openPreferences();
-        } catch (e) {
-            Main.notify("4lii's Taste", `Could not open: ${e.message}`);
-        }
+        if (page === 'customize') this.openHome('customize');
+        else this.openHome('taste', page);
+    }
+
+    // Claude's sparkle, as a system-style (one-colour) icon
+    claudeIcon() {
+        const file = Gio.File.new_for_path(SYMBOLIC);
+        return file.query_exists(null) ? new Gio.FileIcon({file}) : new Gio.ThemedIcon({name: 'starred-symbolic'});
     }
 
     // D-Bus, from the settings window: change one setting, run one of its buttons, which voice parts exist
@@ -1568,6 +1561,8 @@ export default class ClaudeExtension extends Extension {
             waketest: () => this.runAiw(['wake-test', 'window']),
             health: () => this.checkHealth(),
             missed: () => this.whatDidIMiss(),
+            area: () => this.askAboutArea(),
+            clipboard: () => this.showClipboard(),
         };
         actions[name]?.();
     }
@@ -1654,11 +1649,11 @@ export default class ClaudeExtension extends Extension {
             return;
         }
         if (!this._dictation.active && !this._hasVoice()) {
-            Main.notify('Voice typing', 'Voice is not installed. Run AI Workspace update (4lii’s Taste › Update).');
+            Main.notify('Voice typing', 'Voice is not installed. Run AI Workspace update (AI Home › 4lii’s Taste › Update).');
             return;
         }
         this._smart?.close?.();
-        this._cc?.close();
+        Main.panel.statusArea.quickSettings?.menu.close();
         this._dictation.toggle();
         this.tip('dictation', 'Voice typing', 'Press Windows+H anywhere and speak, in Persian or English: your words ' +
             'are typed where the cursor is. It stops when you stop talking, or press Windows+H again.');
@@ -1683,7 +1678,7 @@ export default class ClaudeExtension extends Extension {
             return;
         }
         this._smart?.close?.();
-        this._cc?.close();
+        Main.panel.statusArea.quickSettings?.menu.close();
         this.Ask(HEALTH_QUESTION);
     }
 
@@ -1692,7 +1687,7 @@ export default class ClaudeExtension extends Extension {
         if (this.conf.enabled !== 'on' || this._areaPicker) return;
         if (this.visible) this.hide();
         this._smart?.close?.();
-        this._cc?.close();
+        Main.panel.statusArea.quickSettings?.menu.close();
         this._areaPicker = new AreaPicker(path => {
             this._areaPicker = null;
             if (!path) return;
@@ -1718,33 +1713,15 @@ export default class ClaudeExtension extends Extension {
         });
     }
 
-    // ---- Control Center like macOS: opens instead of GNOME's top-right menu while it's on
+    // ---- the Control Center: GNOME's own top-right menu, with Claude in it
     _syncControlCenter() {
-        const want = this.conf.maccc === 'on';
-        this._cc ??= new ControlCenter(this);
-        if (want && !this._ccInjections) {
-            const menu = Main.panel.statusArea.quickSettings?.menu;
-            if (!menu) return;
-            this._ccInjections = new InjectionManager();
-            const ext = this;
-            this._ccInjections.overrideMethod(menu, 'open', original => function (...args) {
-                if (ext._ccPass) return original.apply(this, args);
-                ext._cc?.toggle();
-                return undefined;
-            });
-        } else if (!want && this._ccInjections) {
-            this._ccInjections.clear();
-            this._ccInjections = null;
-            this._cc?.close();
-        }
-    }
-
-    openGnomeQuickSettings() {
-        this._ccPass = true;
-        try {
-            Main.panel.statusArea.quickSettings?.menu.open();
-        } finally {
-            this._ccPass = false;
+        const want = this.conf.maccc === 'on' && this.conf.enabled === 'on';
+        if (want && !this._cc) {
+            this._cc = new ControlCenter(this);
+            this._cc.enable();
+        } else if (!want && this._cc) {
+            this._cc.disable();
+            this._cc = null;
         }
     }
 
@@ -1757,8 +1734,7 @@ export default class ClaudeExtension extends Extension {
     }
 
     ControlCenter() {
-        if (this.conf.maccc === 'on') this._cc?.toggle();
-        else this.openGnomeQuickSettings();
+        Main.panel.statusArea.quickSettings?.menu.toggle();
     }
 
     // the wake word as you say it (4lii's Taste › Wake word)
@@ -1935,7 +1911,7 @@ export default class ClaudeExtension extends Extension {
         if (key === 'clipboard') this._syncClipboard();
         if (key === 'notifications') this._saveNotifications();
         if (key === 'dictation' || key === 'enabled') this._syncDictation();
-        if (key === 'maccc') this._syncControlCenter();
+        if (key === 'maccc' || key === 'enabled') this._syncControlCenter();
         if (key === 'maclook') this._syncMacLook();
         if (key === 'macdock') this._syncDock();
         if (key === 'search') this._syncSearch();
@@ -1978,7 +1954,7 @@ export default class ClaudeExtension extends Extension {
 
     forgetMemory() {
         this._send({type: 'forget'});
-        Main.notify("4lii's Taste", 'Claude forgot what it remembered about you.');
+        Main.notify('Claude', 'Claude forgot what it remembered about you.');
     }
 
     askLater(text) {  // from search: the overview closes first
@@ -2017,17 +1993,24 @@ export default class ClaudeExtension extends Extension {
     }
 
     // AI Home (app/home/home.js): everything about Claude in one app
-    openHome(page = null) {
+    openHome(...where) {
         this.hide();
-        this.runAiw(page ? ['home', page] : ['home']);
+        try {
+            // started like the desktop starts any app, so the window comes to the front
+            Gio.AppInfo.create_from_commandline([AIW, 'home', ...where.filter(Boolean)].map(a => GLib.shell_quote(a)).join(' '),
+                'AI Home', Gio.AppInfoCreateFlags.SUPPORTS_STARTUP_NOTIFICATION)
+                .launch([], global.create_app_launch_context(0, -1));
+        } catch (e) {
+            Main.notify('AI Home', `Could not start: ${e.message}`);
+        }
     }
 
     runAiw(args, message = null) {
         try {
             Gio.Subprocess.new([AIW, ...args], Gio.SubprocessFlags.NONE);
-            if (message) Main.notify("4lii's Taste", message);
+            if (message) Main.notify('Claude', message);
         } catch (e) {
-            Main.notify("4lii's Taste", `Could not start: ${e.message}`);
+            Main.notify('Claude', `Could not start: ${e.message}`);
         }
     }
 
@@ -2063,10 +2046,8 @@ export default class ClaudeExtension extends Extension {
         this._keys = null;
         this._clip?.disable();
         this._clip = null;
-        this._cc?.close();
+        this._cc?.disable();
         this._cc = null;
-        this._ccInjections?.clear();
-        this._ccInjections = null;
         this._areaPicker?._close(null);
         this._areaPicker = null;
         // the dock goes with the lock screen; Zorin's taskbar stays aside (the dock is back after unlocking)
@@ -2124,7 +2105,7 @@ export default class ClaudeExtension extends Extension {
     HomeListen(on) {
         if (!on) this._send({type: 'stop'});
         else if (this._hasVoice()) this._send({type: 'listen'});
-        else this._emitEvent({type: 'error', text: 'Voice is not installed. Run AI Workspace update (4lii’s Taste › Update).'});
+        else this._emitEvent({type: 'error', text: 'Voice is not installed. Run AI Workspace update (AI Home › 4lii’s Taste › Update).'});
     }
 
     HomeApprove(allow) {

@@ -51,15 +51,34 @@ step '5/8  App menu and the Ctrl+Alt+A shortcut'
 mkdir -p "$APPS"
 ask_icon="$APP/assets/ai-workspace-ask.svg"
 icon="$APP/assets/ai-workspace.svg"
-write_desktop "$APPS/aiworkspace-ask.desktop" 'Ask Claude' \
-    'Tell Claude what to do on this PC (or hold the Windows key)' "$LOCALBIN/aiw show" "$ask_icon" false \
-    'Keywords=claude;ai;assistant;siri;'
-write_desktop "$APPS/aiworkspace-claude.desktop" 'Claude' 'Chat with Claude' "$LOCALBIN/aiw claude" "$icon" false \
-    'StartupWMClass=AIWorkspaceClaude'
-# AI Home: everything about Claude in one app, voice first
+# One app in the app menu: AI Home. The other entries stay for the search, shortcuts and window icons, but hidden.
+hidden='NoDisplay=true'
 write_desktop "$APPS/aiworkspace-home.desktop" 'AI Home' \
-    'Talk to Claude, your chats, memory, Customize your OS and PC health, all in one place' "$LOCALBIN/aiw home" \
-    "$icon" false $'Keywords=claude;ai;assistant;siri;home;voice;chat;memory;\nStartupWMClass=org.aiworkspace.Home'
+    'Everything about Claude: talk, chats, memory, tools, PC health and settings' "$LOCALBIN/aiw home" \
+    "$icon" false "Keywords=claude;ai;assistant;siri;home;voice;chat;memory;settings;taste;rainbow;preferences;health;update;
+StartupWMClass=org.aiworkspace.Home
+StartupNotify=true
+Actions=ask;taste;health;
+
+[Desktop Action ask]
+Name=Ask Claude
+Exec=$LOCALBIN/aiw show
+
+[Desktop Action taste]
+Name=4lii's Taste
+Exec=$LOCALBIN/aiw home taste
+
+[Desktop Action health]
+Name=PC Health
+Exec=$LOCALBIN/aiw home health"
+write_desktop "$APPS/aiworkspace-ask.desktop" 'Ask Claude' \
+    'Tell Claude what to do on this PC (or hold the Windows key)' "$LOCALBIN/aiw show" "$ask_icon" false "$hidden"
+write_desktop "$APPS/aiworkspace-claude.desktop" 'Claude' 'Chat with Claude' "$LOCALBIN/aiw claude" "$icon" false \
+    "$hidden"$'\nStartupWMClass=AIWorkspaceClaude'
+write_desktop "$APPS/aiworkspace-undo.desktop" 'Undo AI Workspace' 'Remove AI Workspace from this PC' \
+    "$LOCALBIN/aiw undo --wait" "$icon" true "$hidden"
+# separate icons of older versions: all of it is in AI Home now
+rm -f "$APPS/aiworkspace-taste.desktop" "$APPS/aiworkspace-health.desktop" "$APPS/aiworkspace-update.desktop"
 # AI Home goes in the dock once (if it is taken out later, it stays out)
 if [ ! -e "$DATA/home-pinned" ] && favs=$(gsettings get org.gnome.shell favorite-apps 2>/dev/null); then
     if [[ $favs != *"'aiworkspace-home.desktop'"* ]]; then
@@ -68,17 +87,6 @@ if [ ! -e "$DATA/home-pinned" ] && favs=$(gsettings get org.gnome.shell favorite
     fi
     : >"$DATA/home-pinned"
 fi
-# 4lii's Taste: Claude's settings window, with the other Settings apps
-CATEGORIES='Settings;DesktopSettings;GTK;' write_desktop "$APPS/aiworkspace-taste.desktop" "4lii's Taste" \
-    'Settings for Claude in the desktop: voice, privacy, rainbow, top bar' "$LOCALBIN/aiw taste" "$icon" false \
-    'Keywords=settings;claude;ai;rainbow;taste;preferences;'
-write_desktop "$APPS/aiworkspace-health.desktop" 'PC Health Check' \
-    'Claude checks why the PC is slow, hot or full, and tells you what to do' "$LOCALBIN/aiw health ask" "$icon" false \
-    'Keywords=health;slow;doctor;checkup;memory;disk;nvidia;driver;temperature;'
-write_desktop "$APPS/aiworkspace-update.desktop" 'AI Workspace update' 'Get the newest AI Workspace now' \
-    "$LOCALBIN/aiw update --wait" "$icon" true
-write_desktop "$APPS/aiworkspace-undo.desktop" 'Undo AI Workspace' 'Remove AI Workspace from this PC' \
-    "$LOCALBIN/aiw undo --wait" "$icon" true
 update-desktop-database "$APPS" >/dev/null 2>&1
 # Claude lives in the desktop now, not as icons on it (older versions put two there)
 desk=$(desktop_dir)
@@ -89,7 +97,7 @@ else
     problems+=('Ctrl+Alt+A')
     warn 'Could not add the Ctrl+Alt+A shortcut (no GNOME settings found).'
 fi
-ok 'App menu: Ask Claude, Claude, AI Workspace update, Undo AI Workspace'
+ok 'App menu: AI Home (everything about Claude is in it)'
 
 step '6/8  Persian: keyboard and the Vazirmatn font'
 if add_persian_keyboard; then

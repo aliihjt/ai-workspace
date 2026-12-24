@@ -94,7 +94,7 @@ case "$cmd" in
         ;;
     wake-test)
         # is "Hey Claude" working? checks the files and settings, then listens and says what it heard
-        if [ "${2:-}" = window ]; then  # from 4lii's Taste: in a terminal window of its own
+        if [ "${1:-}" = window ]; then  # from 4lii's Taste: in a terminal window of its own
             for t in gnome-terminal kgx ptyxis; do
                 if command -v "$t" >/dev/null; then
                     exec "$t" --title='Test Hey Claude' -- "$LOCALBIN/aiw" wake-test
@@ -155,13 +155,13 @@ case "$cmd" in
         esac
         ;;
     home)
-        # AI Home: everything about Claude in one app, voice first (talk, chats, memory, customize, PC health)
-        shift
+        # AI Home: everything about Claude in one app, voice first.  aiw home [PAGE [TAB]]
+        # pages: talk chats memory tools customize health account taste
         exec gjs -m "$APP/home/home.js" "$@"
         ;;
     taste)
-        # 4lii's Taste: the settings window (the extension's preferences)
-        gnome-extensions prefs claude@aiworkspace 2>/dev/null || echo 'Log out and in once first.'
+        # 4lii's Taste: the settings page of AI Home
+        exec "$LOCALBIN/aiw" home taste "$@"
         ;;
     welcome)
         gdbus call --session --dest org.aiworkspace.Claude --object-path /org/aiworkspace/Claude \
@@ -291,8 +291,8 @@ aiw show        open Claude in the desktop (same as holding the Windows key)
 aiw ask         ask Claude in this terminal
 aiw claude      open Claude in its own window
 aiw login       sign in to Claude          aiw welcome     the welcome tour again
-aiw home        open AI Home: talk, chats, memory, Customize, PC health (voice first)
-aiw taste       open 4lii's Taste (all settings)
+aiw home        open AI Home, the one place for Claude: talk, chats, memory, tools, Customize, PC health, settings
+aiw taste       open AI Home at 4lii's Taste (all settings)
 aiw wake-test   check that "Hey Claude" works: shows the microphone level and what it hears
 aiw tweak list  the changes Claude made in "Customize your OS how you want"; aiw tweak undo ID|all  undoes them
 aiw missed      "What did I miss?": Claude sums up the notifications waiting for you
