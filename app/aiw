@@ -347,7 +347,7 @@ json.dump(modes, open(sys.argv[1], "w"), ensure_ascii=False)' "$DATA/modes.json"
         key="${1:-}"
         value="${2:-}"
         usage="Usage: aiw set KEY VALUE   (the same settings as the 4lii's Taste window)
-  enabled|hold|wake|autolisten|speak|screen|glow|selection|memory|bridge|aiindicator|files|history|search|rainbowmenus|rainbowwork|rainbowapps|appicons|macbar|smartmenu|maclook|macdock|maccc|clipboard|dictation|live|notifications|center|snap|switcher|preview|osd|lock|shots|appvolume|sysmon|modes|autodark|widgets|langpill|emoji|restore|floating|splash|corners|stage|aibuttons|aicenter|aiwindows|aipreview|ailock|aiwriting|aishots|aisystem|aimodes|ainote|airestore  on|off
+  enabled|hold|wake|autolisten|speak|screen|glow|selection|memory|bridge|aiindicator|files|history|search|rainbowmenus|rainbowwork|rainbowapps|appicons|macbar|smartmenu|maclook|macdock|maccc|clipboard|dictation|live|notifications|center|snap|switcher|preview|osd|lock|shots|appvolume|sysmon|modes|autodark|widgets|langpill|emoji|restore|floating|splash|corners|stage|captions|filetools|aibuttons|aicenter|aiwindows|aipreview|ailock|aiwriting|aishots|aisystem|aimodes|ainote|airestore  on|off
   theme  own|aurora|ocean|sunset|rain|rose|forest|day, or one Claude made (aiw theme list)
   access  smart|ask|full (Claude's freedom)
   holdtime  short|normal|long   voice|hearlang  auto|fa|en   hearing  accurate|fast   answers  short|detailed
@@ -355,7 +355,7 @@ json.dump(modes, open(sys.argv[1], "w"), ensure_ascii=False)' "$DATA/modes.json"
   cornertl|cornertr|cornerbl|cornerbr  none|windows|desktop|menu|claude|lock
   wakeword  hey|claude|computer|jarvis   wakesense  easy|normal|strict"
         case "$key" in
-            enabled | hold | wake | autolisten | speak | screen | glow | selection | memory | bridge | aiindicator | files | history | search | rainbowmenus | rainbowwork | rainbowapps | appicons | macbar | smartmenu | maclook | macdock | maccc | clipboard | dictation | live | notifications | center | snap | switcher | preview | osd | lock | shots | appvolume | sysmon | modes | autodark | widgets | langpill | emoji | restore | floating | splash | corners | stage | aibuttons | aicenter | aiwindows | aipreview | ailock | aiwriting | aishots | aisystem | aimodes | ainote | airestore)
+            enabled | hold | wake | autolisten | speak | screen | glow | selection | memory | bridge | aiindicator | files | history | search | rainbowmenus | rainbowwork | rainbowapps | appicons | macbar | smartmenu | maclook | macdock | maccc | clipboard | dictation | live | notifications | center | snap | switcher | preview | osd | lock | shots | appvolume | sysmon | modes | autodark | widgets | langpill | emoji | restore | floating | splash | corners | stage | captions | filetools | aibuttons | aicenter | aiwindows | aipreview | ailock | aiwriting | aishots | aisystem | aimodes | ainote | airestore)
                 [[ $value =~ ^(on|off)$ ]] ;;
             holdtime) [[ $value =~ ^(short|normal|long)$ ]] ;;
             voice | hearlang) [[ $value =~ ^(auto|fa|en)$ ]] ;;
@@ -376,6 +376,36 @@ json.dump(modes, open(sys.argv[1], "w"), ensure_ascii=False)' "$DATA/modes.json"
             gdbus call --session --dest org.aiworkspace.Claude --object-path /org/aiworkspace/Claude \
                 --method org.aiworkspace.Claude.Restart >/dev/null 2>&1
         echo "$key: $value"
+        ;;
+    rename)
+        # many files at once, with a preview (Files › right-click › Scripts)
+        exec gjs -m "$APP/files/rename.js" "$@"
+        ;;
+    send)
+        # to a phone or PC on the same Wi-Fi, with LocalSend; the first time it gets the app
+        if ! localsend_ready; then
+            notify-send -i send-to-symbolic '4lii OS' 'Getting LocalSend (32 MB)… It opens by itself.' 2>/dev/null
+            if ! install_localsend; then
+                notify-send -i dialog-error-symbolic '4lii OS' 'LocalSend could not be downloaded. Check the internet and try again.' 2>/dev/null
+                exit 1
+            fi
+        fi
+        files=()
+        for f in "$@"; do [ -e "$f" ] && files+=("$(readlink -f "$f")"); done
+        cd "$DATA/localsend" || exit 1
+        exec ./localsend_app "${files[@]}"
+        ;;
+    webapp)
+        # websites as apps: aiw webapp add ADDRESS [NAME] | list | remove ID | open ID
+        if [ "${1:-list}" != open ]; then
+            python3 -I "$APP/system/webapps.py" "$@"
+            result=$?
+            update-desktop-database "$APPS" >/dev/null 2>&1
+            exit $result
+        fi
+        url=$(python3 -I "$APP/system/webapps.py" address "${2:-}")
+        [ -n "$url" ] || { echo 'There is no such app.'; exit 1; }
+        open_webapp "$2" "$url"
         ;;
     iso)
         # an ISO with 4lii OS in it, for trying it out in a virtual PC; changes nothing on this PC
@@ -443,7 +473,9 @@ json.dump(modes, open(sys.argv[1], "w"), ensure_ascii=False)' "$DATA/modes.json"
         unset_hotkey
         remove_extension
         for f in "$REMINDERS"/aiw-remind-*; do [ -f "$f" ] && remove_reminder "$(basename "$f")"; done
-        rm -f "${XDG_DATA_HOME:-$HOME/.local/share}/nautilus/scripts/Ask Claude"
+        for f in 'Ask Claude' 'Rename files' 'Send to a phone or PC'; do rm -f "${XDG_DATA_HOME:-$HOME/.local/share}/nautilus/scripts/$f"; done
+        rm -f "$APPS"/aiweb-*.desktop "$APPS/org.localsend.localsend_app.desktop"  # websites as apps, LocalSend
+        rm -f "${XDG_DATA_HOME:-$HOME/.local/share}"/icons/hicolor/256x256/apps/{aiweb-*,localsend}.png
         remove_mac_look  # the look from before and Zorin's taskbar come back
         remove_theme     # and the wallpaper
         remove_colours   # and the icons of the apps
@@ -489,6 +521,8 @@ aiw taste       open Settings at 4lii's Taste (all settings)
 aiw wake-test   check that "Hey Claude" works: shows the microphone level and what it hears
 aiw tweak list  the changes Claude made in "Customize your OS how you want"; aiw tweak undo ID|all  undoes them
 aiw missed      "What did I miss?": Claude sums up the notifications waiting for you
+aiw webapp add ADDRESS   a website as an app (list, remove ID)      aiw send FILE   to a phone or PC on your Wi-Fi
+aiw rename FILES   many names at once, with a preview
 aiw iso         make a test ISO with 4lii OS in it (about 20 GB of free space; for a virtual PC)
 aiw health      a quick check of this PC: memory, disk, heat, the NVIDIA driver (only looks, changes nothing)
 aiw mode work|movie|game|sleep|off   many things at once, and back again      aiw shot PICTURE   draw on a picture

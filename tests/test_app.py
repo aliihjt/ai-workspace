@@ -2,6 +2,8 @@
 import json
 import os
 import re
+import shutil
+import struct
 import subprocess
 import sys
 import tempfile
@@ -385,7 +387,7 @@ class DesktopTest(unittest.TestCase):
                                  "center", "snap", "switcher", "osd", "lock", "preview", "theme",
                                  "shots", "appvolume", "sysmon", "modes", "autodark",
                                  "widgets", "langpill", "emoji", "restore", "floating", "splash",
-                                 "corners", "cornertl", "cornertr", "cornerbl", "cornerbr", "stage",
+                                 "corners", "cornertl", "cornertr", "cornerbl", "cornerbr", "stage", "captions", "filetools",
                                  "aibuttons", "aicenter", "aiwindows", "aipreview", "ailock",
                                  "aiwriting", "aishots", "aisystem", "aimodes", "ainote", "airestore"})
         for name in names:
@@ -656,6 +658,63 @@ class DesktopTest(unittest.TestCase):
         home_js = read("app", "home", "home.js") + read("app", "home", "system.js")
         for page in re.findall(r"^    \['(\w+)', '", places, re.M):
             self.assertRegex(home_js, rf"(id: |\[|', )'{page}', ", page)
+
+    def test_rename_many(self):
+        code = """import {newNames, trouble} from 'file://%s';
+const names = ['IMG_0001.JPG', 'my_trip.tar.gz', 'notes', '.profile'];
+print(JSON.stringify([newNames(names, {find: 'IMG_', put: 'Shiraz ', number: 'end', from: 1}), newNames(names, {number: 'only', from: 9}),
+    newNames(names, {spaces: true, letters: 'title', before: 'A '}), trouble(['a', 'a']) !== '', trouble(['a/b']) !== '', trouble(['a'], ['a']) !== '',
+    trouble(['']) !== '', trouble(['a', 'b'], ['c'])]));""" % os.path.join(ROOT, "app", "files", "renamer.js")
+        with tempfile.NamedTemporaryFile("w", suffix=".js") as f:
+            f.write(code)
+            f.flush()
+            out = json.loads(subprocess.run(["gjs", "-m", f.name], capture_output=True, text=True, check=True).stdout)
+        self.assertEqual(out[0][:3], ["Shiraz 0001 01.JPG", "my_trip 02.tar.gz", "notes 03"])
+        self.assertEqual(out[1][:3], ["09.JPG", "10.tar.gz", "11"])
+        self.assertEqual(out[2][1], "A My Trip.tar.gz")
+        self.assertEqual(out[3:], [True, True, True, True, ""])
+
+    def test_web_apps(self):
+        """A website becomes an app of this user; only web addresses, and nothing of the address gets into a command."""
+        sys.path.insert(0, os.path.join(ROOT, "app", "system"))
+        import webapps
+        self.assertEqual(webapps.address("wikipedia.org"), "https://wikipedia.org/")
+        for bad in ("file:///etc/passwd", "javascript:alert(1)", "https://", "a b", "https://x.org\\nExec=evil", "-x"):
+            self.assertIn(webapps.address(bad) or "", ("", "https://x.org/"), bad)
+        for text in ("https://x.org/$(id)`id`\"'?q=\"; rm", "http://x.org/a b"):
+            self.assertNotRegex(webapps.address(text) or "", r"[`\" \n\\\\]")
+        with tempfile.TemporaryDirectory() as home:
+            site = os.path.join(home, "site")
+            os.makedirs(site)
+            shutil.copy(os.path.join(ROOT, "docs", "img", "ocean.webp"), site)
+            with open(os.path.join(site, "index.html"), "w", encoding="utf-8") as f:
+                f.write("<title>News | Everything</title>")
+            with subprocess.Popen([sys.executable, "-m", "http.server", "0", "--bind", "127.0.0.1", "--directory", site],
+                                  stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env={**os.environ, "PYTHONUNBUFFERED": "1"}) as server:
+                port = re.search(rb"port (\d+)", server.stdout.readline()).group(1).decode()
+                env = {"HOME": home, "PATH": os.environ["PATH"], "no_proxy": "*"}
+                def run(*args):
+                    return json.loads(subprocess.run([sys.executable, os.path.join(ROOT, "app", "system", "webapps.py"), *args], env=env,
+                                                     capture_output=True, text=True, check=False).stdout)
+                made = run("add", f"http://localhost:{port}/")
+                server.kill()
+            self.assertEqual(made["name"], "News")
+            self.assertEqual([a["id"] for a in run("list")], [made["id"]])
+            self.assertIn("error", run("add", "file:///etc"))
+            self.assertIn("error", run("remove", "../../x"))
+            run("remove", made["id"])
+            self.assertEqual(run("list"), [])
+
+    def test_captions_cut_at_pauses(self):
+        sys.path.insert(0, os.path.join(ROOT, "app", "assistant"))
+        import captions
+        loud, quiet = struct.pack("<1600h", *([3000, -3000] * 800)), bytes(3200)
+        chunks = [quiet] * 5 + [loud] * 10 + [quiet] * 6 + [loud] * 2 + [quiet] * 6 + [loud] * 70
+        feed = iter(chunks)
+        lengths = [len(p) // 3200 for p in captions.pieces(lambda _n: next(feed, b""))]
+        self.assertEqual(lengths, [14, 60, 10])
+        source = read("app", "assistant", "captions.py")
+        self.assertIn("@DEFAULT_MONITOR@", source)  # what the PC plays, never the microphone
 
     def test_emoji(self):
         with open(os.path.join(ROOT, "app", "assets", "emoji.json"), encoding="utf-8") as f:

@@ -1,9 +1,10 @@
 2026-12-24
+- Live captions: what the PC plays, as text on the screen (Control Center, top right)
+- Send files to a phone or another PC over your Wi-Fi with LocalSend (right-click a file › Scripts, or Settings › Tools)
+- Rename many files at once, with a preview and Undo (select them, right-click › Scripts)
+- Websites as apps: their own window and icon (Settings › Tools)
 - The menu's search finds everything: apps, all your files, settings, sums and units (5 km in miles)
 - Stage Manager: one window in the middle, the others as small pictures at the left (Settings › Tools)
 - Hot corners: rest the pointer in a corner of the screen; choose what each one does
 - More notes on the desktop: the + on the note
 - Updates has its own page in Settings: check, update, see what is new, or turn automatic updates off
-- The sign of 4lii OS on the boot screen and the log-in screen, if you want it (Settings › About 4lii OS)
-- A new start screen after you log in, and the sign of 4lii OS on the lock screen
-- One name and one sign everywhere: 4lii OS

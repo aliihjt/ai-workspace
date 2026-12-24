@@ -168,15 +168,15 @@ app_browser() {
 }
 
 # Firefox (Zorin's browser) has no app mode: a separate profile with its toolbars hidden does the same.
-firefox_profile() {
-    local p="$DATA/firefox-claude"
+firefox_profile() {  # [folder for a normal Firefox, folder for the Snap one, first page]
+    local p="${1:-$DATA/firefox-claude}"
     # Firefox from the Snap store can't open hidden folders in home
-    if readlink -f "$(command -v firefox)" | grep -q '^/snap/'; then p="$HOME/snap/firefox/common/aiworkspace-claude"; fi
+    if readlink -f "$(command -v firefox)" | grep -q '^/snap/'; then p="${2:-$HOME/snap/firefox/common/aiworkspace-claude}"; fi
     mkdir -p "$p/chrome"
     cat >"$p/user.js" <<'EOF'
 user_pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);
 user_pref("browser.shell.checkDefaultBrowser", false);
-user_pref("browser.startup.homepage", "https://claude.ai/new");
+user_pref("browser.startup.homepage", "about:blank");
 user_pref("browser.aboutwelcome.enabled", false);
 user_pref("datareporting.policy.firstRunURL", "");
 EOF
@@ -200,6 +200,51 @@ open_claude() {
     else
         xdg-open https://claude.ai/new >/dev/null 2>&1 &
     fi
+}
+
+# A website in a window of its own (app/system/webapps.py makes its entry in the app menu)
+open_webapp() {  # id address
+    local b
+    if b=$(app_browser); then
+        nohup "$b" --app="$2" --class="aiweb-$1" >/dev/null 2>&1 &
+    elif command -v firefox >/dev/null; then
+        nohup firefox --no-remote --class "aiweb-$1" --name "aiweb-$1" \
+            --profile "$(firefox_profile "$DATA/webapps/$1" "$HOME/snap/firefox/common/aiweb-$1")" "$2" >/dev/null 2>&1 &
+    else
+        xdg-open "$2" >/dev/null 2>&1 &
+    fi
+}
+
+# LocalSend: files to phones and PCs over your own Wi-Fi. The project's own release from GitHub, checked, for this user only.
+LOCALSEND_VERSION='1.18.0'
+LOCALSEND_SHA256='5054f970dda73787a95fcd706dac62cdfb810ff4bde8c5a20f1332ee5d908afb'
+localsend_ready() { [ -x "$DATA/localsend/localsend_app" ] && [ "$(cat "$DATA/localsend/VERSION" 2>/dev/null)" = "$LOCALSEND_VERSION" ]; }
+install_localsend() {
+    local tmp
+    tmp=$(mktemp -d)
+    if download "https://github.com/localsend/localsend/releases/download/v$LOCALSEND_VERSION/LocalSend-$LOCALSEND_VERSION-linux-x86-64.tar.gz" "$tmp/a.tar.gz" &&
+        echo "$LOCALSEND_SHA256  $tmp/a.tar.gz" | sha256sum -c --quiet - >/dev/null 2>&1 &&
+        mkdir "$tmp/app" && tar -xzf "$tmp/a.tar.gz" -C "$tmp/app" && [ -x "$tmp/app/localsend_app" ]; then
+        echo "$LOCALSEND_VERSION" >"$tmp/app/VERSION"
+        rm -rf "${DATA:?}/localsend"
+        mkdir -p "$DATA" "$APPS" "${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor/256x256/apps"
+        mv "$tmp/app" "$DATA/localsend"
+        cp "$DATA/localsend/data/flutter_assets/assets/img/logo-256.png" \
+            "${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor/256x256/apps/localsend.png" 2>/dev/null
+        cat >"$APPS/org.localsend.localsend_app.desktop" <<EOF
+[Desktop Entry]
+Type=Application
+Name=LocalSend
+Comment=Send files to phones and PCs on your Wi-Fi
+Exec="$LOCALBIN/aiw" send %F
+Icon=localsend
+Terminal=false
+Categories=Network;FileTransfer;
+StartupWMClass=org.localsend.localsend_app
+EOF
+    fi
+    rm -rf "$tmp"
+    localsend_ready
 }
 
 write_desktop() {  # file name comment exec icon terminal [extra lines]   (CATEGORIES=… for another menu group)

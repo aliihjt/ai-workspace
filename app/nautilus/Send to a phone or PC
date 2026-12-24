@@ -1,0 +1,4 @@
+#!/bin/bash
+# Files › right-click › Scripts › Send to a phone or PC: over your own Wi-Fi, with LocalSend.
+mapfile -t paths <<<"${NAUTILUS_SCRIPT_SELECTED_FILE_PATHS%$'\n'}"
+exec "$HOME/.local/bin/aiw" send "${paths[@]}"

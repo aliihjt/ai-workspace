@@ -16,7 +16,7 @@ export const DEFAULTS = {
     center: 'on', snap: 'on', switcher: 'on', osd: 'on', lock: 'on', preview: 'on', theme: 'own',
     shots: 'on', appvolume: 'on', sysmon: 'on', modes: 'on', autodark: 'off',
     widgets: 'on', langpill: 'on', emoji: 'on', restore: 'on', floating: 'on', splash: 'on',
-    corners: 'on', cornertl: 'windows', cornertr: 'none', cornerbl: 'none', cornerbr: 'desktop', stage: 'off',
+    corners: 'on', cornertl: 'windows', cornertr: 'none', cornerbl: 'none', cornerbr: 'desktop', stage: 'off', captions: 'on', filetools: 'on',
     aiwriting: 'on', aishots: 'on', aisystem: 'on', aimodes: 'on', ainote: 'on', airestore: 'on',
     aibuttons: 'on', aicenter: 'on', aiwindows: 'on', aipreview: 'on', ailock: 'on',
     holdtime: 'normal', voice: 'auto', answers: 'short', iconshape: 'rounded', hearing: 'accurate', hearlang: 'auto',
@@ -121,12 +121,14 @@ export const PAGES = [
         {title: 'Control Center', rows: [
             ['modes', 'Modes', 'Work, Movie, Game and Sleep: notifications, sound, light and power together. Everything goes back afterwards.'],
             ['appvolume', 'Volume of each app', 'The arrow next to the volume slider, while something plays'],
+            ['captions', 'Captions', 'Live captions: what the PC plays, as text on the screen. Heard on this PC only, never the microphone.'],
             ['sysmon', 'System', 'Processor, memory, heat and internet speed, and a button to close a heavy app. It looks only while the menu is open.'],
         ]},
         {title: 'Windows and files', rows: [
             ['snap', 'Window layouts', 'Move a window and buttons for its place appear; or drag it to the top. When Zorin’s own tiling is on, it does the dragging.'],
             ['switcher', 'Alt+Tab with pictures', 'See the windows themselves. W closes the chosen one.'],
             ['stage', 'Stage Manager', 'The window you use in the middle, the others as small pictures at the left. Click one to change places.'],
+            ['filetools', 'More for files', 'Right-click files › Scripts: rename many at once, or send them to a phone or PC on your Wi-Fi'],
             ['preview', 'Quick preview', 'Press Space on a file in Files to see it without opening it'],
             ['restore', 'Carry on after a restart', 'The apps that were open come back, each window in its place. Pages and documents depend on the app.'],
             ['shots', 'After a screenshot', 'A small picture in the corner: draw on it, hide a part, cut it, show the file or delete it'],

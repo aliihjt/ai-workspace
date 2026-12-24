@@ -687,6 +687,9 @@ class HomeWindow {
             ['Voice typing', 'Speak, and your words are typed in the window behind this one', 'audio-input-microphone-symbolic',
                 action('dictate', true)],
             ['New note', 'A note on the desktop, behind the windows; put it where you like', 'accessories-text-editor-symbolic', action('note', true)],
+            ['Live captions', 'What the PC plays, as text on the screen; heard on this PC only', 'media-view-subtitles-symbolic', action('captions', true)],
+            ['Send files to a phone or PC', 'Over your own Wi-Fi, with LocalSend. The other device needs LocalSend too (free, for Android, iPhone, Windows and Mac). Keep it open to receive.',
+                'send-to-symbolic', () => run([AIW, 'send'])],
             ['Stage Manager', 'On or off: one window in the middle, the others as small pictures at the left', 'view-dual-symbolic', action('stage', false)],
             ['Emoji', 'Pick one and it is typed in the window behind this one', 'face-smile-symbolic', action('emoji', true)],
             ['What did I miss?', 'Claude sums up the notifications waiting for you', 'preferences-system-notifications-symbolic',
@@ -723,6 +726,7 @@ class HomeWindow {
         }
         page.add(modes);
         page.add(this._madeModes(action));
+        page.add(this._webApps());
         return page;
     }
 
@@ -762,6 +766,59 @@ class HomeWindow {
                 entry.text = '';
                 fill();
                 action(`mode-${got.id}`, false)();
+            });
+        });
+        group.add(entry);
+        group.add(said);
+        fill();
+        return group;
+    }
+
+    // websites as apps (app/system/webapps.py)
+    _webApps() {
+        const group = new Adw.PreferencesGroup({title: 'Websites as apps', description: 'A site you use often gets its own window, and its own icon in the menu and the dock.'});
+        const entry = new Adw.EntryRow({title: 'Address, like wikipedia.org', show_apply_button: true});
+        const said = new Adw.ActionRow({visible: false});
+        let rows = [];
+        const read = (args, done) => {
+            try {
+                const proc = Gio.Subprocess.new([AIW, 'webapp', ...args], Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_SILENCE);
+                proc.communicate_utf8_async(null, null, (p, res) => {
+                    let got = null;
+                    try {
+                        got = JSON.parse(p.communicate_utf8_finish(res)[1]);
+                    } catch {}
+                    done(got);
+                });
+            } catch {
+                done(null);
+            }
+        };
+        const fill = () => read(['list'], list => {
+            rows.forEach(row => group.remove(row));
+            rows = (list ?? []).map(({id, name, url, icon}) => {
+                const row = new Adw.ActionRow({title: GLib.markup_escape_text(name, -1), subtitle: GLib.markup_escape_text(url, -1), activatable: true});
+                row.add_prefix(new Gtk.Image({icon_name: icon, pixel_size: 32}));
+                const drop = new Gtk.Button({icon_name: 'user-trash-symbolic', valign: Gtk.Align.CENTER, tooltip_text: 'Remove this app', css_classes: ['flat']});
+                drop.connect('clicked', () => read(['remove', id], fill));
+                row.add_suffix(drop);
+                row.connect('activated', () => run([AIW, 'webapp', 'open', id]));
+                group.add(row);
+                return row;
+            });
+        });
+        entry.connect('apply', () => {
+            const address = entry.text.trim();
+            if (!address) return;
+            entry.sensitive = false;
+            said.visible = true;
+            said.title = 'Making it…';
+            read(['add', address], got => {
+                entry.sensitive = true;
+                said.title = GLib.markup_escape_text(got?.name ? `${got.name} is in the menu now` : got?.error ?? 'That didn’t work. Try again.', -1);
+                if (!got?.name) return;
+                entry.text = '';
+                fill();
             });
         });
         group.add(entry);

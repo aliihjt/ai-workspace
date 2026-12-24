@@ -68,6 +68,8 @@ It updates itself every day; Settings › **Updates** shows what is new and can 
 - **Notification center:** the weather, the battery, the Persian date, and notifications grouped by app.
 - **Buttons where you need them:** emoji and voice typing beside the cursor, Copy and Ask Claude beside selected text.
 - **Windows:** layouts in halves, thirds and quarters, Alt+Tab with live pictures, Stage Manager and hot corners.
+- **Files and sound:** live captions of what the PC plays, files to phones and PCs over Wi-Fi with LocalSend,
+  many files renamed at once, websites as apps.
 - **Quick preview:** press Space on a file to see it.
 - **Screenshots:** draw, cut or hide a part right away.
 - **Clipboard history:** the last 30 things you copied.
@@ -180,10 +182,12 @@ Open **Settings › 4lii's Taste**. Start with **Simple**, **Balanced** or **Eve
 | Show the language | A quick sign in the middle of the screen when the keyboard changes, like EN |
 | Modes | Work, Movie, Game and Sleep: notifications, sound, light and power together. Everything goes back afterwards. |
 | Volume of each app | The arrow next to the volume slider, while something plays |
+| Captions | Live captions: what the PC plays, as text on the screen. Heard on this PC only, never the microphone. |
 | System | Processor, memory, heat and internet speed, and a button to close a heavy app. It looks only while the menu is open. |
 | Window layouts | Move a window and buttons for its place appear; or drag it to the top. When Zorin’s own tiling is on, it does the dragging. |
 | Alt+Tab with pictures | See the windows themselves. W closes the chosen one. |
 | Stage Manager | The window you use in the middle, the others as small pictures at the left. Click one to change places. |
+| More for files | Right-click files › Scripts: rename many at once, or send them to a phone or PC on your Wi-Fi |
 | Quick preview | Press Space on a file in Files to see it without opening it |
 | Carry on after a restart | The apps that were open come back, each window in its place. Pages and documents depend on the app. |
 | After a screenshot | A small picture in the corner: draw on it, hide a part, cut it, show the file or delete it |

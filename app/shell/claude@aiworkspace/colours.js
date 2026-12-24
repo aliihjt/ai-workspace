@@ -70,7 +70,7 @@ ${name}.aiw-light { background-color: ${rgba(dayFlat, 0.93)}; background-gradien
     const css = `/* made by colours.js from the theme's colour, ${accent} */
 ${fill('.quick-toggle:checked', '.quick-toggle-arrow:checked', '.quick-menu-toggle:checked .quick-toggle', '.quick-menu-toggle:checked .quick-toggle-arrow',
         '.calendar .calendar-today', '.calendar-day.calendar-today', '.aiw-pill.aiw-accent', '.aiw-round.aiw-accent', '.aiw-chosen', '.aiw-writer-main',
-        '.aiw-emoji-tab:checked', '.modal-dialog-button:default')}
+        '.aiw-emoji-tab:checked', '.aiw-captions-lang:checked', '.modal-dialog-button:default')}
 .toggle-switch:checked { background-color: ${accent}; border-color: ${accent}; }
 .slider, .aiw-osd .level, .aiw-osd.aiw-light .level { -barlevel-active-background-color: ${accent}; -barlevel-active-border-color: ${accent}; }
 .quick-toggle:checked .quick-toggle-icon, .quick-toggle:checked .quick-toggle-subtitle { color: #ffffff; }
