@@ -287,6 +287,7 @@ class EdgeGlow extends St.Widget {
 
     start() {
         this._fade = 0;
+        this._look = null;
         this.show();
         if (!this._timer) {
             this._timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 33, () => {
@@ -312,6 +313,10 @@ class EdgeGlow extends St.Widget {
         else if (this._mode === 'speaking') target = 0.6 + 0.3 * Math.abs(Math.sin(t * 7.5)) * (0.6 + 0.4 * Math.sin(t * 2.1));
         this._level += (target - this._level) * 0.25;
         this._fade = Math.min(1, this._fade + 0.12);
+        // drawn again only when it looks different: a glow that stands still costs nothing
+        const look = `${Math.round(this._level * 100)} ${this._fade.toFixed(2)} ${EDGE}`;
+        if (look === this._look) return;
+        this._look = look;
         for (const [, area] of this._edges)
             area.queue_repaint();
     }
@@ -401,9 +406,9 @@ class EdgeLayer {
 
     _start() {
         if (this._later) return;
-        this._later = global.compositor.get_laters().add(Meta.LaterType.BEFORE_REDRAW, () => {
+        // with the frames GNOME draws anyway; a repeating "later" would ask for a new frame all the time
+        this._later = global.stage.connect('before-update', () => {
             for (const [actor, frame] of this._frames) this._place(actor, frame);
-            return GLib.SOURCE_CONTINUE;
         });
     }
 
@@ -413,8 +418,7 @@ class EdgeLayer {
 
     _stop() {
         dropHints();
-        dropHints();
-        if (this._later) global.compositor.get_laters().remove(this._later);
+        if (this._later) global.stage.disconnect(this._later);
         this._later = 0;
     }
 

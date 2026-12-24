@@ -141,11 +141,14 @@
   settings as rows (gsettings, NetworkManager, rfkill); what is too special opens GNOME's own panel ("More"). GNOME's Settings is
   hidden by an override of org.gnome.Settings.desktop (`aiw undo` removes it). On the screen never write "AI Home".
 - Steady screen (owner's report: random visual glitches; stability first): no Shell.BlurEffect (square on GNOME 46,
-  flickers on NVIDIA); EdgeLayer places its edges in a BEFORE_REDRAW later, just above the menu (not above all),
+  flickers on NVIDIA); EdgeLayer places its edges on the stage's before-update (never a repeating later: that redraws nonstop), just above the menu (not above all),
   repaints only when something changed, drops a menu's edge and accents as soon as it starts closing, and forgets
   actors GNOME destroys; set_style/text only when changed; no CSS animation in apps; the work glow gives up after
   GLOW_GIVE_UP_S of silence from the helper. desktop-test section 16 turns the extension off and on and fails on any
   new Gjs-CRITICAL.
+- Nothing drawn while nothing moves (stability check, 2026-12-24): anything that animates (EdgeGlow, the orb in home.js) stops asking for
+  frames when it stands still; idle, a menu open or a page open must stay near 0 % of a processor core. Destroy a
+  QuickMenuToggle's `.menu` together with the tile: GNOME leaves it behind.
 - Fast mode for now (the owner's choice, 2026-12-24, while many options are added): each change the owner asks for is
   merged to main and published at once; the owner tests it on the PC. CI does only the quick check; the whole setup and
   desktop test (try-it) runs by hand (workflow_dispatch). Go back to testing first when the owner says so.

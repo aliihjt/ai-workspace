@@ -24,9 +24,9 @@ jobs:
       - uses: actions/checkout@v4
       - name: ShellCheck
         run: shellcheck -x Setup.sh app/setup.sh app/aiw app/common.sh tools/desktop-test.sh
-      - name: The JavaScript of the desktop and AI Home parses
+      - name: The JavaScript of the desktop and its apps parses
         run: |
-          for f in app/shell/claude@aiworkspace/*.js app/home/*.js; do
+          for f in app/shell/claude@aiworkspace/*.js app/home/*.js app/theme/*.js app/preview/*.js app/shots/*.js; do
             cp "$f" /tmp/check.mjs && node --check /tmp/check.mjs || { echo "does not parse: $f"; exit 1; }
           done
       - name: Tests
