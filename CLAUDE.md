@@ -92,6 +92,10 @@
   Claude there (_stop) and shows only LockLook. enable/disable are thin; the work is in _start/_stop.
 - 4lii's Taste (owner's wish: redesigned): a front page (search, Claude switch, mode cards, categories) and a page per
   category (PAGES in taste.js: claude, voice, privacy, desktop, look); each setting is in exactly one category.
+- One light (owner's report: glows out of sync): `Light` in extension.js is the only moving colour in the shell: one
+  clock (_lightSpeed), one colour list (RAINBOW or the theme's PALETTE), and a colour by place on the screen (x + y).
+  Anything new that glows uses Light.of(actor) / Light.gradient(); never its own phase, timer speed or colours. A menu
+  that is laying itself out again keeps its edge (_place returns; hiding it made the Control Center blink).
 - Steady screen (owner's report: random visual glitches; stability first): no Shell.BlurEffect (square on GNOME 46,
   flickers on NVIDIA); RainbowLayer places its edges in a BEFORE_REDRAW later, just above the menu (not above all),
   repaints only while the colours move, drops a menu's edge and accents as soon as it starts closing, and forgets

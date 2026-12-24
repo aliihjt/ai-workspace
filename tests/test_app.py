@@ -360,6 +360,13 @@ class DesktopTest(unittest.TestCase):
         self.assertIn("dbus-1/services/org.gnome.NautilusPreviewer.service", aiw)
         self.assertIn("org.gnome.NautilusPreviewer2", read("app", "preview", "preview.js"))
 
+    def test_one_light(self):
+        """Every glow takes its colour from the one Light, and a menu that lays itself out again keeps its edge."""
+        ext = read("app", "shell", "claude@aiworkspace", "extension.js")
+        self.assertEqual(len(re.findall(r"_phase = \(", ext)), 1)
+        self.assertNotIn("COLORS", ext)
+        self.assertIn("if (!actor.has_allocation()) return;", ext)
+
     def test_push_to_talk(self):
         """Hold the Windows key and talk, let go and Claude answers; a shortcut like Windows+E puts it away."""
         ext = read("app", "shell", "claude@aiworkspace", "extension.js")

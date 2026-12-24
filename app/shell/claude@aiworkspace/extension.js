@@ -34,7 +34,6 @@ const HOLD_MS = 550;          // how long the Windows key must be held ("normal"
 const HOLD_TIMES = {short: 350, normal: HOLD_MS, long: 900};
 const POLL_MS = 50;
 const GLOW = 64;              // glow width at the screen edges, px
-const COLORS = [[1.00, 0.45, 0.25], [1.00, 0.26, 0.60], [0.62, 0.38, 1.00], [0.25, 0.56, 1.00], [0.20, 0.84, 0.80]];
 const ACCENTS = {
     blue: '#1f8fe5', green: '#2eb872', grey: '#7a8794', orange: '#f28a30', purple: '#8e5cf7',
     red: '#e5484d', brown: '#a8774e', yellow: '#d9a21b', teal: '#14a39a', pink: '#e05297', slate: '#64748b',
@@ -164,6 +163,59 @@ class ClaudeSearchProvider {
     }
 }
 
+// ------------------------------------------------------------------ one light over the whole screen
+// Everything that glows (menu and panel edges, switched-on tiles, sliders, buttons, "AI" in the top bar, the screen
+// edges, the wave) takes its colour from the same moving rainbow, by where it is on the screen: so a button always
+// has the colour of the edge next to it. One clock, one list of colours; nothing keeps a colour or speed of its own.
+const RAINBOW = [[1.00, 0.36, 0.33], [1.00, 0.68, 0.22], [0.36, 0.84, 0.45], [0.22, 0.70, 1.00],
+    [0.56, 0.42, 1.00], [1.00, 0.36, 0.78]];
+let PALETTE = null;  // with a theme chosen the light moves through the theme's own colours
+const hexOf = c => `#${c.map(x => Math.round(x * 255).toString(16).padStart(2, '0')).join('')}`;
+
+const Light = {
+    speed: () => 0,  // rounds a second, set by the extension (the "Motion" setting, faster while Claude works)
+    _phase: 0,
+    _at: 0,
+    get phase() {
+        const now = GLib.get_monotonic_time() / 1e6;
+        this._phase = (this._phase + (now - (this._at || now)) * this.speed()) % 1;
+        this._at = now;
+        return this._phase;
+    },
+    // one round of the colours, in pixels along x + y
+    get wave() { return 1200 * St.ThemeContext.get_for_stage(global.stage).scale_factor; },
+    // where a point of the screen is in the round, 0..1
+    at(x, y) { return (((x + y) / this.wave + this.phase) % 1 + 1) % 1; },
+    colour(t) {
+        const list = PALETTE ?? RAINBOW;
+        const p = ((t % 1) + 1) % 1 * list.length, i = Math.floor(p) % list.length, part = p - Math.floor(p);
+        return hexOf(list[i].map((x, n) => x + (list[(i + 1) % list.length][n] - x) * part));
+    },
+    // the colours at the left and right end of something on the screen; small steps, so a style changes only
+    // when the colour really does. null while it has no place yet (then it keeps what it has)
+    of(actor) {
+        if (!actor.get_stage()) return null;
+        const [x, y] = actor.get_transformed_position(), [w, h] = actor.get_transformed_size();
+        if (Number.isNaN(x + y + w + h) || !w) return null;
+        const left = Math.round(this.at(x, y + h / 2) * 120) / 120;
+        return [this.colour(left), this.colour(left + Math.round(w / this.wave * 120) / 120)];
+    },
+    fill([left, right]) {
+        return `background-color: ${left}; background-gradient-direction: horizontal; ` +
+            `background-gradient-start: ${left}; background-gradient-end: ${right};`;
+    },
+    // the light behind an area whose top left corner is at x, y
+    gradient(x, y, w, h, alpha = 1) {
+        const list = PALETTE ?? RAINBOW, wave = this.wave;
+        const start = -this.at(x, y) * wave;
+        const rounds = Math.ceil((w + h) / wave) + 1, end = start + rounds * wave;
+        const g = new Cairo.LinearGradient(start / 2, start / 2, end / 2, end / 2);
+        const n = list.length * rounds;
+        for (let i = 0; i <= n; i++) g.addColorStopRGBA(i / n, ...list[i % list.length], alpha);
+        return g;
+    },
+};
+
 // ------------------------------------------------------------------ the Siri-style wave in the panel
 // Rainbow bars that follow your voice while Claude listens, shimmer while it thinks, and dance while it talks.
 class VoiceWave {
@@ -175,8 +227,7 @@ class VoiceWave {
         const box = new St.BoxLayout({style_class: 'aiw-wave-bars', y_align: Clutter.ActorAlign.CENTER});
         this._bars = [];
         for (let i = 0; i < VoiceWave.BARS; i++) {
-            const bar = new St.Widget({style_class: 'aiw-wave-bar', y_align: Clutter.ActorAlign.CENTER, height: 6,
-                style: `background-color: ${rainbowAt(0.85 * i / (VoiceWave.BARS - 1), 0.6, 1.0)};`});
+            const bar = new St.Widget({style_class: 'aiw-wave-bar', y_align: Clutter.ActorAlign.CENTER, height: 6});
             box.add_child(bar);
             this._bars.push({actor: bar, height: 6});
         }
@@ -216,7 +267,12 @@ class VoiceWave {
         const t = this._t;
         const n = VoiceWave.BARS;
         this._level *= 0.92;
+        // the middle bar has the light's colour there; the others spread out from it, so the wave stays a rainbow
+        const [x, y] = this.actor.get_transformed_position(), [w, h] = this.actor.get_transformed_size();
+        const light = Number.isNaN(x + y + w + h) ? 0 : Math.round(Light.at(x + w / 2, y + h / 2) * 60) / 60;
         this._bars.forEach((bar, i) => {
+            const style = `background-color: ${Light.colour(light + 0.85 * (i / (n - 1) - 0.5))};`;
+            if (bar.actor.get_style() !== style) bar.actor.set_style(style);
             const middle = Math.exp(-(((i - (n - 1) / 2) / (n / 3.2)) ** 2));  // taller in the middle
             let target = 6;
             if (this.mode === 'listening')
@@ -240,7 +296,6 @@ const EdgeGlow = GObject.registerClass(
 class EdgeGlow extends St.Widget {
     _init() {
         super._init({reactive: false, visible: false});
-        this._phase = 0;
         this._level = 0;      // what is drawn (smoothed)
         this._target = 0;     // voice level, 0..1
         this._mode = 'idle';  // idle | listening | thinking | speaking
@@ -288,9 +343,6 @@ class EdgeGlow extends St.Widget {
 
     _tick() {
         const t = GLib.get_monotonic_time() / 1e6;
-        const speed = this._mode === 'thinking' ? 0.010 : this._mode === 'speaking' ? 0.008
-            : this._mode === 'listening' ? 0.006 + this._level * 0.02 : 0.003;
-        this._phase = (this._phase + speed) % 1;
         let target = 0.30;
         if (this._mode === 'listening') target = 0.45 + this._target * 0.55;
         else if (this._mode === 'thinking') target = 0.55 + 0.25 * Math.sin(t * 4.2);
@@ -304,17 +356,7 @@ class EdgeGlow extends St.Widget {
     _paint(area, side) {
         const cr = area.get_context();
         const [w, h] = area.get_surface_size();
-        const along = side === 'top' || side === 'bottom' ? w : h;
-        const off = this._phase * along;
-        // the colours run along the edge and drift slowly; two cycles so any offset is covered
-        const horizontal = side === 'top' || side === 'bottom';
-        const g = horizontal ? new Cairo.LinearGradient(-off, 0, 2 * along - off, 0)
-            : new Cairo.LinearGradient(0, -off, 0, 2 * along - off);
-        const n = COLORS.length * 2;
-        for (let i = 0; i <= n; i++) {
-            const [r, gg, b] = COLORS[i % COLORS.length];
-            g.addColorStopRGB(i / n, r, gg, b);
-        }
+        const g = Light.gradient(...area.get_transformed_position(), w, h);
         // strongest at the screen edge, fading towards the middle
         const depth = GLOW * (0.55 + 0.45 * this._level);
         let m;
@@ -334,31 +376,12 @@ class EdgeGlow extends St.Widget {
 
 // ------------------------------------------------------------------ rainbow edges on menus and notifications
 
-// a colour from the rainbow: t = 0..1 goes once around the colour wheel
-// with a theme chosen the colours move through the theme's own colours instead of the whole rainbow
-let PALETTE = null;
-
-function rainbowAt(t, sat = 0.68, val = 0.96) {
-    if (PALETTE) {
-        const p = ((t % 1) + 1) % 1 * PALETTE.length, i = Math.floor(p) % PALETTE.length;
-        const a = PALETTE[i], b = PALETTE[(i + 1) % PALETTE.length], part = p - Math.floor(p);
-        return `#${a.map((x, n) => Math.round((x + (b[n] - x) * part) * 255).toString(16).padStart(2, '0')).join('')}`;
-    }
-    const h = ((t % 1) + 1) % 1 * 6;
-    const i = Math.floor(h);
-    const f = h - i;
-    const p = val * (1 - sat), q = val * (1 - sat * f), u = val * (1 - sat * (1 - f));
-    const [r, g, b] = [[val, u, p], [q, val, p], [p, val, u], [p, q, val], [u, p, val], [val, p, q]][i % 6];
-    const hex = x => Math.round(x * 255).toString(16).padStart(2, '0');
-    return `#${hex(r)}${hex(g)}${hex(b)}`;
-}
-
 // The accent colour in apps (GTK 3 and GTK 4/libadwaita): a rainbow instead of one colour.
 // Imported from ~/.config/gtk-3.0/gtk.css and ~/.config/gtk-4.0/gtk.css; apps pick it up when they start.
 const GTK_CSS = GLib.build_filenamev([DATA, 'rainbow', 'gtk.css']);
 const GTK_MARK = "/* AI Workspace rainbow, 4lii's Taste */";
 function gtkRainbowCss(own) {
-    const colours = own ? [...own, own[0]].join(', ') : '#ff5c56, #ffad38, #4cd06a, #38a8ff, #8f6bff, #ff5cc4, #ff5c56';
+    const colours = own ? [...own, own[0]].join(', ') : [...RAINBOW, RAINBOW[0]].map(hexOf).join(', ');
     // still, not moving: a moving accent makes every open app redraw itself all the time (flicker, on NVIDIA especially)
     return `${GTK_MARK}
 switch:checked, check:checked, radio:checked, checkbutton check:checked, radiobutton radio:checked,
@@ -373,8 +396,6 @@ button.suggested-action, .suggested-action, button.default { color: #ffffff; }
 `;
 }
 
-const RAINBOW = [[1.00, 0.36, 0.33], [1.00, 0.68, 0.22], [0.36, 0.84, 0.45], [0.22, 0.70, 1.00],
-    [0.56, 0.42, 1.00], [1.00, 0.36, 0.78]];
 const FRAME_MARGIN = 10;  // room for the glow outside the edge
 const GLOW_GIVE_UP_S = 180;  // the work glow goes away when Claude has said nothing for this long
 const WATCHED = new WeakSet();  // actors whose destruction the rainbow accents listen for
@@ -387,24 +408,14 @@ class RainbowLayer {
     constructor(ext) {
         this._ext = ext;
         this._frames = new Map();
-        this._phase = 0;
         this._timer = 0;
         this._later = 0;
         this._ticks = 0;
     }
 
-    // speed: how far the colours move each frame (the "Motion" setting, faster while Claude works)
-    _speed() {
-        const motion = this._ext.conf.rainbowmotion;
-        const busy = this._ext.isBusy();
-        if (motion === 'active') return busy ? 0.006 : 0;
-        const base = motion === 'lively' ? 0.009 : 0.0025;
-        return busy ? base * 3 : base;
-    }
-
     track(actor, menu = null) {
         if (!actor || this._frames.has(actor)) return;
-        const area = new St.DrawingArea({reactive: false});
+        const area = new St.DrawingArea({reactive: false, visible: false});
         area.connect('repaint', a => this._paint(a, actor));
         Main.layoutManager.uiGroup.add_child(area);
         const frame = {area, ids: [], menu, menuId: 0};
@@ -420,7 +431,7 @@ class RainbowLayer {
             });
         }
         this._place(actor, frame);
-        this._ext.paintAccents(actor, this._phase);
+        this._ext.paintAccents(actor);
         this._start();
     }
 
@@ -457,14 +468,14 @@ class RainbowLayer {
         }
         if (this._timer) return;
         this._timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 40, () => {
-            const speed = this._speed();
-            this._phase = (this._phase + speed) % 1;
+            const moving = Light.speed() > 0;
             this._ticks++;
             for (const [actor, frame] of this._frames) {
-                if (speed) frame.area.queue_repaint();
+                if (moving) frame.area.queue_repaint();
                 // ~12 times a second: a tile switched off loses its colour quickly; only changed styles are set
-                if (this._ticks % 2 === 0) this._ext.paintAccents(actor, this._phase);
+                if (this._ticks % 2 === 0) this._ext.paintAccents(actor);
             }
+            if (moving && this._ticks % 2 === 0) this._ext.paintIndicator();
             return GLib.SOURCE_CONTINUE;
         });
     }
@@ -477,10 +488,13 @@ class RainbowLayer {
     }
 
     _place(actor, frame) {
-        if (!actor.mapped || !actor.has_allocation()) {
+        if (!actor.mapped) {
             frame.area.hide();
             return;
         }
+        // the menu is about to lay itself out again (a tile, a slider or a label changed): the edge stays where it
+        // is for this frame; hiding it here made it blink
+        if (!actor.has_allocation()) return;
         const [x, y] = actor.get_transformed_position();
         const [w, h] = actor.get_transformed_size();
         if (!w || !h || Number.isNaN(x)) {
@@ -520,17 +534,8 @@ class RainbowLayer {
             cr.arc(x0 + r, y0 + r, r, Math.PI, 1.5 * Math.PI);
             cr.closePath();
         };
-        // the colours run around the edge diagonally and drift; two cycles so any shift is covered
-        const len = w + h;
-        const off = this._phase * len;
         for (const [width, alpha] of [[14, 0.07], [8, 0.16], [4, 0.38], [1.6, 0.95]]) {
-            const g = new Cairo.LinearGradient(-off, -off, 2 * len - off, 2 * len - off);
-            const colours = PALETTE ?? RAINBOW;
-            const n = colours.length * 2;
-            for (let i = 0; i <= n; i++) {
-                const [cr_, cg, cb] = colours[i % colours.length];
-                g.addColorStopRGBA(i / n, cr_, cg, cb, alpha);
-            }
+            const g = Light.gradient(area.x, area.y, w, h, alpha);
             path();
             cr.setLineWidth(width);
             cr.setSource(g);
@@ -1102,7 +1107,6 @@ class AiIndicator extends PanelMenu.Button {
     _init(ext) {
         super._init(0.5, 'Claude AI', true);
         this._ext = ext;
-        this._phase = 0;
         const gicon = Gio.File.new_for_path(SYMBOLIC).query_exists(null)
             ? new Gio.FileIcon({file: Gio.File.new_for_path(SYMBOLIC)}) : new Gio.ThemedIcon({name: 'starred-symbolic'});
         const box = new St.BoxLayout({style_class: 'aiw-ai-box'});
@@ -1116,7 +1120,7 @@ class AiIndicator extends PanelMenu.Button {
             else ext.show(ext.voiceFirst());
             return Clutter.EVENT_STOP;
         });
-        this._paint();
+        this.paint();
         this._schedule();
         this.connect('destroy', () => {
             if (this._timer) GLib.source_remove(this._timer);
@@ -1124,15 +1128,12 @@ class AiIndicator extends PanelMenu.Button {
         });
     }
 
-    // the colours drift slowly while idle (two steps a second) and faster while Claude works; still when the
-    // Motion setting says "Only when Claude works"
+    // twice a second while idle, more often while Claude works; an open menu paints it along (paintIndicator)
     _schedule() {
         if (this._timer) GLib.source_remove(this._timer);
         this._timer = 0;
-        const idleStill = this._ext.conf.rainbowmotion === 'active';
-        if (!this._busy && idleStill) return;
         this._timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, this._busy ? 100 : 500, () => {
-            this._paint();
+            this.paint();
             return GLib.SOURCE_CONTINUE;
         });
     }
@@ -1147,11 +1148,9 @@ class AiIndicator extends PanelMenu.Button {
             : ['transcribing', 'thinking', 'working'].includes(state) ? 'Thinking…' : 'AI';
     }
 
-    _paint() {
-        const motion = this._ext.conf.rainbowmotion;
-        const speed = this._busy ? 0.035 : motion === 'active' ? 0 : motion === 'lively' ? 0.075 : 0.025;
-        this._phase = (this._phase + speed) % 1;
-        const c1 = rainbowAt(this._phase, 0.6, 1.0), c2 = rainbowAt(this._phase + 0.3, 0.6, 1.0);
+    paint() {
+        const c1 = Light.of(this._icon)?.[0], c2 = Light.of(this._label)?.[0];
+        if (!c1 || !c2) return;
         if (this._icon.get_style() !== `color: ${c1};`) this._icon.set_style(`color: ${c1};`);
         if (this._label.get_style() !== `color: ${c2};`) this._label.set_style(`color: ${c2};`);
     }
@@ -1303,6 +1302,7 @@ export default class ClaudeExtension extends Extension {
     // Rainbow edges on every GNOME menu (top bar, system menu, Zorin menu) and on notifications,
     // and a soft screen-edge glow while Claude works with the panel closed.
     _startRainbow() {
+        Light.speed = () => this._lightSpeed();
         this._rainbow = new RainbowLayer(this);
         const layer = this._rainbow;
         const ext = this;
@@ -1326,28 +1326,27 @@ export default class ClaudeExtension extends Extension {
     }
 
     // every place the desktop uses its accent colour: switched-on tiles, switches, sliders, chosen values
-    paintAccents(root, phase) {
+    paintAccents(root) {
         if (!root || this.conf.rainbowaccent !== 'on' || this.conf.enabled !== 'on') {
             this.clearAccents(root);
             return;
         }
         this._styled ??= new Set();
-        phase = Math.round(phase * 96) / 96;  // small steps: the same colour gives the same style, nothing to redo
-        const c1 = rainbowAt(phase), c2 = rainbowAt(phase + 0.22);
-        const gradient = `background-color: ${c1}; background-gradient-direction: horizontal; ` +
-            `background-gradient-start: ${c1}; background-gradient-end: ${c2};`;
         const walk = actor => {
             if (actor instanceof St.Widget) {
                 const cls = actor.get_style_class_name() || '';
                 let style = null;
-                if (/\bquick-toggle(-arrow)?\b/.test(cls) && (actor.checked || actor.has_style_pseudo_class('checked')))
-                    style = gradient;
-                else if (/\btoggle-switch\b/.test(cls) && actor.has_style_pseudo_class('checked'))
-                    style = `background-color: ${c1};`;
-                else if (/\bslider\b/.test(cls))
-                    style = `-barlevel-active-background-color: ${c1}; -barlevel-active-border-color: ${c2};`;
-                else if (/\baiw-choice-value\b/.test(cls))
-                    style = `color: ${c1};`;
+                const kind = /\bquick-toggle(-arrow)?\b/.test(cls) && (actor.checked || actor.has_style_pseudo_class('checked')) ? 'fill'
+                    : /\bcalendar-today\b/.test(cls) || (/\btoggle-switch\b/.test(cls) && actor.has_style_pseudo_class('checked')) ? 'fill'
+                        : /\bslider\b/.test(cls) ? 'slider' : /\baiw-choice-value\b/.test(cls) ? 'text' : null;
+                const colours = kind && actor.mapped ? Light.of(actor) : null;
+                if (kind && !colours) style = actor.get_style();
+                else if (kind === 'fill')
+                    style = Light.fill(colours);
+                else if (kind === 'slider')
+                    style = `-barlevel-active-background-color: ${colours[0]}; -barlevel-active-border-color: ${colours[0]};`;
+                else if (kind === 'text')
+                    style = `color: ${colours[0]};`;
                 if (style !== null) {
                     if (actor.get_style() !== style) actor.set_style(style);  // a new style relays out the menu
                     this._styled.add(actor);
@@ -1364,6 +1363,17 @@ export default class ClaudeExtension extends Extension {
             for (const child of actor.get_children()) walk(child);
         };
         walk(root);
+    }
+
+    paintIndicator() {
+        this._ai?.paint();
+    }
+
+    // how fast the one light moves, in rounds a second
+    _lightSpeed() {
+        const motion = this.conf.rainbowmotion, busy = this.isBusy();
+        if (motion === 'active') return busy ? 0.15 : 0;
+        return (motion === 'lively' ? 0.2 : 0.0625) * (busy ? 2.5 : 1);
     }
 
     clearAccents(root) {
@@ -1420,10 +1430,9 @@ export default class ClaudeExtension extends Extension {
     // the Allow and microphone buttons in Claude's panel, while it is open
     _startPanelAccents() {
         if (this._panelAccentTimer) return;
-        let phase = 0;
-        this._panelAccentTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 200, () => {
-            phase = (phase + 0.024) % 1;
-            this._paintPanelAccents(phase);
+        this._panelAccentTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 80, () => {
+            this._paintPanelAccents();
+            this.paintIndicator();
             return GLib.SOURCE_CONTINUE;
         });
     }
@@ -1433,15 +1442,15 @@ export default class ClaudeExtension extends Extension {
         this._panelAccentTimer = 0;
     }
 
-    _paintPanelAccents(phase) {
+    _paintPanelAccents() {
         if (!this._allow) return;
         const rainbow = this.conf.rainbowaccent === 'on' && this.conf.enabled === 'on';
-        const c1 = rainbow ? rainbowAt(phase) : this._accent;
-        const c2 = rainbow ? rainbowAt(phase + 0.22) : this._accent;
-        const fill = `background-color: ${c1}; background-gradient-direction: horizontal; ` +
-            `background-gradient-start: ${c1}; background-gradient-end: ${c2};`;
         for (const button of [this._allow, this._tourMain, this._mic.has_style_class_name('aiw-accent') ? this._mic : null]) {
-            if (button && button.get_style() !== fill) button.set_style(fill);
+            if (!button?.mapped) continue;
+            const colours = rainbow ? Light.of(button) : [this._accent, this._accent];
+            if (!colours) continue;
+            const fill = Light.fill(colours);
+            if (button.get_style() !== fill) button.set_style(fill);
         }
     }
 
@@ -2092,6 +2101,7 @@ export default class ClaudeExtension extends Extension {
         this._rainbow = null;
         if (this._glowWatch) GLib.source_remove(this._glowWatch);
         this._glowWatch = 0;
+        Light.speed = () => 0;
         this._workGlow?.stop();
         this._workGlow?.destroy();
         this._workGlow = null;
