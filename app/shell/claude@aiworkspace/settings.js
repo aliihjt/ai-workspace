@@ -254,6 +254,8 @@ export class TasteSettings {
         const own = ['enabled', 'maclook', 'macdock', 'theme', 'center', 'snap', 'switcher', 'preview', 'osd', 'lock'];
         for (const [key, rows] of Object.entries(this._rows)) {
             for (const row of rows) {
+                if (key === 'theme' && row.model.get_n_items() !== CHOICES.theme.length)  // Claude made one, or one is gone
+                    row.model = Gtk.StringList.new(CHOICES.theme.map(([, name]) => name));
                 if (key in CHOICES) row.selected = Math.max(0, CHOICES[key].findIndex(([v]) => v === conf[key]));
                 else row.active = conf[key] === 'on' && !missing[key];
                 row.sensitive = own.includes(key) || (conf.enabled === 'on' && !missing[key]);

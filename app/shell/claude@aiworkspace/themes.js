@@ -1,10 +1,12 @@
 // Themes: wallpaper, light or dark, colours and icons change together with one click (AI Home › Themes, `aiw set theme`).
 // Shared by the extension (which applies them) and AI Home (which shows them). No Shell or GTK imports here.
 
+import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
 const DATA = GLib.build_filenamev([GLib.get_user_data_dir(), 'aiworkspace']);
 export const WALLPAPERS = GLib.build_filenamev([DATA, 'app', 'assets', 'wallpapers']);
+export const MADE = GLib.build_filenamev([DATA, 'themes']);  // the ones Claude made: ID.json + ID.png (theme/make.js)
 
 // accent: the Zorin colour that fits; colors: what the moving edges, switches and sliders are painted with
 export const THEMES = [
@@ -25,8 +27,33 @@ export const THEMES = [
         colors: ['#3f8efc', '#6c7bff', '#b06bf2', '#f0689f', '#39a9e0']},
 ];
 
-export const findTheme = id => THEMES.find(t => t.id === id) ?? THEMES[0];
-export const wallpaper = id => GLib.build_filenamev([WALLPAPERS, `${id}.jpg`]);
+const isMade = id => /^my-[a-z0-9-]+$/.test(id);
+
+function readMade(id) {
+    try {
+        const t = JSON.parse(new TextDecoder().decode(GLib.file_get_contents(GLib.build_filenamev([MADE, `${id}.json`]))[1]));
+        return t.id === id && t.colors.every(c => /^#[0-9a-f]{6}$/.test(c)) ? t : null;
+    } catch {
+        return null;
+    }
+}
+
+export function madeThemes() {
+    const out = [];
+    try {
+        const list = Gio.File.new_for_path(MADE).enumerate_children('standard::name', Gio.FileQueryInfoFlags.NONE, null);
+        for (let info = list.next_file(null); info; info = list.next_file(null)) {
+            const id = info.get_name().replace(/\.json$/, '');
+            const theme = isMade(id) ? readMade(id) : null;
+            if (theme) out.push(theme);
+        }
+    } catch {}
+    return out.sort((a, b) => a.name.localeCompare(b.name));
+}
+
+export const isTheme = id => THEMES.some(t => t.id === id) || (isMade(id) && !!readMade(id));
+export const findTheme = id => THEMES.find(t => t.id === id) ?? (isMade(id) ? readMade(id) : null) ?? THEMES[0];
+export const wallpaper = id => (isMade(id) ? GLib.build_filenamev([MADE, `${id}.png`]) : GLib.build_filenamev([WALLPAPERS, `${id}.jpg`]));
 
 // the first installed look among these names (gtk themes or icon themes), or null
 export function installed(kind, names) {

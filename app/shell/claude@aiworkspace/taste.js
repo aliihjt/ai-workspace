@@ -4,7 +4,7 @@
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
-import {THEMES} from './themes.js';
+import {THEMES, isTheme, madeThemes} from './themes.js';
 
 export const SETTINGS_FILE = GLib.build_filenamev([GLib.get_user_config_dir(), 'aiworkspace', 'settings']);
 
@@ -14,6 +14,7 @@ export const DEFAULTS = {
     rainbowmenus: 'on', rainbowwork: 'on', rainbowaccent: 'on', rainbowapps: 'on', macbar: 'on', smartmenu: 'on',
     maclook: 'on', macdock: 'on', maccc: 'on', clipboard: 'on', dictation: 'on', live: 'on', notifications: 'on',
     center: 'on', snap: 'on', switcher: 'on', osd: 'on', lock: 'on', preview: 'on', theme: 'own',
+    aicenter: 'on', aiwindows: 'on', aipreview: 'on', ailock: 'on',
     holdtime: 'normal', voice: 'auto', answers: 'short', hearing: 'accurate', hearlang: 'auto', rainbowmotion: 'gentle',
     access: 'smart', wakeword: 'hey', wakesense: 'normal',
 };
@@ -27,7 +28,7 @@ export const CHOICES = {
     rainbowmotion: [['gentle', 'Gentle'], ['lively', 'Lively'], ['active', 'Only when Claude works']],
     access: [['smart', 'Smart'], ['ask', 'Ask first'], ['full', 'Full access']],
     wakeword: [['hey', 'Hey Claude'], ['claude', 'Claude'], ['computer', 'Computer'], ['jarvis', 'Jarvis']],
-    theme: THEMES.map(t => [t.id, t.name]),
+    get theme() { return [...THEMES, ...madeThemes()].map(t => [t.id, t.name]); },  // Claude makes new ones
     wakesense: [['easy', 'Easy'], ['normal', 'Normal'], ['strict', 'Strict']],
 };
 
@@ -46,6 +47,12 @@ export const PAGES = [
         {title: 'Answers', rows: [
             ['answers', 'Length'],
             ['history', 'Keep history', 'The last 30 questions and answers, between log-ins'],
+        ]},
+        {title: 'Inside the desktop', rows: [
+            ['aicenter', 'Notifications', 'Click the clock: “Brief me”, and “Sum up” for each app. They are sent to Claude only when you click.'],
+            ['aiwindows', 'Windows', 'Windows+Z: tell Claude how to place your windows. Alt+Tab: C asks about the chosen window.'],
+            ['aipreview', 'Quick preview', 'Space on a file: a summary, a simple explanation, Persian, or your own question'],
+            ['ailock', 'Lock screen line', 'A line about the day’s weather. Written a few times a day while you use the PC; nothing personal.'],
         ]},
         {title: 'Also find Claude in', rows: [
             ['search', 'Search', '“Ask Claude: …” in the search results'],
@@ -192,8 +199,8 @@ export function readSettings() {
             }
         }
     } catch {}
-    for (const [key, options] of Object.entries(CHOICES)) {
-        if (!options.some(([v]) => v === conf[key])) conf[key] = DEFAULTS[key];
+    for (const key of Object.keys(CHOICES)) {
+        if (!validValue(key, conf[key])) conf[key] = DEFAULTS[key];
     }
     return conf;
 }
@@ -207,6 +214,7 @@ export function writeSettings(conf) {
 // a value the settings may hold for this key
 export function validValue(key, value) {
     if (!(key in DEFAULTS)) return false;
+    if (key === 'theme') return isTheme(value);
     if (key in CHOICES) return CHOICES[key].some(([v]) => v === value);
     return value === 'on' || value === 'off';
 }

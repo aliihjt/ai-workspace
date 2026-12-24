@@ -90,6 +90,14 @@
   _syncTheme; old look in $DATA/theme/previous; wallpapers drawn by tools/make-wallpapers.py; a light theme makes the
   Mac look, which is dark, step aside). The extension runs in session mode unlock-dialog too, but _syncMode stops all of
   Claude there (_stop) and shows only LockLook. enable/disable are thin; the work is in _start/_stop.
+  Step 2 (done): app/assistant/quick.py answers one short question on its own (tasks brief, app, line, arrange, theme,
+  file): `claude -p` without tools, settings or saved session (only Read, for a copy of one picture/PDF in an empty
+  folder), its answer checked before use; ai.js ask(task, data, done) calls it from the shell and the preview. Parts:
+  center.js brief() (`aicenter`, also needs `notifications`), windows.js arrange()/putBack() and Alt+Tab C (`aiwindows`),
+  preview.js (`aipreview`), _writeLockLine (`ailock`: weather and day only; lock.js just reads $DATA/lock-line.json),
+  themes made by Claude (`aiw theme make|list|remove`, app/theme/make.js paints with Cairo, kept in $DATA/themes as
+  my-*.json + .png), D-Bus Arrange/Level = `aiw arrange`, `aiw level` (pop-up with a sparkle: osd.byClaude).
+  canAI(key) is the one gate. New AI in a part: a click or a question starts it, never by itself.
 - 4lii's Taste (owner's wish: redesigned): a front page (search, Claude switch, mode cards, categories) and a page per
   category (PAGES in taste.js: claude, voice, privacy, desktop, look); each setting is in exactly one category.
 - One light (owner's report: glows out of sync): `Light` in extension.js is the only moving colour in the shell: one

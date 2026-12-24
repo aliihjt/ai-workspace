@@ -18,6 +18,14 @@
   **Tools** (part of the screen, clipboard, voice typing, reminders), **PC Health**, **4lii's Taste** (all settings) and your **Claude account** (opens the official Claude app for Linux when it's installed, or claude.ai).
 - 🔔 **Notification center**: click the clock for the weather, the battery, the Persian date, and your notifications
   grouped by app ("2 more", **Clear group**). Set the city in 4lii's Taste › Desktop › **Weather**.
+- 🧠 **Claude inside every part of the desktop** (each has its own switch in 4lii's Taste › Claude › *Inside the desktop*):
+  - **Notifications**: click the clock, then **Brief me**, or **Sum up** on one app. Sent to Claude only when you click.
+  - **Windows**: Windows+Z, then say how ("browser left, Telegram narrow on the right") or press **Arrange for me**;
+    **Put them back** undoes it. In Alt+Tab, press **C** to ask about the chosen window.
+  - **Quick preview**: Space on a file, then **Summarize**, **Explain simply**, **In Persian**, or press **A** and ask.
+  - **Themes**: AI Home › Themes › *Describe a theme*: Claude chooses the colours and your PC paints the wallpaper.
+  - **Volume and brightness**: ask Claude ("volume 40", "a bit darker"); the pop-up shows its sparkle.
+  - **Lock screen**: a line about the day's weather, written before the screen locks. Claude never runs while it is locked.
 - 🪟 **Window layouts**: press **Windows+Z** (or drag a window to the top of the screen) and pick its place: halves, thirds
   or quarters. If Zorin's own window tiling is on, it keeps doing the dragging. **Alt+Tab** shows the windows themselves.
 - 👀 **Quick preview**: press **Space** on a file in Files to see it: pictures, videos, music, PDF, text, folders.

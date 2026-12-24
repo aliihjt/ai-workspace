@@ -22,12 +22,14 @@ import {Extension, InjectionManager} from 'resource:///org/gnome/shell/extension
 
 import {CHOICES, PRESETS, readSettings, validValue, writeSettings} from './taste.js';
 import {MacDock} from './dock.js';
-import {AreaPicker, ClipboardHistory, ControlCenter, forgetKeyboard} from './extras.js';
+import {LINE_FILE, LINE_NEW_S, ask, lockLine} from './ai.js';
+import {AreaPicker, ClipboardHistory, ControlCenter, forgetKeyboard, pictureOf} from './extras.js';
 import {Dictation} from './dictation.js';
-import {NotificationCenter} from './center.js';
+import {NotificationCenter, lastWeather} from './center.js';
 import {LockLook} from './lock.js';
 import {OsdStyle} from './osd.js';
 import {Snap, Switcher} from './windows.js';
+import * as Volume from 'resource:///org/gnome/shell/ui/status/volume.js';
 import {findTheme, installed, rgbOf, wallpaper} from './themes.js';
 
 const HOLD_MS = 550;          // how long the Windows key must be held ("normal" in 4lii's Taste)
@@ -62,6 +64,8 @@ const DBUS_XML = `<node>
     <method name="HomeApprove"><arg type="b" direction="in" name="allow"/></method>
     <method name="HomeActive"><arg type="b" direction="in" name="active"/></method>
     <method name="NewConversation"/>
+    <method name="Arrange"><arg type="s" direction="in" name="wish"/></method>
+    <method name="Level"><arg type="s" direction="in" name="kind"/><arg type="s" direction="in" name="value"/><arg type="s" direction="out" name="said"/></method>
     <method name="History"><arg type="s" direction="out" name="json"/></method>
     <signal name="Event"><arg type="s" name="json"/></signal>
     <property name="Visible" type="b" access="read"/>
@@ -1278,6 +1282,12 @@ export default class ClaudeExtension extends Extension {
         this._dictation = new Dictation(this);
         this._syncDictation();
 
+        // the lock screen's line, a minute after log-in and then when it gets old
+        this._lineTimer = GLib.timeout_add_seconds(GLib.PRIORITY_LOW, 60, () => {
+            this._writeLockLine();
+            return GLib.SOURCE_CONTINUE;
+        });
+
         // started now (not on first use) so it can listen for "Hey Claude"
         this._startHelper();
 
@@ -1294,6 +1304,96 @@ export default class ClaudeExtension extends Extension {
     }
 
     get flags() { return this._flags; }
+
+    // may this part of the desktop ask Claude? (4lii's Taste › Claude › Inside the desktop)
+    canAI(key) {
+        return this.conf.enabled === 'on' && this.conf[key] === 'on';
+    }
+
+    _syncAI() {
+        this._part_center?.syncAI();
+        this._part_snap?.syncAI();
+        if (!this.canAI('ailock')) {
+            this._lineAsk?.cancel();
+            this._lineAsk = null;
+            if (GLib.file_test(LINE_FILE, GLib.FileTest.EXISTS)) GLib.unlink(LINE_FILE);
+        }
+    }
+
+    // Claude doesn't run on the lock screen: its line is written here, from the weather and the day only
+    _writeLockLine() {
+        const w = lastWeather(), now = Date.now() / 1000;
+        if (this.conf.lock !== 'on' || !this.canAI('ailock') || !w || this._lineAsk || lockLine(LINE_NEW_S)) return;
+        if (now < (this._lineRetry ?? 0)) return;
+        this._lineRetry = now + 3600;  // no internet or not signed in: once an hour is enough
+        this._lineAsk = ask('line', {day: GLib.DateTime.new_now_local().format('%A %-d %B'),
+            weather: `${w.city} ${Math.round(w.temp)}°C, ${w.words}, ${Math.round(w.low)}° to ${Math.round(w.high)}° today`}, answer => {
+            this._lineAsk = null;
+            if (answer) GLib.file_set_contents(LINE_FILE, JSON.stringify({text: answer.text, time: Math.round(Date.now() / 1000)}));
+        });
+    }
+
+    // D-Bus, `aiw arrange "browser left, files right"`: Claude places the windows ("undo" puts them back)
+    Arrange(wish) {
+        if (wish === 'undo') this._part_snap?.putBack();
+        else this._part_snap?.arrange(wish);
+    }
+
+    // D-Bus, `aiw level volume 40|+10|-10|mute|unmute`, `aiw level brightness 60`: with the same pop-up as the keys
+    LevelAsync([kind, value], invocation) {
+        const say = text => invocation.return_value(new GLib.Variant('(s)', [text]));
+        const change = now => Math.max(0, Math.min(100, Math.round(/^[+-]/.test(value) ? now + Number(value) : Number(value))));
+        const show = (icon, level) => {
+            const osd = this._part_osd;
+            if (osd) osd.byClaude = true;
+            Main.osdWindowManager.show(-1, Gio.Icon.new_for_string(icon), null, level / 100, 1);
+            if (osd) osd.byClaude = false;
+        };
+        const number = /^[+-]?\d{1,3}$/.test(value);
+        if (kind === 'volume' && (number || value === 'mute' || value === 'unmute')) {
+            const mixer = Volume.getMixerControl(), sink = mixer.get_default_sink();
+            if (!sink) {
+                say('No sound output was found.');
+                return;
+            }
+            if (number) {
+                const to = change(sink.volume / mixer.get_vol_max_norm() * 100);
+                sink.volume = Math.round(to / 100 * mixer.get_vol_max_norm());
+                sink.push_volume();
+                sink.change_is_muted(to === 0);
+                show(`audio-volume-${to === 0 ? 'muted' : to < 34 ? 'low' : to < 67 ? 'medium' : 'high'}-symbolic`, to);
+                say(`Volume: ${to}%`);
+            } else {
+                sink.change_is_muted(value === 'mute');
+                const now = value === 'mute' ? 0 : Math.round(sink.volume / mixer.get_vol_max_norm() * 100);
+                show(value === 'mute' ? 'audio-volume-muted-symbolic' : 'audio-volume-high-symbolic', now);
+                say(value === 'mute' ? 'Sound is off' : `Volume: ${now}%`);
+            }
+        } else if (kind === 'brightness' && number) {
+            const props = (method, args, done) => Gio.DBus.session.call('org.gnome.SettingsDaemon.Power', '/org/gnome/SettingsDaemon/Power',
+                'org.freedesktop.DBus.Properties', method, args, null, Gio.DBusCallFlags.NONE, 3000, null, (bus, res) => {
+                    try {
+                        done(bus.call_finish(res).recursiveUnpack());
+                    } catch {
+                        say('The brightness of this screen can’t be changed from the PC.');
+                    }
+                });
+            const SCREEN = 'org.gnome.SettingsDaemon.Power.Screen';
+            props('Get', new GLib.Variant('(ss)', [SCREEN, 'Brightness']), ([now]) => {
+                if (now < 0) {
+                    say('The brightness of this screen can’t be changed from the PC.');
+                    return;
+                }
+                const to = Math.max(5, change(now));  // never quite dark: they must still see the screen
+                props('Set', new GLib.Variant('(ssv)', [SCREEN, 'Brightness', new GLib.Variant('i', to)]), () => {
+                    show('display-brightness-symbolic', to);
+                    say(`Brightness: ${to}%`);
+                });
+            });
+        } else {
+            say('Say: volume 40, +10, -10, mute or unmute; brightness 60, +10 or -10.');
+        }
+    }
 
     isBusy() {
         return ['listening', 'transcribing', 'thinking', 'working'].includes(this._state) || !!this._speaking;
@@ -1805,6 +1905,7 @@ export default class ClaudeExtension extends Extension {
             area: () => this.askAboutArea(),
             clipboard: () => this.showClipboard(),
             snap: () => this._part_snap?.pick(),
+            arrange: () => this._part_snap?.arrange(),
             weather: () => this._part_center?.refreshWeather(),
         };
         actions[name]?.();
@@ -1842,7 +1943,7 @@ export default class ClaudeExtension extends Extension {
 
     showClipboard() {
         if (!this._clip) {
-            Main.notify('Clipboard history is off', 'Turn it on in 4lii’s Taste › Claude › Tools.');
+            Main.notify('Clipboard history is off', 'Turn it on in 4lii’s Taste › Desktop.');
             return;
         }
         if (this.visible) this.hide();
@@ -1884,7 +1985,7 @@ export default class ClaudeExtension extends Extension {
     toggleDictation() {
         if (this.conf.enabled !== 'on' || !this._dictation) return;
         if (this.conf.dictation !== 'on') {
-            Main.notify('Voice typing is off', 'Turn it on in 4lii’s Taste › Claude › Tools.');
+            Main.notify('Voice typing is off', 'Turn it on in 4lii’s Taste › Voice.');
             return;
         }
         if (this._visible) {  // the panel is open: speak to Claude instead
@@ -1934,15 +2035,32 @@ export default class ClaudeExtension extends Extension {
         this._areaPicker = new AreaPicker(path => {
             this._areaPicker = null;
             if (!path) return;
-            this.show(false);
-            GLib.timeout_add(GLib.PRIORITY_DEFAULT, 300, () => {
-                this._send({type: 'area', path});
-                this._showChip('area', '⬚  The part of the screen you chose');
-                this._entry?.grab_key_focus();
-                return GLib.SOURCE_REMOVE;
-            });
+            this._showArea(path, '⬚  The part of the screen you chose');
         });
         this._areaPicker.open();
+    }
+
+    // Alt+Tab, C: the panel opens with a picture of that window
+    askAboutWindow(win) {
+        this._windowTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 450, () => {  // once the switcher is gone and the window is in front
+            this._windowTimer = 0;
+            if (!win.get_compositor_private()) return GLib.SOURCE_REMOVE;
+            const {x, y, width, height} = win.get_frame_rect(), title = win.get_title() ?? '';
+            const x1 = Math.max(0, x), y1 = Math.max(0, y);
+            pictureOf({x: x1, y: y1, w: Math.min(global.stage.width, x + width) - x1, h: Math.min(global.stage.height, y + height) - y1},
+                path => path && this._enabled && this._showArea(path, `Window: ${title}`));
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    _showArea(path, words) {
+        this.show(false);
+        GLib.timeout_add(GLib.PRIORITY_DEFAULT, 300, () => {
+            this._send({type: 'area', path});
+            this._showChip('area', words);
+            this._entry?.grab_key_focus();
+            return GLib.SOURCE_REMOVE;
+        });
     }
 
     // a question about something specific: open Claude with it attached (a chip you can remove)
@@ -2161,6 +2279,7 @@ export default class ClaudeExtension extends Extension {
             this._syncTheme();
         }
         if (PARTS.some(([part]) => part === key)) this._syncPart(key);
+        if (['enabled', 'notifications', 'aicenter', 'aiwindows', 'ailock'].includes(key)) this._syncAI();
         if (key === 'preview') this._syncPreview();
         if (key === 'macdock') this._syncDock();
         if (key === 'search') this._syncSearch();
@@ -2272,6 +2391,12 @@ export default class ClaudeExtension extends Extension {
         if (this._bannersId) this._notifySettings.disconnect(this._bannersId);
         this._bannersId = 0;
         this._notifySettings = null;
+        for (const id of ['_lineTimer', '_windowTimer']) {
+            if (this[id]) GLib.source_remove(this[id]);
+            this[id] = 0;
+        }
+        this._lineAsk?.cancel();
+        this._lineAsk = null;
         if (this._nudgeTimer) GLib.source_remove(this._nudgeTimer);
         this._nudgeTimer = 0;
         this._missedSource?.destroy();
@@ -2385,7 +2510,7 @@ export default class ClaudeExtension extends Extension {
     }
 
     // ---- "What did I miss?": the notifications waiting in GNOME's list (not the ones already dismissed)
-    _waitingNotifications() {
+    waitingNotifications() {
         const items = [];
         let sources = [];
         try {
@@ -2407,7 +2532,7 @@ export default class ClaudeExtension extends Extension {
     }
 
     missedCount() {
-        return this.conf.notifications === 'on' ? this._waitingNotifications().length : 0;
+        return this.conf.notifications === 'on' ? this.waitingNotifications().length : 0;
     }
 
     // Claude reads them from this file (the helper puts them with a question about notifications)
@@ -2418,7 +2543,7 @@ export default class ClaudeExtension extends Extension {
                 return;
             }
             GLib.mkdir_with_parents(DATA, 0o755);
-            GLib.file_set_contents(NOTIFICATIONS_FILE, JSON.stringify(this._waitingNotifications()));
+            GLib.file_set_contents(NOTIFICATIONS_FILE, JSON.stringify(this.waitingNotifications()));
         } catch (e) {
             console.error(`Claude (AI Workspace): notifications: ${e.message}`);
         }
@@ -2444,7 +2569,7 @@ export default class ClaudeExtension extends Extension {
             const [ok, bytes] = GLib.file_get_contents(MISSED_SEEN);
             if (ok) since = Number(new TextDecoder().decode(bytes).trim()) || 0;
         } catch {}
-        const fresh = this._waitingNotifications().filter(n => n.at > since);
+        const fresh = this.waitingNotifications().filter(n => n.at > since);
         if (fresh.length < MISSED_NUDGE) return;
         try {
             GLib.file_set_contents(MISSED_SEEN, `${Math.floor(Date.now() / 1000)}\n`);

@@ -222,6 +222,30 @@ export function pasteText(text, {restore = false} = {}) {
 }
 
 // ---- Ask about part of the screen: drag a box, Claude gets a picture of it
+// a picture of a part of the screen, for a question about it; done(path), or done(null)
+export function pictureOf(r, done) {
+    const dir = GLib.build_filenamev([GLib.get_home_dir(), 'AI', '.screen']);
+    const path = GLib.build_filenamev([dir, 'area.png']);
+    try {
+        GLib.mkdir_with_parents(dir, 0o700);
+        const stream = Gio.File.new_for_path(path).replace(null, false, Gio.FileCreateFlags.NONE, null);
+        new Shell.Screenshot().screenshot_area(Math.round(r.x), Math.round(r.y), Math.max(1, Math.round(r.w)),
+            Math.max(1, Math.round(r.h)), stream, (shooter, res) => {
+                try {
+                    shooter.screenshot_area_finish(res);
+                    stream.close(null);
+                    done(path);
+                } catch (e) {
+                    console.error(`Claude (AI Workspace): area: ${e.message}`);
+                    done(null);
+                }
+            });
+    } catch (e) {
+        console.error(`Claude (AI Workspace): area: ${e.message}`);
+        done(null);
+    }
+}
+
 export class AreaPicker {
     constructor(done) {
         this._done = done;  // done(path) with the picture, or done(null)
@@ -303,26 +327,7 @@ export class AreaPicker {
     _finish(r) {
         this._overlay.hide();  // take the picture without the box on it
         GLib.timeout_add(GLib.PRIORITY_DEFAULT, 120, () => {
-            const dir = GLib.build_filenamev([GLib.get_home_dir(), 'AI', '.screen']);
-            const path = GLib.build_filenamev([dir, 'area.png']);
-            try {
-                GLib.mkdir_with_parents(dir, 0o700);
-                const stream = Gio.File.new_for_path(path).replace(null, false, Gio.FileCreateFlags.NONE, null);
-                new Shell.Screenshot().screenshot_area(Math.round(r.x), Math.round(r.y), Math.max(1, Math.round(r.w)),
-                    Math.max(1, Math.round(r.h)), stream, (shooter, res) => {
-                        try {
-                            shooter.screenshot_area_finish(res);
-                            stream.close(null);
-                            this._close(path);
-                        } catch (e) {
-                            console.error(`Claude (AI Workspace): area: ${e.message}`);
-                            this._close(null);
-                        }
-                    });
-            } catch (e) {
-                console.error(`Claude (AI Workspace): area: ${e.message}`);
-                this._close(null);
-            }
+            pictureOf(r, path => this._close(path));
             return GLib.SOURCE_REMOVE;
         });
     }

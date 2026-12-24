@@ -1,12 +1,14 @@
 // The lock screen: the wallpaper clear instead of blurred (GNOME's blur flickers on some graphics drivers), a big
 // clock, both dates, the weather and the battery. Unlocking itself is GNOME's own and is not touched.
-// Claude does not run while the screen is locked: extension.js stops it and shows only this.
+// Claude does not run while the screen is locked: extension.js stops it and shows only this. The line under the
+// weather was written by Claude earlier (extension.js _writeLockLine); here it is only read from its file.
 
 import Clutter from 'gi://Clutter';
 import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
+import {lockLine} from './ai.js';
 import {Battery, lastWeather, persianDate} from './center.js';
 
 export class LockLook {
@@ -31,6 +33,8 @@ export class LockLook {
         this._info.add_child(this._power);
         clock.insert_child_above(this._persian, this._date);
         clock.insert_child_above(this._info, clock._time);
+        this._line = new St.Label({style_class: 'aiw-lock-line', x_align: Clutter.ActorAlign.CENTER, visible: false});
+        clock.insert_child_above(this._line, this._info);
         this._tickId = clock._wallClock.connect('notify::clock', () => this._sync());
         this._battery = new Battery(() => this._sync());
         this._sync();
@@ -66,6 +70,8 @@ export class LockLook {
             this._weather._icon.icon_name = w.icon;
             this._weather._label.text = `${Math.round(w.temp)}°  ${w.city}`;
         }
+        this._line.text = lockLine();
+        this._line.visible = !!this._line.text;
         const b = this._battery?.state;
         this._power.visible = !!b;
         if (b) {
