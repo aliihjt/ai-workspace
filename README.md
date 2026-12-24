@@ -15,7 +15,7 @@
 - 🏠 **AI Home**: the **one place** for everything about Claude (in the app menu and the dock, or `aiw home`). It follows the system's light or dark style and opens **voice
   first** with a glowing orb: tap it (or press Space) and talk. It also has **Chats** (the same conversation as the
   Windows-key panel), **Memory** (what Claude remembers, and the shared memory of your AIs), **Customize your OS**,
-  **Tools** (part of the screen, clipboard, voice typing, reminders), **PC Health**, **4lii's Taste** (all settings) and your **Claude account** (opens the official Claude app for Linux when it's installed, or claude.ai).
+  **Tools** (part of the screen, clipboard, voice typing, reminders), **This PC** (health, storage, startup apps), **4lii's Taste** (all settings) and your **Claude account** (opens the official Claude app for Linux when it's installed, or claude.ai).
 - 🔔 **Notification center**: click the clock for the weather, the battery, the Persian date, and your notifications
   grouped by app ("2 more", **Clear group**). Set the city in 4lii's Taste › Desktop › **Weather**.
 - 📸 **After a screenshot**, a small picture waits in the corner: draw arrows and boxes, write, hide a part, cut, copy or delete it.
@@ -23,6 +23,13 @@
   speed, and a button to close a heavy app) and **modes**: Work, Movie, Game and Sleep change notifications, sound, light and
   power together, and everything goes back afterwards.
 - 🌗 **Light by day, dark by night**: follows the sunrise and sunset of your city (off at first: 4lii's Taste › Look).
+- 🧩 **Widgets on the desktop**, behind your windows: the time with the Persian and Western date, the weather, a note and a
+  timer. Drag the clock to move them.
+- 😀 **Emoji**: the smiley in the dock; search in English or Persian, click one and it is typed. The keyboard's language
+  shows for a moment in the middle of the screen when it changes.
+- 🧹 **AI Home › This PC**: what fills the disk and one click to clear what is safe, big files, and which apps open by
+  themselves after log-in.
+- 🔄 **Carry on after a restart**: the apps that were open come back, each window in its place.
 - 🔘 **Buttons, not shortcuts**: Claude's buttons are always in the dock: arrange windows, ask about the screen, voice typing,
   clipboard, brief me. Rest the pointer on a button and it says what it does.
 - 🧠 **Claude inside every part of the desktop** (each has its own switch in 4lii's Taste › Claude › *Inside the desktop*):
@@ -53,7 +60,7 @@
 - ⬚ **Ask about part of the screen**: **Windows+Shift+S**, drag a box around anything, and Claude opens with a picture of it.
 - 🎙️ **Voice typing anywhere**: **Windows+H**, speak Persian or English, and your words are typed where the cursor is, in any app (browser, Telegram, LibreOffice, Terminal). Heard on this PC only. It stops when you stop talking, or press Windows+H again.
 - 🎨 **Customize your OS how you want**: in AI Home › **Customize**, tell Claude what to change in your own words ("make the text bigger", "night light in the evening", "show seconds on the clock"), or tap an idea. Claude asks before every change, and every change is listed there with an **Undo** button (**Undo all** puts everything back). In a terminal: `aiw tweak list`, `aiw tweak undo all`.
-- 🩺 **PC health check**: ask "why is my PC slow?" (or open AI Home › **PC Health**). Claude looks at memory, disk space, heat, the NVIDIA driver, what is running and waiting updates, then tells you in simple words what to fix first. It only looks; it changes nothing. In a terminal: `aiw health`.
+- 🩺 **PC health check**: ask "why is my PC slow?" (or open AI Home › **This PC**). Claude looks at memory, disk space, heat, the NVIDIA driver, what is running and waiting updates, then tells you in simple words what to fix first. It only looks; it changes nothing. In a terminal: `aiw health`.
 - 🍎 **Top bar like macOS**: a 4lii menu (About, Settings, App Store, Sleep, Restart, Shut Down, Lock), the app you're using in bold and the clock.
 - 🤖 **"AI" in the top bar**: a rainbow sparkle shows Claude is built in, and what it's doing (Listening… Thinking… Talking…).
 - 👋 **Welcome tour**: the first time you log in, Claude says hello and sets up sign-in, the microphone, "Hey Claude" and your taste with you.

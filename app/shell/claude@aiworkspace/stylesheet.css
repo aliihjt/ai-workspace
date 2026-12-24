@@ -447,3 +447,37 @@
 .aiw-shot-button:hover, .aiw-shot-button:focus { background-color: rgba(255, 255, 255, 0.26); }
 .aiw-shot.aiw-light .aiw-shot-button { color: rgba(0, 0, 0, 0.75); background-color: rgba(0, 0, 0, 0.07); }
 .aiw-shot.aiw-light .aiw-shot-button:hover, .aiw-shot.aiw-light .aiw-shot-button:focus { background-color: rgba(0, 0, 0, 0.15); }
+
+/* ---- emoji, and the language when it changes */
+.aiw-emoji { width: 480px; }
+.aiw-emoji-tabs { spacing: 4px; }
+.aiw-emoji-tab { padding: 7px; border-radius: 10px; }
+.aiw-emoji-tab:hover, .aiw-emoji-tab:focus { background-color: rgba(255, 255, 255, 0.12); }
+.aiw-emoji-tab:checked { background-color: rgba(255, 255, 255, 0.22); }
+.aiw-emoji-scroll { height: 320px; }
+.aiw-emoji-grid, .aiw-emoji-row { spacing: 2px; }
+.aiw-emoji-button { width: 44px; height: 42px; padding: 0; font-size: 19pt; border-radius: 10px; }
+.aiw-emoji-button:hover, .aiw-emoji-button:focus { background-color: rgba(255, 255, 255, 0.18); }
+.aiw-language { padding: 18px 30px; border-radius: 26px; color: #f3f3f5; background-color: rgba(30, 30, 36, 0.9); border: 1px solid rgba(255, 255, 255, 0.14); }
+.aiw-language.aiw-light { color: rgba(0, 0, 0, 0.85); background-color: rgba(246, 246, 250, 0.95); border-color: rgba(0, 0, 0, 0.1); }
+.aiw-language-big { font-size: 34pt; font-weight: 800; }
+.aiw-language-name { font-size: 11pt; }
+
+/* ---- widgets on the desktop */
+.aiw-desk { spacing: 12px; }
+.aiw-desk-card { border-radius: 22px; padding: 14px 18px; text-align: left; color: #f3f3f5; background-color: rgba(24, 24, 32, 0.55); border: 1px solid rgba(255, 255, 255, 0.14); }
+.aiw-desk-card:hover, .aiw-desk-card:focus { background-color: rgba(24, 24, 32, 0.68); }
+.aiw-desk.aiw-light .aiw-desk-card { color: rgba(0, 0, 0, 0.85); background-color: rgba(250, 250, 255, 0.72); border-color: rgba(255, 255, 255, 0.6); }
+.aiw-desk.aiw-light .aiw-desk-card:hover, .aiw-desk.aiw-light .aiw-desk-card:focus { background-color: rgba(250, 250, 255, 0.86); }
+.aiw-desk-time { font-size: 38pt; font-weight: 800; }
+.aiw-desk-date { font-size: 12pt; font-weight: 600; }
+.aiw-desk-big { font-size: 15pt; font-weight: 700; }
+.aiw-desk-small { font-size: 9.5pt; }
+.aiw-desk-row { spacing: 14px; }
+.aiw-desk-note { spacing: 8px; }
+.aiw-desk-buttons { spacing: 8px; }
+.aiw-desk-button { border-radius: 999px; padding: 6px 12px; background-color: rgba(128, 128, 140, 0.3); }
+.aiw-desk-button:hover, .aiw-desk-button:focus { background-color: rgba(128, 128, 140, 0.5); }
+.aiw-note { width: 460px; }
+.aiw-note-page { height: 220px; }
+.aiw-note-entry, .aiw-note-entry:focus { background-color: transparent; border: none; box-shadow: none; padding: 0; color: #f3f3f5; }

@@ -15,6 +15,7 @@ export const DEFAULTS = {
     maclook: 'on', macdock: 'on', maccc: 'on', clipboard: 'on', dictation: 'on', live: 'on', notifications: 'on',
     center: 'on', snap: 'on', switcher: 'on', osd: 'on', lock: 'on', preview: 'on', theme: 'own',
     shots: 'on', appvolume: 'on', sysmon: 'on', modes: 'on', autodark: 'off',
+    widgets: 'on', langpill: 'on', emoji: 'on', restore: 'on',
     aibuttons: 'on', aicenter: 'on', aiwindows: 'on', aipreview: 'on', ailock: 'on',
     holdtime: 'normal', voice: 'auto', answers: 'short', hearing: 'accurate', hearlang: 'auto', rainbowmotion: 'gentle',
     access: 'smart', wakeword: 'hey', wakesense: 'normal',
@@ -50,7 +51,7 @@ export const PAGES = [
             ['history', 'Keep history', 'The last 30 questions and answers, between log-ins'],
         ]},
         {title: 'Inside the desktop', rows: [
-            ['aibuttons', 'Buttons in the dock', 'One click: arrange windows, ask about the screen, voice typing, clipboard, brief me'],
+            ['aibuttons', 'Buttons in the dock', 'One click: arrange windows, ask about the screen, voice typing, clipboard, emoji, brief me'],
             ['aicenter', 'Notifications', 'Click the clock: “Brief me”, and “Sum up” for each app. They are sent to Claude only when you click.'],
             ['aiwindows', 'Windows', 'Windows+Z: tell Claude how to place your windows. Alt+Tab: C asks about the chosen window.'],
             ['aipreview', 'Quick preview', 'Space on a file: a summary, a simple explanation, Persian, or your own question'],
@@ -97,8 +98,13 @@ export const PAGES = [
     {id: 'desktop', title: 'Desktop', about: 'Notifications, windows, shortcuts, lock screen', icon: 'video-display-symbolic', color: 'blue', weather: true, groups: [
         {title: 'Notifications and widgets', rows: [
             ['center', 'Widgets and grouped notifications', 'Click the clock: weather, battery, the Persian date, and notifications by app'],
+            ['widgets', 'Widgets on the desktop', 'Behind the windows: the time and both dates, the weather, a note and a timer. Drag the clock to move them.'],
             ['osd', 'Volume and brightness', 'Small pop-ups above the dock, with the percentage. You can also ask Claude: “volume 40”.'],
             ['lock', 'Lock screen', 'A clear wallpaper, a big clock, the weather and the battery'],
+        ]},
+        {title: 'Typing', rows: [
+            ['emoji', 'Emoji picker', 'The smiley in the dock: search in English or Persian, click one and it is typed'],
+            ['langpill', 'Show the language', 'A quick sign in the middle of the screen when the keyboard changes, like EN'],
         ]},
         {title: 'Control Center', rows: [
             ['modes', 'Modes', 'Work, Movie, Game and Sleep: notifications, sound, light and power together. Everything goes back afterwards.'],
@@ -109,6 +115,7 @@ export const PAGES = [
             ['snap', 'Window layouts', 'Windows+Z, or drag a window to the top, and pick its place. When Zorin’s own tiling is on, it does the dragging.'],
             ['switcher', 'Alt+Tab with pictures', 'See the windows themselves. W closes the chosen one.'],
             ['preview', 'Quick preview', 'Press Space on a file in Files to see it without opening it'],
+            ['restore', 'Carry on after a restart', 'The apps that were open come back, each window in its place. Pages and documents depend on the app.'],
             ['shots', 'After a screenshot', 'A small picture in the corner: draw on it, hide a part, cut it, show the file or delete it'],
             ['clipboard', 'Clipboard history', 'Windows+V: the last 30 things you copied. Forgotten when you lock or log out.'],
         ]},
@@ -160,7 +167,7 @@ export function currentPreset(conf) {
 }
 
 // buttons on the settings page (run by the extension over D-Bus: Action). Others have their own place in AI Home:
-// Tools (area, clipboard, missed), PC Health, Chats (clearhistory), Memory (forget), + (new)
+// Tools (area, clipboard, missed), This PC, Chats (clearhistory), Memory (forget), + (new)
 export const ACTIONS = [
     ['tour', 'Welcome tour', 'Show me around again'],
     ['waketest', 'Test “Hey Claude”', 'Checks the microphone and shows what Claude hears'],

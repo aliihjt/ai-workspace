@@ -1,0 +1,354 @@
+// Widgets on the desktop, behind the windows: the time and both dates, the weather, a note and a timer. One column that
+// can be dragged anywhere. Everything here works without Claude.
+
+import Clutter from 'gi://Clutter';
+import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
+import Meta from 'gi://Meta';
+import Pango from 'gi://Pango';
+import St from 'gi://St';
+
+import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import * as MessageTray from 'resource:///org/gnome/shell/ui/messageTray.js';
+
+import {lastWeather, persianDate} from './center.js';
+import {Popup} from './extras.js';
+import {hint} from './hint.js';
+
+const DATA = GLib.build_filenamev([GLib.get_user_data_dir(), 'aiworkspace']);
+const AIW = GLib.build_filenamev([GLib.get_home_dir(), '.local', 'bin', 'aiw']);
+const NOTE = GLib.build_filenamev([DATA, 'note.txt']);
+const STATE = GLib.build_filenamev([DATA, 'widgets.json']);  // {x, y: the place, 0..1 of the free space; timer: {end, id}}
+const WIDTH = 250, EDGE = 24, NOTE_LENGTH = 220;
+const MINUTES = [5, 15, 25, 45];
+
+const readText = path => {
+    try {
+        return new TextDecoder().decode(GLib.file_get_contents(path)[1]);
+    } catch {
+        return '';
+    }
+};
+const now = () => Date.now() / 1000;
+
+export class DesktopWidgets {
+    constructor(ext) {
+        this._ext = ext;
+        try {
+            this._state = JSON.parse(readText(STATE)) ?? {};
+        } catch {
+            this._state = {};
+        }
+        this._column = new St.BoxLayout({vertical: true, style_class: 'aiw-desk', width: WIDTH});
+        this._buildClock();
+        this._buildWeather();
+        this._buildNote();
+        this._buildTimer();
+        global.window_group.add_child(this._column);
+        this._ids = [
+            [global.display, global.display.connect('restacked', () => this._stack())],
+            [Main.layoutManager, Main.layoutManager.connect('monitors-changed', () => this._place())],
+            [global.display, global.display.connect('workareas-changed', () => this._place())],
+        ];
+        this._tick();
+        this._stack();
+        this._place();
+        this._timerId = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 1, () => {
+            this._tick();
+            return GLib.SOURCE_CONTINUE;
+        });
+        // on Xorg only marked places of the desktop get clicks; the ones under a window must not be marked
+        if (!Meta.is_wayland_compositor()) {
+            this._xorg = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 1, () => {
+                this._syncClicks();
+                return GLib.SOURCE_CONTINUE;
+            });
+        }
+    }
+
+    _card(child, props = {}) {
+        const card = new St.Button({style_class: 'aiw-desk-card', child, x_expand: true, ...props});
+        this._column.add_child(card);
+        return card;
+    }
+
+    // ---- the time; dragging it moves all of them
+    _buildClock() {
+        const box = new St.BoxLayout({vertical: true});
+        this._time = new St.Label({style_class: 'aiw-desk-time'});
+        this._date = new St.Label({style_class: 'aiw-desk-date'});
+        this._persian = new St.Label({style_class: 'aiw-desk-small'});
+        for (const label of [this._time, this._date, this._persian]) box.add_child(label);
+        const card = this._card(box, {reactive: true});
+        hint(card, 'Drag to move the widgets');
+        card.connect('button-press-event', (_a, event) => {
+            if (event.get_button() !== Clutter.BUTTON_PRIMARY) return Clutter.EVENT_PROPAGATE;
+            const [x, y] = event.get_coords();
+            this._from = [x - this._column.x, y - this._column.y];
+            this._grab = global.stage.grab(card);
+            return Clutter.EVENT_STOP;
+        });
+        card.connect('motion-event', (_a, event) => {
+            if (!this._grab) return Clutter.EVENT_PROPAGATE;
+            const [x, y] = event.get_coords();
+            this._moveTo(x - this._from[0], y - this._from[1]);
+            return Clutter.EVENT_STOP;
+        });
+        card.connect('button-release-event', () => {
+            if (!this._grab) return Clutter.EVENT_PROPAGATE;
+            this._endDrag();
+            this._save();
+            return Clutter.EVENT_STOP;
+        });
+    }
+
+    _endDrag() {
+        this._grab?.dismiss();
+        this._grab = null;
+    }
+
+    _room() {
+        const area = Main.layoutManager.getWorkAreaForMonitor(Main.layoutManager.primaryIndex);
+        const [, h] = this._column.get_preferred_height(WIDTH);
+        return {x: area.x + EDGE, y: area.y + EDGE, w: Math.max(1, area.width - WIDTH - 2 * EDGE), h: Math.max(1, area.height - h - 2 * EDGE)};
+    }
+
+    _moveTo(x, y) {
+        const r = this._room();
+        this._state.x = Math.max(0, Math.min(1, (x - r.x) / r.w));
+        this._state.y = Math.max(0, Math.min(1, (y - r.y) / r.h));
+        this._place();
+    }
+
+    _place() {
+        if (Main.layoutManager.primaryIndex < 0) return;
+        const r = this._room();
+        this._column.set_position(Math.round(r.x + (this._state.x ?? 1) * r.w), Math.round(r.y + (this._state.y ?? 0) * r.h));
+    }
+
+    _save() {
+        try {
+            GLib.file_set_contents(STATE, JSON.stringify(this._state));
+        } catch (e) {
+            console.error(`AI Workspace: widgets: ${e.message}`);
+        }
+    }
+
+    // just above the wallpaper and the desktop's icons (a window of their own), under every other window
+    _stack() {
+        const group = global.window_group;
+        let below = Main.layoutManager._backgroundGroup;
+        for (const actor of global.get_window_actors()) {
+            const win = actor.meta_window;
+            if (win && actor.get_parent() === group && (win.get_window_type() === Meta.WindowType.DESKTOP ||
+                /^@!|Desktop Icons|^gjs-?ding|zorin-desktop-icons/i.test(`${win.get_title() ?? ''}`))) below = actor;
+        }
+        if (below?.get_parent() !== group || this._column.get_previous_sibling() === below) return;
+        group.set_child_above_sibling(this._column, below);
+    }
+
+    _syncClicks() {
+        const [x, y] = this._column.get_transformed_position(), [w, h] = this._column.get_transformed_size();
+        const workspace = global.workspace_manager.get_active_workspace();
+        const covered = Main.overview.visible || global.get_window_actors().some(({meta_window: win}) => {
+            if (!win || win.minimized || win.get_window_type() === Meta.WindowType.DESKTOP || !win.located_on_workspace(workspace) ||
+                /^@!|Desktop Icons/i.test(win.get_title() ?? '')) return false;
+            const r = win.get_frame_rect();
+            return r.x < x + w && r.x + r.width > x && r.y < y + h && r.y + r.height > y;
+        });
+        if (covered === !this._tracked) return;
+        if (covered) Main.layoutManager.untrackChrome(this._column);
+        else Main.layoutManager.trackChrome(this._column, {affectsInputRegion: true});
+        this._tracked = !covered;
+    }
+
+    // ---- the weather (from the clock menu's; the city is in 4lii's Taste › Desktop)
+    _buildWeather() {
+        const box = new St.BoxLayout({style_class: 'aiw-desk-row', x_expand: true, x_align: Clutter.ActorAlign.FILL});
+        this._weatherIcon = new St.Icon({icon_size: 32, y_align: Clutter.ActorAlign.CENTER});
+        const words = new St.BoxLayout({vertical: true, y_align: Clutter.ActorAlign.CENTER});
+        this._degrees = new St.Label({style_class: 'aiw-desk-big'});
+        this._words = new St.Label({style_class: 'aiw-desk-small'});
+        words.add_child(this._degrees);
+        words.add_child(this._words);
+        box.add_child(this._weatherIcon);
+        box.add_child(words);
+        this._weather = this._card(box, {reactive: true});
+        this._weather.connect('clicked', () => this._ext.openHome('taste', 'desktop'));
+        hint(this._weather, 'Choose the city');
+    }
+
+    // ---- the note: a click opens it
+    _buildNote() {
+        const box = new St.BoxLayout({vertical: true, style_class: 'aiw-desk-note', x_expand: true, x_align: Clutter.ActorAlign.FILL});
+        box.add_child(new St.Label({text: 'Note', style_class: 'aiw-desk-small'}));
+        this._note = new St.Label();
+        this._note.clutter_text.set({line_wrap: true, line_wrap_mode: Pango.WrapMode.WORD_CHAR, ellipsize: Pango.EllipsizeMode.NONE});
+        box.add_child(this._note);
+        const card = this._card(box, {reactive: true});
+        card.connect('clicked', () => this._editNote());
+        hint(card, 'Click to write');
+        this._showNote();
+    }
+
+    _showNote() {
+        const text = readText(NOTE).trim();
+        this._note.text = text.length > NOTE_LENGTH ? `${text.slice(0, NOTE_LENGTH)}…` : text || 'Click here and write something.';
+        this._note.opacity = text ? 255 : 150;
+    }
+
+    _editNote() {
+        const save = () => {
+            try {
+                GLib.file_set_contents(NOTE, entry.get_text());
+            } catch (e) {
+                console.error(`AI Workspace: note: ${e.message}`);
+            }
+            this._showNote();
+            this._place();
+        };
+        const popup = this._popup = new Popup('aiw-note', () => {
+            this._popup = null;
+        });
+        const head = new St.BoxLayout({style_class: 'aiw-clip-head'});
+        head.add_child(new St.Label({text: 'Note', style_class: 'aiw-popup-title', x_expand: true, y_align: Clutter.ActorAlign.CENTER}));
+        const done = new St.Button({label: 'Done', style_class: 'aiw-popup-link', can_focus: true});
+        done.connect('clicked', () => popup.close());
+        head.add_child(done);
+        const entry = new St.Entry({hint_text: 'Write here. It is saved by itself.', style_class: 'aiw-note-entry', x_expand: true, can_focus: true, text: readText(NOTE)});
+        entry.clutter_text.set({single_line_mode: false, activatable: false, line_wrap: true, line_wrap_mode: Pango.WrapMode.WORD_CHAR});
+        entry.clutter_text.connect('text-changed', save);
+        popup.card.add_child(head);
+        const page = new St.BoxLayout({vertical: true});
+        page.add_child(entry);
+        const scroll = new St.ScrollView({style_class: 'aiw-popup-entry aiw-note-page', hscrollbar_policy: St.PolicyType.NEVER,
+            vscrollbar_policy: St.PolicyType.AUTOMATIC, overlay_scrollbars: true, reactive: true});
+        scroll.set_child(page);
+        scroll.connect('button-press-event', () => {
+            entry.grab_key_focus();
+            return Clutter.EVENT_STOP;
+        });
+        entry.clutter_text.connect('cursor-changed', () => {  // keep the line you write on in view
+            const [ok, , y, height] = entry.clutter_text.position_to_coords(entry.clutter_text.cursor_position);
+            const v = scroll.vadjustment;
+            if (ok && y + height + 12 > v.value + v.page_size) v.value = y + height + 12 - v.page_size;
+            else if (ok && y < v.value) v.value = y;
+        });
+        popup.card.add_child(scroll);
+        this._ext.trackRainbow(popup.card);
+        popup.place();
+        entry.grab_key_focus();
+    }
+
+    // ---- the timer. `aiw remind` rings (it also rings while the screen is locked); without it, this does
+    _buildTimer() {
+        const box = new St.BoxLayout({vertical: true, style_class: 'aiw-desk-note', x_expand: true, x_align: Clutter.ActorAlign.FILL});
+        this._timerTitle = new St.Label({text: 'Timer, minutes', style_class: 'aiw-desk-small'});
+        box.add_child(this._timerTitle);
+        this._choices = new St.BoxLayout({style_class: 'aiw-desk-buttons'});
+        for (const minutes of MINUTES) {
+            const button = new St.Button({label: `${minutes}`, style_class: 'aiw-desk-button', x_expand: true, can_focus: true, accessible_name: `${minutes} minutes`});
+            button.connect('clicked', () => this._startTimer(minutes));
+            this._choices.add_child(hint(button, `Ring in ${minutes} minutes`));
+        }
+        this._running = new St.BoxLayout({style_class: 'aiw-desk-buttons', visible: false});
+        this._left = new St.Label({style_class: 'aiw-desk-big', x_expand: true, y_align: Clutter.ActorAlign.CENTER});
+        const stop = new St.Button({label: 'Stop', style_class: 'aiw-desk-button', can_focus: true});
+        stop.connect('clicked', () => this._stopTimer());
+        this._running.add_child(this._left);
+        this._running.add_child(hint(stop, 'Stop the timer'));
+        box.add_child(this._choices);
+        box.add_child(this._running);
+        const card = new St.Bin({style_class: 'aiw-desk-card', child: box, x_expand: true, reactive: true});
+        this._column.add_child(card);
+    }
+
+    _startTimer(minutes) {
+        const timer = this._state.timer = {end: now() + minutes * 60, minutes, id: ''};
+        this._save();
+        this._tick();
+        try {
+            const proc = Gio.Subprocess.new([AIW, 'remind', '--in', `${minutes}m`, `Timer: ${minutes} minutes are over`],
+                Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_SILENCE);
+            proc.communicate_utf8_async(null, null, (p, res) => {
+                const id = /Reminder (\S+) at/.exec(p.communicate_utf8_finish(res)[1] ?? '')?.[1];
+                if (!id) return;
+                if (this._state.timer === timer) {
+                    timer.id = id;
+                    this._save();
+                } else {
+                    this._cancel(id);  // stopped meanwhile
+                }
+            });
+        } catch (e) {
+            console.log(`AI Workspace: timer: ${e.message}`);
+        }
+    }
+
+    _cancel(id) {
+        Gio.Subprocess.new([AIW, 'remind', '--cancel', id], Gio.SubprocessFlags.STDOUT_SILENCE | Gio.SubprocessFlags.STDERR_SILENCE);
+    }
+
+    _stopTimer() {
+        if (this._state.timer?.id) this._cancel(this._state.timer.id);
+        delete this._state.timer;
+        this._save();
+        this._tick();
+    }
+
+    _ring({minutes}) {
+        const source = new MessageTray.Source({title: 'Timer', iconName: 'alarm-symbolic'});
+        Main.messageTray.add(source);
+        source.addNotification(new MessageTray.Notification({source, title: 'Timer', body: `${minutes} minutes are over`,
+            urgency: MessageTray.Urgency.CRITICAL}));
+        global.display.get_sound_player().play_from_theme('complete', 'Timer', null);
+    }
+
+    // ---- once a second; only what changed is touched, so the desktop stays still
+    _tick() {
+        const set = (label, text) => {
+            if (label.text !== text) label.text = text;
+        };
+        const t = GLib.DateTime.new_now_local();
+        const twelve = this._ext._interface?.get_string('clock-format') === '12h';
+        const time = t.format(twelve ? '%-I:%M' : '%H:%M');
+        if (this._time.text !== time) {
+            set(this._time, time);
+            set(this._date, t.format('%A, %-d %B'));
+            set(this._persian, persianDate());
+            const w = lastWeather();
+            this._weather.visible = !!w;
+            if (w) {
+                this._weatherIcon.icon_name = w.icon;
+                set(this._degrees, `${Math.round(w.temp)}°  ${w.city}`);
+                set(this._words, `${w.words}, ${Math.round(w.low)}° to ${Math.round(w.high)}°`);
+            }
+            const light = this._ext.isLight();
+            if (light) this._column.add_style_class_name('aiw-light');
+            else this._column.remove_style_class_name('aiw-light');
+        }
+        const timer = this._state.timer;
+        const left = timer ? Math.ceil(timer.end - now()) : 0;
+        if (timer && left <= 0) {
+            if (!timer.id) this._ring(timer);
+            delete this._state.timer;
+            this._save();
+        }
+        const on = left > 0;
+        if (this._running.visible !== on) {
+            this._running.visible = on;
+            this._choices.visible = !on;
+            this._timerTitle.text = on ? 'Timer' : 'Timer, minutes';
+        }
+        if (on) set(this._left, `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`);
+    }
+
+    destroy() {
+        for (const id of [this._timerId, this._xorg]) if (id) GLib.source_remove(id);
+        for (const [object, id] of this._ids) object.disconnect(id);
+        this._endDrag();
+        this._popup?.close();
+        if (this._tracked) Main.layoutManager.untrackChrome(this._column);
+        this._column.destroy();
+    }
+}

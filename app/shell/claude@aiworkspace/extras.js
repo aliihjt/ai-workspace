@@ -14,7 +14,7 @@ import * as QuickSettings from 'resource:///org/gnome/shell/ui/quickSettings.js'
 import {hint} from './hint.js';
 
 // ---- a centred card that closes on Esc or a click outside it
-class Popup {
+export class Popup {
     constructor(styleClass, onClose) {
         this._onClose = onClose;
         this.backdrop = new St.Widget({reactive: true, style_class: 'aiw-popup-backdrop',
@@ -220,8 +220,18 @@ export function pasteText(text, {restore = false} = {}) {
             return GLib.SOURCE_REMOVE;
         });
     };
-    if (restore) clipboard.get_text(St.ClipboardType.CLIPBOARD, (_c, previous) => put(previous));
-    else put(null);
+    // Never carry on inside this callback: with an empty clipboard GNOME calls it at once, and reading the clipboard
+    // again from in there (our history does, when the text is put) crashes the whole shell
+    if (restore) {
+        clipboard.get_text(St.ClipboardType.CLIPBOARD, (_c, previous) => {
+            GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
+                put(previous);
+                return GLib.SOURCE_REMOVE;
+            });
+        });
+    } else {
+        put(null);
+    }
 }
 
 // ---- Ask about part of the screen: drag a box, Claude gets a picture of it
