@@ -538,7 +538,7 @@ class DesktopTest(unittest.TestCase):
         """One app in the app menu (Settings); the other entries are hidden, those of older versions are removed."""
         setup = read("app", "setup.sh")
         entries = re.findall(r'write_desktop "\$APPS/aiworkspace-(\w+)\.desktop"((?:\\\n|[^\n])*)', setup)
-        self.assertEqual({name for name, _ in entries}, {"home", "ask", "claude", "undo", "shots"})
+        self.assertEqual({name for name, _ in entries}, {"home", "ask", "claude", "undo", "shots", "rename"})
         self.assertEqual([name for name, rest in entries if "$hidden" not in rest], ["home"])
         for old in ("taste", "health", "update"):
             self.assertIn(f'"$APPS/aiworkspace-{old}.desktop"', setup[setup.index("rm -f"):])
@@ -660,15 +660,17 @@ class DesktopTest(unittest.TestCase):
             self.assertRegex(home_js, rf"(id: |\[|', )'{page}', ", page)
 
     def test_rename_many(self):
-        code = """import {newNames, trouble} from 'file://%s';
+        # no screen in renamer.js, so Node can run it too (the machine that publishes has no GNOME)
+        code = """import {newNames, trouble} from './renamer.mjs';
 const names = ['IMG_0001.JPG', 'my_trip.tar.gz', 'notes', '.profile'];
-print(JSON.stringify([newNames(names, {find: 'IMG_', put: 'Shiraz ', number: 'end', from: 1}), newNames(names, {number: 'only', from: 9}),
+console.log(JSON.stringify([newNames(names, {find: 'IMG_', put: 'Shiraz ', number: 'end', from: 1}), newNames(names, {number: 'only', from: 9}),
     newNames(names, {spaces: true, letters: 'title', before: 'A '}), trouble(['a', 'a']) !== '', trouble(['a/b']) !== '', trouble(['a'], ['a']) !== '',
-    trouble(['']) !== '', trouble(['a', 'b'], ['c'])]));""" % os.path.join(ROOT, "app", "files", "renamer.js")
-        with tempfile.NamedTemporaryFile("w", suffix=".js") as f:
-            f.write(code)
-            f.flush()
-            out = json.loads(subprocess.run(["gjs", "-m", f.name], capture_output=True, text=True, check=True).stdout)
+    trouble(['']) !== '', trouble(['a', 'b'], ['c'])]));"""
+        with tempfile.TemporaryDirectory() as d:
+            shutil.copy(os.path.join(ROOT, "app", "files", "renamer.js"), os.path.join(d, "renamer.mjs"))
+            with open(os.path.join(d, "t.mjs"), "w", encoding="utf-8") as f:
+                f.write(code)
+            out = json.loads(subprocess.run(["node", os.path.join(d, "t.mjs")], capture_output=True, text=True, check=True).stdout)
         self.assertEqual(out[0][:3], ["Shiraz 0001 01.JPG", "my_trip 02.tar.gz", "notes 03"])
         self.assertEqual(out[1][:3], ["09.JPG", "10.tar.gz", "11"])
         self.assertEqual(out[2][1], "A My Trip.tar.gz")
