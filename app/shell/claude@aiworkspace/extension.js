@@ -26,6 +26,7 @@ import {AppVolume, Modes, SystemMonitor} from './controls.js';
 import {isNight} from './daylight.js';
 import {dropHints, hint} from './hint.js';
 import {SessionRestore} from './session.js';
+import {Writer} from './writer.js';
 import {Shots} from './shots.js';
 import {FloatingButtons} from './floating.js';
 import {EmojiPicker, LanguagePill} from './typing.js';
@@ -898,6 +899,10 @@ class SmartMenu {
             chips.push([`What did I miss? (${missed})`, 'preferences-system-notifications-symbolic',
                 () => this._ext.whatDidIMiss(), 'Claude sums up the notifications waiting for you']);
         }
+        if (this._ext._part_restore?.before) {
+            chips.push(['Where was I?', 'document-open-recent-symbolic', () => this._ext.Ask('Where was I before the restart?'),
+                'Claude says what you were doing before the last restart']);
+        }
         const reminders = this._ext.reminderCount();
         if (reminders) {
             chips.push([`${reminders} reminder${reminders > 1 ? 's' : ''}`, 'alarm-symbolic',
@@ -1180,12 +1185,12 @@ const PARTS = [
     ['snap', ext => new Snap(ext)],
     ['switcher', ext => new Switcher(ext)],
     ['shots', ext => new Shots(ext)],
-    ['appvolume', () => new AppVolume()],
+    ['appvolume', ext => new AppVolume(ext)],
     ['sysmon', ext => new SystemMonitor(ext)],
     ['widgets', ext => new DesktopWidgets(ext)],
     ['langpill', ext => new LanguagePill(ext)],
     ['emoji', ext => new EmojiPicker(ext)],
-    ['restore', () => new SessionRestore()],
+    ['restore', ext => new SessionRestore(ext)],
     ['floating', ext => new FloatingButtons(ext)],
     ['modes', ext => new Modes(ext)],
 ];
@@ -1357,8 +1362,8 @@ export default class ClaudeExtension extends Extension {
     }
 
     _syncAI() {
-        this._part_center?.syncAI();
-        this._part_snap?.syncAI();
+        for (const [key] of PARTS) this[`_part_${key}`]?.syncAI?.();
+        if (!this.canAI('aiwriting') && !this.canAI('aishots')) this._writer?.close();
         if (!this.canAI('ailock')) {
             this._lineAsk?.cancel();
             this._lineAsk = null;
@@ -1396,6 +1401,13 @@ export default class ClaudeExtension extends Extension {
             if (osd) osd.byClaude = false;
         };
         const number = /^[+-]?\d{1,3}$/.test(value);
+        if (kind.startsWith('app:')) {  // the sound of one app
+            const name = kind.slice(4), to = Math.max(0, Math.min(100, Number(value)));
+            if (!/^\d{1,3}$/.test(value)) say('Say a number from 0 to 100.');
+            else if (this._part_appvolume?.setLevel(name, to)) say(`${name}: ${to}%`);
+            else say(`${name} is not playing anything now.`);
+            return;
+        }
         if (kind === 'volume' && (number || value === 'mute' || value === 'unmute')) {
             const mixer = Volume.getMixerControl(), sink = mixer.get_default_sink();
             if (!sink) {
@@ -2025,6 +2037,7 @@ export default class ClaudeExtension extends Extension {
             waketest: () => this.runAiw(['wake-test', 'window']),
             health: () => this.checkHealth(),
             missed: () => this.whatDidIMiss(),
+            resume: () => this.Ask('Where was I before the restart?'),
             area: () => this.askAboutArea(),
             clipboard: () => this.showClipboard(),
             emoji: () => this._part_emoji?.toggle(),
@@ -2150,6 +2163,17 @@ export default class ClaudeExtension extends Extension {
     }
 
     // ---- ask about part of the screen (Windows+Shift+S)
+    askAboutPicture(path) {
+        if (this.conf.enabled === 'on') this._showArea(path, 'Your screenshot');
+    }
+
+    // Claude's small writing card (writer.js), next to the cursor or the selected text
+    openWriter(what) {
+        if (!this._enabled || !this.canAI(what.words ? 'aishots' : 'aiwriting') || Main.modalCount > 0) return;
+        this._writer ??= new Writer(this);
+        this._writer.open(what);
+    }
+
     askAboutArea() {
         if (this.conf.enabled !== 'on' || this._areaPicker) return;
         if (this.visible) this.hide();
@@ -2379,7 +2403,7 @@ export default class ClaudeExtension extends Extension {
             this._syncLook();
         }
         if (PARTS.some(([part]) => part === key)) this._syncPart(key);
-        if (['enabled', 'notifications', 'aicenter', 'aiwindows', 'ailock'].includes(key)) this._syncAI();
+        if (['enabled', 'notifications'].includes(key) || key.startsWith('ai')) this._syncAI();
         if (key === 'preview') this._syncPreview();
         if (key === 'macdock') this._syncDock();
         this._dock?.syncTools();
@@ -2485,6 +2509,8 @@ export default class ClaudeExtension extends Extension {
 
     _stop() {
         this._enabled = false;
+        this._writer?.close();
+        this._writer = null;
         for (const [key] of PARTS) {
             this[`_part_${key}`]?.destroy();
             this[`_part_${key}`] = null;

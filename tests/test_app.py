@@ -257,6 +257,46 @@ class QuickTest(unittest.TestCase):
             got, asked = self.ask("file", {"path": d + "/c.bin", "type": "application/x", "kind": "summary"}, {})
             self.assertEqual((got["ok"], asked), (False, None))
 
+    def test_writing(self):
+        got, (args, prompt, _) = self.ask("write", {"do": "fix", "text": "sghl"}, {"result": "سلام"})
+        self.assertEqual(got["text"], "سلام")
+        self.assertIn("سلام", prompt)  # the same keys on the other keyboard language
+        self.assertEqual(args[args.index("--tools") + 1], "")
+        self.assertFalse(self.ask("write", {"do": "compose", "wish": " "}, {})[0]["ok"])
+        self.assertFalse(self.ask("write", {"do": "fix", "text": "a" * 13_000}, {})[0]["ok"])
+
+    def test_private_parts_stay_in_the_picture(self):
+        with tempfile.TemporaryDirectory() as d:
+            with open(os.path.join(d, "Screenshot.png"), "wb") as f:
+                f.write(b"png")
+            answer = {"parts": [{"what": "phone", "left": -1, "top": 0.5, "right": 0.5, "bottom": 7},
+                                {"what": "x", "left": 0.5, "top": 0, "right": 0.4, "bottom": 1}]}
+            got, asked = self.ask("private", {"path": d + "/Screenshot.png", "w": 10, "h": 10}, {"structured_output": answer})
+            self.assertEqual(got["parts"], [{"what": "phone", "x": 0.0, "y": 0.5, "w": 0.5, "h": 0.5}])
+            self.assertEqual(asked[2], ["file.png"])
+            self.assertFalse(self.ask("words", {"path": d + "/Screenshot.png"}, {"result": "NO WORDS"})[0]["ok"])
+
+    def test_advice_only_about_what_was_asked(self):
+        note = {"id": 0, "note": "an  installer", "advice": "delete"}
+        got, _ = self.ask("storage", {"big": [{"path": "Home/a.iso"}]},
+                          {"structured_output": {"text": "t", "notes": [note, {**note, "id": 5}, {**note, "id": 0}]}})
+        self.assertEqual(got["notes"], [{"id": 0, "note": "an installer", "advice": "delete"}])
+
+    def test_made_modes_are_checked_and_kept(self):
+        made = {"name": "Night Study!", "about": "x", "quiet": True, "night_light": "on", "awake": False, "calm": False,
+                "power": "turbo", "volume": 250, "brightness": 0, "icon": "study"}
+        got, _ = self.ask("mode", {"wish": "study", "save": True}, {"structured_output": made})
+        self.assertEqual(got["id"], "my-night-study")
+        self.assertEqual((got["mode"]["power"], got["mode"]["volume"], got["mode"]["brightness"]), ("same", 100, 10))
+
+    def test_sound_and_reminders(self):
+        got, _ = self.ask("sound", {"wish": "x", "apps": [{"name": "Music", "level": 50}]},
+                          {"structured_output": {"levels": [{"id": 0, "level": 900}, {"id": 3, "level": 1}]}})
+        self.assertEqual(got["levels"], [{"name": "Music", "level": 100}])
+        got, _ = self.ask("reminders", {"text": "x", "now": "2026-12-24 14:30 Thursday"}, {"structured_output": {"reminders": [
+            {"when": "2026-12-24 09:00", "text": "gone"}, {"when": "soon", "text": "?"}, {"when": "2026-12-25 17:00", "text": "a|b"}]}})
+        self.assertEqual(got["reminders"], [{"when": "2026-12-25 17:00", "text": "a/b"}])
+
     def test_errors_are_words(self):
         got, _ = self.ask("app", {"items": []}, {"is_error": True, "result": "Invalid API key · Please run /login"})
         self.assertFalse(got["ok"])
@@ -344,7 +384,8 @@ class DesktopTest(unittest.TestCase):
                                  "center", "snap", "switcher", "osd", "lock", "preview", "theme",
                                  "shots", "appvolume", "sysmon", "modes", "autodark",
                                  "widgets", "langpill", "emoji", "restore", "floating",
-                                 "aibuttons", "aicenter", "aiwindows", "aipreview", "ailock"})
+                                 "aibuttons", "aicenter", "aiwindows", "aipreview", "ailock",
+                                 "aiwriting", "aishots", "aisystem", "aimodes", "ainote", "airestore"})
         for name in names:
             self.assertIn(name, aiw)
         # every setting has a row in the window (the Claude switch is the header)
@@ -439,10 +480,16 @@ class DesktopTest(unittest.TestCase):
             self.assertRegex(read(ext, name), r"\bhint\(", name)
 
     def test_os_options(self):
-        """What an OS needs, without Claude: modes give everything back, the live numbers are right."""
+        """What an OS needs works with Claude off (its buttons in them have their own settings); modes give everything back."""
         ext = os.path.join("app", "shell", "claude@aiworkspace")
-        for name in ("controls.js", "modes.js", "daylight.js", "shots.js", "typing.js", "widgets.js", "session.js"):
+        for name in ("modes.js", "daylight.js", "session.js"):  # these never ask Claude themselves
             self.assertNotRegex(read(ext, name), r"from './ai\.js'", name)
+        for name, key in (("controls.js", "key: 'aisystem'"), ("controls.js", "key: 'aimodes'"), ("typing.js", "canAI('aiwriting')"),
+                          ("floating.js", "canAI('aiwriting')"), ("shots.js", "canAI('aishots')"), ("widgets.js", "canAI('ainote')"),
+                          ("session.js", "canAI('airestore')"), ("askline.js", "canAI(this._key)")):
+            self.assertIn(key, read(ext, name), name)
+        for name, key in ((("shots", "editor.js"), "aishots"), (("home", "pc.js"), "aisystem"), (("home", "home.js"), "aimodes")):
+            self.assertRegex(read("app", *name), rf"conf\.enabled (=|!)== 'on' (&&|\|\|) conf\.{key} (=|!)== 'on'")
         self.assertNotIn("gi://St", read(ext, "modes.js") + read(ext, "daylight.js"))  # AI Home uses them too
         modes = re.findall(r"\{id: '(\w+)', name", read(ext, "modes.js"))
         self.assertEqual(modes, ["work", "movie", "game", "sleep"])

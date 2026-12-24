@@ -36,17 +36,22 @@ export class Shots {
         picture.connect('clicked', () => this._edit());
         card.add_child(hint(picture, 'Click to draw on it, hide a part or cut it'));
         const row = new St.BoxLayout({style_class: 'aiw-shot-row', x_align: Clutter.ActorAlign.CENTER, x_expand: true});
+        const claude = this._ext.canAI('aishots'), path = file.get_path();
         for (const [icon, words, run] of [
+            ...claude ? [
+                [this._ext.claudeIcon(), 'Ask Claude about it', () => this._ext.askAboutPicture(path)],
+                ['format-text-rich-symbolic', 'Take the words out of it, to copy or translate', () => this._ext.openWriter({words: path})],
+            ] : [],
             ['document-edit-symbolic', 'Draw on it, hide a part or cut it', () => this._edit()],
             ['folder-open-symbolic', 'Show the file', () => this._folder()],
             ['user-trash-symbolic', 'Delete it (goes to the Trash)', () => this._delete()],
             ['window-close-symbolic', 'Close. The picture is saved and copied.', () => {}],
         ]) {
             const button = new St.Button({style_class: 'aiw-shot-button', can_focus: true, accessible_name: words,
-                child: new St.Icon({icon_name: icon, icon_size: 16})});
+                child: new St.Icon({...typeof icon === 'string' ? {icon_name: icon} : {gicon: icon}, icon_size: 16})});
             button.connect('clicked', () => {
-                run();
                 this.close();
+                run();
             });
             row.add_child(hint(button, words));
         }

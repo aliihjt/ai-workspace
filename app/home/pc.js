@@ -6,7 +6,34 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Gtk from 'gi://Gtk?version=4.0';
 
+import {ask} from '../shell/claude@aiworkspace/ai.js';
+import {readSettings} from '../shell/claude@aiworkspace/taste.js';
+
 const size = bytes => (bytes >= 1024 ** 3 ? `${(bytes / 1024 ** 3).toFixed(1)} GB` : `${Math.round(bytes / 1024 ** 2)} MB`);
+// a row with Claude's button: ask when it is clicked, and its first words under it
+function claudeRow({title, subtitle, button, task, data, done}) {
+    const row = new Adw.ActionRow({title, subtitle});
+    row.subtitle_lines = 0;
+    row.add_prefix(new Gtk.Image({icon_name: 'starred-symbolic'}));
+    const go = new Gtk.Button({label: button, valign: Gtk.Align.CENTER});
+    go.connect('clicked', () => {
+        go.sensitive = false;
+        row.subtitle = 'Claude is looking…';
+        ask(task, data(), (got, error) => {
+            go.sensitive = true;
+            row.subtitle = escape(got ? got.text : error);
+            if (got) done(got.notes);
+        });
+    });
+    row.add_suffix(go);
+    return row;
+}
+
+const canAsk = () => {
+    const conf = readSettings();
+    return conf.enabled === 'on' && conf.aisystem === 'on';
+};
+
 const escape = text => GLib.markup_escape_text(text, -1);
 
 function confirm(widget, heading, body, yes, run) {
@@ -70,6 +97,20 @@ export class StoragePage {
         this._bar.value = used / all;
         this._disk.subtitle = `${size(used)} of ${size(all)} used, ${size(all - used)} free${partial ? '. So many files: this is only a part.' : ''}`;
 
+        const bigRows = [];
+        if (canAsk() && (big.length || folders.length)) {
+            this._group('').add(claudeRow({title: 'What can go?', subtitle: 'Claude looks at the names and sizes, not into the files, and says what is safe to delete. It deletes nothing.',
+                button: 'Ask Claude', task: 'storage',
+                data: () => ({disk: `${size(used)} of ${size(all)} used`, folders: folders.map(([name, bytes]) => [name, size(bytes)]),
+                    big: big.map(({path, bytes, time}) => ({path: path.replace(GLib.get_home_dir(), 'Home'), size: size(bytes),
+                        date: GLib.DateTime.new_from_unix_local(time).format('%-d %b %Y')}))}),
+                done: notes => {
+                    for (const {id, note, advice} of notes) {
+                        const row = bigRows[id];
+                        if (row?.sensitive) row.subtitle = escape(`${{delete: 'Can go', keep: 'Keep', look: 'Look first'}[advice]}: ${note}`);
+                    }
+                }}));
+        }
         const can = this._group('Can be cleared', clean.length ? 'Nothing is cleared until you click.' : null);
         if (!clean.length) can.add(new Adw.ActionRow({title: 'All clean', subtitle: 'There is nothing extra to clear'}));
         for (const {id, title, about, bytes} of clean) {
@@ -112,6 +153,7 @@ export class StoragePage {
                         row.subtitle = escape(e.message);
                     }
                 });
+                bigRows.push(row);
                 row.add_suffix(show);
                 row.add_suffix(drop);
                 group.add(row);
@@ -226,9 +268,25 @@ export class StartupPage {
         group.header_suffix = add;
         const entries = this._entries();
         if (!entries.length) group.add(new Adw.ActionRow({title: 'No app opens by itself', subtitle: 'Click + to choose one'}));
+        const rows = [];
+        if (entries.length && canAsk()) {
+            group.add(claudeRow({title: 'Which ones do I need?', subtitle: 'Claude says what each one does. You decide.', button: 'Ask Claude', task: 'startup',
+                data: () => ({apps: entries.map(({name, about, key, on}) => {
+                    let command = '';
+                    try {
+                        command = key.get_string(ENTRY, 'Exec');
+                    } catch {}
+                    return {name, about, command, on};
+                })}),
+                done: notes => {
+                    for (const {id, note, advice} of notes)
+                        if (rows[id]) rows[id].subtitle = escape(`${{keep: 'Keep on', off: 'Can be off', choice: 'Up to you'}[advice]}: ${note}`);
+                }}));
+        }
         for (const entry of entries) {
             const row = new Adw.SwitchRow({title: escape(entry.name), subtitle: escape(entry.about), active: entry.on});
             row.add_prefix(this._icon(entry.icon));
+            rows.push(row);
             row.connect('notify::active', () => {
                 try {
                     this._write(entry, row.active);

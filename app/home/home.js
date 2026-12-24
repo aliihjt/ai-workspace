@@ -20,7 +20,8 @@ import {StartupPage, StoragePage} from './pc.js';
 import {CustomizePage} from '../shell/claude@aiworkspace/customize.js';
 import {TasteSettings} from '../shell/claude@aiworkspace/settings.js';
 import {SETTINGS_FILE, readSettings, writeSettings} from '../shell/claude@aiworkspace/taste.js';
-import {MODES} from '../shell/claude@aiworkspace/modes.js';
+import {ask} from '../shell/claude@aiworkspace/ai.js';
+import {MODES, madeModes} from '../shell/claude@aiworkspace/modes.js';
 import {THEMES, madeThemes, wallpaper} from '../shell/claude@aiworkspace/themes.js';
 
 const NAME = 'org.aiworkspace.Claude';
@@ -633,6 +634,8 @@ class HomeWindow {
             ['Emoji', 'Pick one and it is typed in the window behind this one', 'face-smile-symbolic', action('emoji', true)],
             ['What did I miss?', 'Claude sums up the notifications waiting for you', 'preferences-system-notifications-symbolic',
                 () => this._ask('What did I miss?')],
+            ['Where was I?', 'After a restart: what you were doing before it', 'document-open-recent-symbolic',
+                () => this._ask('Where was I before the restart?')],
             ['Reminders', 'See the reminders you set, or ask for a new one', 'alarm-symbolic',
                 () => this._ask('What reminders do I have?')],
         ]) {
@@ -662,7 +665,52 @@ class HomeWindow {
             modes.add(row);
         }
         page.add(modes);
+        page.add(this._madeModes(action));
         return page;
+    }
+
+    // the modes Claude made, and a line for a new one
+    _madeModes(action) {
+        const group = new Adw.PreferencesGroup({title: 'Your own modes', description: 'Say what it is for. Claude makes it and turns it on.'});
+        const entry = new Adw.EntryRow({title: 'For example: studying at night', show_apply_button: true});
+        const said = new Adw.ActionRow({visible: false});
+        let rows = [];
+        const fill = () => {
+            rows.forEach(row => group.remove(row));
+            rows = madeModes().map(mode => {
+                const row = new Adw.ActionRow({title: GLib.markup_escape_text(mode.name, -1), subtitle: GLib.markup_escape_text(mode.about, -1), activatable: true});
+                row.add_prefix(new Gtk.Image({icon_name: mode.icon}));
+                const drop = new Gtk.Button({icon_name: 'user-trash-symbolic', valign: Gtk.Align.CENTER, tooltip_text: 'Delete this mode', css_classes: ['flat']});
+                drop.connect('clicked', () => run([AIW, 'mode', 'remove', mode.id], fill));
+                row.add_suffix(drop);
+                row.connect('activated', action(`mode-${mode.id}`, false));
+                group.add(row);
+                return row;
+            });
+        };
+        entry.connect('apply', () => {
+            const wish = entry.text.trim(), conf = readSettings();
+            if (!wish) return;
+            said.visible = true;
+            if (conf.enabled !== 'on' || conf.aimodes !== 'on') {
+                said.title = 'Turn on 4lii’s Taste › Claude › Modes and sound first.';
+                return;
+            }
+            said.title = 'Claude is making it…';
+            entry.sensitive = false;
+            ask('mode', {wish, save: true}, (got, error) => {
+                entry.sensitive = true;
+                said.title = GLib.markup_escape_text(got ? `${got.mode.name} is ready` : error, -1);
+                if (!got) return;
+                entry.text = '';
+                fill();
+                action(`mode-${got.id}`, false)();
+            });
+        });
+        group.add(entry);
+        group.add(said);
+        fill();
+        return group;
     }
 
     // ---- 4lii's Taste: every setting (settings.js), in tabs, and removing AI Workspace

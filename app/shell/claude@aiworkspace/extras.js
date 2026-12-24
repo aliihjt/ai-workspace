@@ -45,6 +45,19 @@ export class Popup {
         this.card.set_position(Math.round(x ?? m.x + (m.width - w) / 2), Math.round(y ?? m.y + Math.max(40, (m.height - h) / 3)));
     }
 
+    // next to the cursor ({x, top, bottom}): under it, or above it when there is no room; without it, in the middle
+    near(at) {
+        if (!at) {
+            this.place();
+            return;
+        }
+        const m = Main.layoutManager.monitors.find(({x, y, width, height}) => at.x >= x && at.x < x + width && at.top >= y && at.top < y + height) ??
+            Main.layoutManager.primaryMonitor;
+        const [, w] = this.card.get_preferred_width(-1), [, h] = this.card.get_preferred_height(w);
+        const under = at.bottom + 12 + h <= m.y + m.height;
+        this.place(Math.max(m.x + 8, Math.min(at.x - 40, m.x + m.width - w - 8)), under ? at.bottom + 12 : Math.max(m.y + 40, at.top - h - 12));
+    }
+
     close() {
         if (!this.backdrop) return;
         if (this._grab) Main.popModal(this._grab);
@@ -187,6 +200,9 @@ export class ClipboardHistory {
 const KEY_LEFTCTRL = 29;
 const KEY_LEFTSHIFT = 42;
 const KEY_V = 47;
+const KEY_A = 30;
+const KEY_C = 46;
+export const KEY_RIGHT = 106;
 export const TERMINALS = /terminal|kgx|ptyxis|console|tilix|kitty|alacritty|konsole|xterm|terminator|wezterm|foot|blackbox/i;
 let keyboard = null;
 
@@ -194,23 +210,57 @@ export function forgetKeyboard() {
     keyboard = null;
 }
 
+// press these keys together, by their place on the keyboard (so they work with the Persian layout too)
+export function pressKeys(keys) {
+    try {
+        keyboard ??= Clutter.get_default_backend().get_default_seat().create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
+        let t = GLib.get_monotonic_time();
+        for (const key of keys) keyboard.notify_key(t += 10, key, Clutter.KeyState.PRESSED);
+        for (const key of [...keys].reverse()) keyboard.notify_key(t += 10, key, Clutter.KeyState.RELEASED);
+    } catch (e) {
+        console.error(`Claude (AI Workspace): keys: ${e.message}`);
+    }
+}
+
+// All that is written in the field with the cursor: select all, copy, and the clipboard is as before. The text stays
+// selected. '' when there is nothing.
+export function readField(history, done) {
+    const clipboard = St.Clipboard.get_default(), selection = global.display.get_selection();
+    const wait = (ms, f) => GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => {
+        f();
+        return GLib.SOURCE_REMOVE;
+    });
+    clipboard.get_text(St.ClipboardType.CLIPBOARD, (_c, previous) => wait(60, () => {
+        let copied = false;
+        const known = new Set(history?.items ?? []);
+        const id = selection.connect('owner-changed', (_s, type) => {
+            if (type === Meta.SelectionType.SELECTION_CLIPBOARD) copied = true;
+        });
+        pressKeys([KEY_LEFTCTRL, KEY_A]);
+        wait(120, () => pressKeys([KEY_LEFTCTRL, KEY_C]));
+        wait(450, () => {
+            selection.disconnect(id);
+            if (!copied) {
+                done('');
+                return;
+            }
+            clipboard.get_text(St.ClipboardType.CLIPBOARD, (_d, text) => wait(20, () => {
+                if (previous) clipboard.set_text(St.ClipboardType.CLIPBOARD, previous);
+                if (history && text && !known.has(text)) history.items = history.items.filter(t => t !== text);  // they did not copy it
+                done(text ?? '');
+            }));
+        });
+    }));
+}
+
 export function pasteText(text, {restore = false} = {}) {
     const clipboard = St.Clipboard.get_default();
     const put = previous => {
         clipboard.set_text(St.ClipboardType.CLIPBOARD, text);
         GLib.timeout_add(GLib.PRIORITY_DEFAULT, 180, () => {
-            try {
-                const seat = Clutter.get_default_backend().get_default_seat();
-                keyboard ??= seat.create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
-                const win = global.display.focus_window;
-                const keys = TERMINALS.test(`${win?.get_wm_class() ?? ''} ${win?.get_wm_class_instance() ?? ''}`)
-                    ? [KEY_LEFTCTRL, KEY_LEFTSHIFT, KEY_V] : [KEY_LEFTCTRL, KEY_V];
-                let t = GLib.get_monotonic_time();
-                for (const key of keys) keyboard.notify_key(t += 10, key, Clutter.KeyState.PRESSED);
-                for (const key of keys.reverse()) keyboard.notify_key(t += 10, key, Clutter.KeyState.RELEASED);
-            } catch (e) {
-                console.error(`Claude (AI Workspace): paste: ${e.message}`);
-            }
+            const win = global.display.focus_window;
+            pressKeys(TERMINALS.test(`${win?.get_wm_class() ?? ''} ${win?.get_wm_class_instance() ?? ''}`)
+                ? [KEY_LEFTCTRL, KEY_LEFTSHIFT, KEY_V] : [KEY_LEFTCTRL, KEY_V]);
             if (restore && previous) {
                 GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1200, () => {
                     clipboard.set_text(St.ClipboardType.CLIPBOARD, previous);

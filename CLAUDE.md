@@ -119,6 +119,14 @@
   Main.inputMethod and IBusManager), selected text (PRIMARY) and a moved window. New features get a button there, where they
   are needed; no text on the screen names a shortcut (they still work). Apps that do not tell the desktop where the
   cursor is (some Electron apps) get only the selection and window ones.
+- Claude in those new parts (owner's wish, 2026-12-24; each with its own setting, all through canAI): `aiwriting` = writer.js
+  (ext.openWriter: card at the cursor or selection, opened by floating.js; readField() takes a whole field with select all +
+  copy and gives the clipboard back; "Put it in" pastes) and the sparkle in the emoji picker; `aishots` = shots.js buttons +
+  editor.js "Hide private parts"; `aisystem` = System tile + pc.js (advice only, never deletes or switches); `aimodes` =
+  askline.js lines (AskLine: one line of Claude in a Control Center menu) for modes and per-app volume (`aiw level app NAME 40`,
+  `aiw mode make|list|remove`, $DATA/modes.json written by quick.py, read by modes.js madeModes); `ainote` = widgets.js;
+  `airestore` = window titles in $DATA/session.json (0600), copied to session-before.json at log-in, given by assistant.py
+  before_context() to "where was I?". Tests with a fake pointer: never send it to a hidden actor (NaN crashes mutter).
 - 4lii's Taste (owner's wish: redesigned): a front page (search, Claude switch, mode cards, categories) and a page per
   category (PAGES in taste.js: claude, voice, privacy, desktop, look); each setting is in exactly one category.
 - One light (owner's report: glows out of sync): `Light` in extension.js is the only moving colour in the shell: one

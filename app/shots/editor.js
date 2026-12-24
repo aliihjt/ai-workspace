@@ -13,6 +13,9 @@ import Gtk from 'gi://Gtk?version=4.0';
 import Pango from 'gi://Pango';
 import PangoCairo from 'gi://PangoCairo';
 
+import {ask} from '../shell/claude@aiworkspace/ai.js';
+import {readSettings} from '../shell/claude@aiworkspace/taste.js';
+
 const COLORS = [['Red', '#ff3b30'], ['Orange', '#ff9500'], ['Green', '#34c759'], ['Blue', '#0a84ff'], ['Black', '#1c1c1e'], ['White', '#ffffff']];
 const TOOLS = [
     ['arrow', 'Arrow', 'Drag to point at something'],
@@ -62,6 +65,13 @@ class Editor {
         copy.connect('clicked', () => this._copy());
         header.pack_end(save);
         header.pack_end(copy);
+        const conf = readSettings();
+        if (conf.enabled === 'on' && conf.aishots === 'on') {
+            const hide = new Gtk.Button({label: 'Hide private parts',
+                tooltip_text: 'Claude looks for names, numbers, addresses and codes, and hides them. The picture is sent to Claude.'});
+            hide.connect('clicked', () => this._hidePrivate(hide));
+            header.pack_start(hide);
+        }
         [this._undoButton, this._againButton] = [undo, again];
 
         this.area = new Gtk.DrawingArea({hexpand: true, vexpand: true, cursor: Gdk.Cursor.new_from_name('crosshair', null)});
@@ -260,6 +270,25 @@ class Editor {
         this.area.queue_draw();
     }
 
+    _hidePrivate(button) {
+        button.sensitive = false;
+        button.label = 'Claude is looking…';
+        this._asking = ask('private', {path: this.file.get_path(), w: this.w, h: this.h}, (got, error) => {
+            this._asking = null;
+            button.sensitive = true;
+            button.label = 'Hide private parts';
+            const parts = got?.parts ?? [];
+            const more = this.line * 3;  // a little around it: Claude's boxes are not exact to the pixel
+            for (const p of parts) {
+                this._add({tool: 'hide', x: p.x * this.w - more, y: p.y * this.h - more, w: p.w * this.w + 2 * more,
+                    h: p.h * this.h + 2 * more, color: COLORS[4][1]});
+            }
+            const names = [...new Set(parts.map(p => p.what.toLowerCase()))].join(', ');
+            this.toasts.add_toast(new Adw.Toast({timeout: 8, title: GLib.markup_escape_text(error ??
+                (parts.length ? `Hidden: ${names}. Look it over before you share it.` : 'Claude found nothing private. Look it over yourself too.'), -1)}));
+        });
+    }
+
     _askText(x, y, px, py) {
         const entry = new Gtk.Entry({placeholder_text: 'Write, then Enter', width_chars: 26});
         const add = new Gtk.Button({label: 'Add', css_classes: ['suggested-action']});
@@ -343,6 +372,7 @@ class Editor {
     }
 
     _closing() {
+        this._asking?.cancel();
         if (this.saved) return false;
         const ask = new Adw.MessageDialog({transient_for: this.window, heading: 'Save your drawing?', body: 'The screenshot itself is already saved.'});
         ask.add_response('no', 'Don’t save');
