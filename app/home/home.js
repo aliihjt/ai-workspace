@@ -17,6 +17,7 @@ import Gtk from 'gi://Gtk?version=4.0';
 import Pango from 'gi://Pango';
 
 import {StartupPage, StoragePage} from './pc.js';
+import {OS_NAME, aboutPage} from './about.js';
 import {SYSTEM, systemPage, wordsOf} from './system.js';
 import {CustomizePage} from '../shell/claude@aiworkspace/customize.js';
 import {TasteSettings} from '../shell/claude@aiworkspace/settings.js';
@@ -219,7 +220,9 @@ class HomeWindow {
         const desktop = ['themes', 'taste', 'health'];
         const order = [...pages.filter(([id]) => !desktop.includes(id)).map(p => ['Claude', ...p]),
             ...desktop.map(id => ['This desktop', ...pages.find(p => p[0] === id)]),
-            ...SYSTEM.map(p => ['System', p.id, p.title, p.icon, p.about, null])];
+            ...SYSTEM.map(p => ['System', p.id, p.title, p.icon, p.about, null]),
+            ['System', 'about', `About ${OS_NAME}`, 'help-about-symbolic', 'Version, processor, memory, update',
+                () => aboutPage(run, () => call('Action', new GLib.Variant('(s)', ['update'])) ?? run([AIW, 'update']))]];
         this._titles = Object.fromEntries(order.map(([, id, title]) => [id, title]));
         this.taste = new TasteSettings(call);
         const list = new Gtk.ListBox({css_classes: ['navigation-sidebar']});
@@ -761,14 +764,14 @@ class HomeWindow {
         return group;
     }
 
-    // ---- 4lii's Taste: every setting (settings.js), in tabs, and removing AI Workspace
+    // ---- 4lii's Taste: every setting (settings.js), in tabs, and removing 4lii OS
     _tastePage() {
         return this.taste.widget(this._removeGroup());
     }
 
     _removeGroup() {
         const group = new Adw.PreferencesGroup();
-        const row = new Adw.ActionRow({title: 'Remove AI Workspace…',
+        const row = new Adw.ActionRow({title: `Remove ${OS_NAME}…`,
             subtitle: 'Puts this PC back as it was. Your AI folder stays.', activatable: true});
         row.add_suffix(new Gtk.Image({icon_name: 'go-next-symbolic'}));
         // a terminal opens and asks once more before anything is removed

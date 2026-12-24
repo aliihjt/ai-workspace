@@ -156,6 +156,6 @@ export function macCss(css, accent) {
         .replace(/rgba\(6, ?76, ?193/g, rgba(mix(accent, '#000000', 0.8), 1).replace(/, 1\)$/, ''));
 }
 
-// Claude's sign (assets/ai-workspace.svg), in the theme's colour
+// Claude's sign (assets/ai-workspace.svg) and the one of 4lii OS (assets/4lii.svg), in the theme's colour
 export const logo = (svg, accent, shape) => svg.replace('rx="26"', `rx="${shape === 'circle' ? 56 : 37}"`)
     .replace('#565d6e', mix(accent, '#ffffff', 0.86)).replace('#2b2f3a', mix(accent, '#000000', 0.78));

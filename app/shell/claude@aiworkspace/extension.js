@@ -82,6 +82,8 @@ const DATA = GLib.build_filenamev([GLib.get_user_data_dir(), 'aiworkspace']);
 const HELPER = GLib.build_filenamev([DATA, 'app', 'assistant', 'assistant.py']);
 const VOICE_BIN = GLib.build_filenamev([DATA, 'voice', 'sherpa', 'bin', 'sherpa-onnx-offline']);
 const LOGO_SOURCE = GLib.build_filenamev([DATA, 'app', 'assets', 'ai-workspace.svg']);
+const OS_SOURCE = GLib.build_filenamev([DATA, 'app', 'assets', '4lii.svg']);
+const OS_SYMBOLIC = GLib.build_filenamev([DATA, 'app', 'assets', '4lii-symbolic.svg']);
 const SYMBOLIC = GLib.build_filenamev([DATA, 'app', 'assets', 'claude-symbolic.svg']);
 const AIW = GLib.build_filenamev([GLib.get_home_dir(), '.local', 'bin', 'aiw']);
 const HISTORY_FILE = GLib.build_filenamev([DATA, 'history.json']);
@@ -96,6 +98,7 @@ const CREDENTIALS = GLib.build_filenamev([GLib.get_home_dir(), '.claude', '.cred
 // the search result belongs to Settings: GNOME leaves out results of apps hidden from the app menu (NoDisplay)
 // Claude's sign as a picture, in the theme's colour (_syncColours writes it there)
 const LOGO = GLib.build_filenamev([GLib.get_user_data_dir(), 'icons', 'hicolor', 'scalable', 'apps', 'aiworkspace.svg']);
+const OS_LOGO = GLib.build_filenamev([GLib.get_user_data_dir(), 'icons', 'hicolor', 'scalable', 'apps', 'aiworkspace-4lii.svg']);
 const logoIcon = () => new Gio.ThemedIcon({names: ['aiworkspace', 'starred-symbolic']});
 const COLOURS_DIR = GLib.build_filenamev([DATA, 'colours']);
 const SHELL_CSS = GLib.build_filenamev([COLOURS_DIR, 'shell.css']);
@@ -983,13 +986,13 @@ class MacBar {
     }
 
     _logoButton() {
-        const button = new PanelMenu.Button(0.0, '4lii', false);
+        const button = new PanelMenu.Button(0.0, '4lii OS', false);
         button.add_style_class_name('aiw-macbar-button');
-        const gicon = Gio.File.new_for_path(SYMBOLIC).query_exists(null)
-            ? new Gio.FileIcon({file: Gio.File.new_for_path(SYMBOLIC)}) : new Gio.ThemedIcon({name: 'starred-symbolic'});
+        const gicon = Gio.File.new_for_path(OS_SYMBOLIC).query_exists(null)
+            ? new Gio.FileIcon({file: Gio.File.new_for_path(OS_SYMBOLIC)}) : new Gio.ThemedIcon({name: 'start-here-symbolic'});
         button.add_child(new St.Icon({gicon, icon_size: 16, style_class: 'system-status-icon aiw-macbar-icon'}));
         const menu = button.menu;
-        menu.addAction('About This PC', () => spawn(['gnome-control-center', 'about']));
+        menu.addAction('About 4lii OS', () => this._ext.openHome('about'));
         menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
         menu.addAction('Settings…', () => this._ext.openHome('settings'));
         menu.addAction('App Store…', () => spawn(['gnome-software']));
@@ -1436,8 +1439,10 @@ export default class ClaudeExtension extends Extension {
     }
 
     _syncLogo(accent) {
-        if (!GLib.file_test(LOGO_SOURCE, GLib.FileTest.EXISTS)) return;
-        this._writeIfNew(LOGO, logo(new TextDecoder().decode(GLib.file_get_contents(LOGO_SOURCE)[1]), accent, this.conf.iconshape));
+        for (const [source, to] of [[LOGO_SOURCE, LOGO], [OS_SOURCE, OS_LOGO]]) {
+            if (GLib.file_test(source, GLib.FileTest.EXISTS))
+                this._writeIfNew(to, logo(new TextDecoder().decode(GLib.file_get_contents(source)[1]), accent, this.conf.iconshape));
+        }
     }
 
     // Files, Contacts, Calculator and every other app: ~/.config/gtk-3.0 and gtk-4.0/gtk.css. They pick it up when they start.
@@ -1575,8 +1580,8 @@ export default class ClaudeExtension extends Extension {
         }];
         switch (n) {
         case 0:
-            this._setTour(0, 'Hi! I’m Claude 👋',
-                'I’m part of your desktop now. Let’s set up a few things together; it takes about a minute.',
+            this._setTour(0, 'Welcome to 4lii OS',
+                'I’m Claude, and I’m part of your desktop. Let’s set up a few things together; it takes about a minute.',
                 ['Let’s go', next], later);
             this._send({type: 'say', text: 'Hi! I’m Claude. Let’s get started.'});
             break;
@@ -1932,7 +1937,7 @@ export default class ClaudeExtension extends Extension {
             new: () => this.newConversation(),
             clearhistory: () => this.clearHistory(),
             forget: () => this.forgetMemory(),
-            update: () => this.runAiw(['update'], 'Updating AI Workspace in the background…'),
+            update: () => this.runAiw(['update'], 'Updating 4lii OS in the background…'),
             waketest: () => this.runAiw(['wake-test', 'window']),
             health: () => this.checkHealth(),
             missed: () => this.whatDidIMiss(),
@@ -2030,7 +2035,7 @@ export default class ClaudeExtension extends Extension {
             return;
         }
         if (!this._dictation.active && !this._hasVoice()) {
-            Main.notify('Voice typing', 'Voice is not installed. Run AI Workspace update (Settings › 4lii’s Taste › Update).');
+            Main.notify('Voice typing', 'Voice is not installed. Update 4lii OS (Settings › About 4lii OS).');
             return;
         }
         this._smart?.close?.();
@@ -2507,7 +2512,7 @@ export default class ClaudeExtension extends Extension {
     HomeListen(on) {
         if (!on) this._send({type: 'stop'});
         else if (this._hasVoice()) this._send({type: 'listen'});
-        else this._emitEvent({type: 'error', text: 'Voice is not installed. Run AI Workspace update (Settings › 4lii’s Taste › Update).'});
+        else this._emitEvent({type: 'error', text: 'Voice is not installed. Update 4lii OS (Settings › About 4lii OS).'});
     }
 
     HomeApprove(allow) {
@@ -2867,6 +2872,7 @@ export default class ClaudeExtension extends Extension {
         this._card = new St.BoxLayout({style_class: 'aiw-card', vertical: true, reactive: true});
         this._card.connect('button-press-event', () => Clutter.EVENT_STOP);
         this._card.connect('notify::height', () => this._placeCard());
+        this._card.request_mode = Clutter.RequestMode.HEIGHT_FOR_WIDTH;  // as high as its text once it has wrapped
         this._root.add_child(this._card);
 
         // the welcome tour (first log-in, or 4lii's Taste › Welcome tour)
@@ -3518,14 +3524,14 @@ export default class ClaudeExtension extends Extension {
         } catch (e) {
             console.error(`Claude (AI Workspace): ${e.message}`);
             this._stopHelper();
-            this._setAnswer('Claude could not start. Run AI Workspace update and try again.');
+            this._setAnswer('Claude could not start. Update 4lii OS (Settings › About 4lii OS) and try again.');
         }
     }
 
     _startHelper() {
         const python = GLib.find_program_in_path('python3');
         if (!python || !GLib.file_test(HELPER, GLib.FileTest.EXISTS)) {
-            this._setAnswer('AI Workspace is not installed completely. Run its Setup.sh again.');
+            this._setAnswer('4lii OS is not installed completely. Run its Setup.sh again.');
             return;
         }
         const launcher = new Gio.SubprocessLauncher({

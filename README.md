@@ -1,6 +1,12 @@
-# 🐧 AI Workspace for Zorin OS
+<img src="docs/4lii-os.svg" width="96" alt="The sign of 4lii OS: an open 4">
 
-**AI Workspace** turns your Zorin OS PC into a **Claude-first** computer:
+# 4lii OS
+
+A free desktop with its own look and **Claude built in**. Today it installs on top of **Zorin OS 18**, for your own user, and can be
+undone at any time. It is an independent project, not made or endorsed by Zorin, Ubuntu, GNOME or Anthropic.
+(It was called *AI Workspace* before; the download and the folders keep that name, so updates go on working.)
+
+What it gives you:
 
 - ✨ **Claude is part of the desktop, like Siri**: **hold the Windows key and talk, then let go**: Claude answers.
   It listens for as long as you hold the key, with a wave that moves with your voice; your words appear, then a short
@@ -98,7 +104,7 @@
 - 💬 **Claude app**: Claude in its own window, without tabs or address bar.
 - 🇮🇷 **Persian ready**: Persian keyboard (switch with **Super+Space**) and the Vazirmatn font.
 - 🔄 **Updates itself** every day and after every log-in. Claude Code updates with it.
-- ↩️ **Undo any time**: Settings › 4lii's Taste › **Remove AI Workspace…**
+- ↩️ **Undo any time**: Settings › 4lii's Taste › **Remove 4lii OS…**
 
 It's made for **Zorin OS 18** (it also works on Ubuntu 24.04 and other GNOME desktops).
 It installs for your user only: **no password needed**.
@@ -146,9 +152,9 @@ Click the power icon › **Log Out**, then log in again. This turns on Claude in
 | Change how Claude works | Settings › **4lii's Taste** (or search "Taste") |
 | Chat with Claude | Settings › **Talk**, or **Claude** on the Desktop |
 | Type in Persian | **Super+Space** switches the keyboard |
-| Update now | Settings › 4lii's Taste › **Update AI Workspace** |
+| Update now, version, this computer | Settings › **About 4lii OS** |
 | See versions | in Terminal: `aiw status` |
-| Remove AI Workspace | Settings › 4lii's Taste › **Remove AI Workspace…** |
+| Remove 4lii OS | Settings › 4lii's Taste › **Remove 4lii OS…** |
 
 ## ⚙️ 4lii's Taste
 Open **Settings** and click **4lii's Taste** (you can also search "Taste", right-click Settings, or type `aiw taste`). Changes work at once.
@@ -201,7 +207,7 @@ The front page has a **search**, the main **Claude** switch, three one-tap **mod
 | | Shape of the icons | Rounded / Circle |
 | | Apps match the desktop | the theme's colour, soft tint and round corners in Files, Contacts and the others; they pick it up the next time they open |
 
-Below them: **Welcome tour**, **Test “Hey Claude”**, **Update AI Workspace** and **Remove AI Workspace…**
+Below them: **Welcome tour**, **Test “Hey Claude”**, **Update 4lii OS** and **Remove 4lii OS…**
 
 In a terminal the same: `aiw set wake off`, `aiw set answers detailed` (type `aiw set` to see them all).
 Reminders in a terminal: `aiw remind --in 10m "tea"`, `aiw remind --at "17:30" "call mom"`, `aiw reminders`.

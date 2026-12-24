@@ -395,7 +395,7 @@ class Claude:
     def start(self):
         exe = claude_command()
         if not exe:
-            raise RuntimeError("Claude Code is not installed. Run AI Workspace's Setup.sh again.")
+            raise RuntimeError("Claude Code is not installed. Run 4lii OS's Setup.sh again.")
         os.makedirs(AI, exist_ok=True)
         cmd = [exe, "--output-format", "stream-json", "--verbose", "--input-format", "stream-json",
                "--include-partial-messages", "--permission-prompt-tool", "stdio",
@@ -721,7 +721,7 @@ class Listener:
         self.mode = mode if mode in self.LIMITS else "ask"
         cmd = recorder()
         if not cmd or not voice_files():
-            self._out("error", text="Voice isn't installed. Run AI Workspace's Setup.sh again.")
+            self._out("error", text="Voice isn't installed. Run 4lii OS's Setup.sh again.")
             return
         self.stopping.clear()
         self.discard = False

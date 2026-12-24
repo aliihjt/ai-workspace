@@ -318,7 +318,7 @@ remove_colours() {  # the icon theme from before our app icons, and Claude's sig
     if [[ $now == "'AIWorkspace-"* ]] && [ -s "$DATA/colours/icons-before" ]; then
         gsettings set org.gnome.desktop.interface icon-theme "$(cat "$DATA/colours/icons-before")" 2>/dev/null
     fi
-    rm -rf "$icons"/AIWorkspace-* "$icons/hicolor/scalable/apps/aiworkspace.svg" "${DATA:?}/colours" "${DATA:?}/rainbow"
+    rm -rf "$icons"/AIWorkspace-* "$icons"/hicolor/scalable/apps/aiworkspace{,-4lii}.svg "${DATA:?}/colours" "${DATA:?}/rainbow"
 }
 remove_daylight() {  # the light or dark look from before "Light by day, dark by night" (extension.js)
     local key value
@@ -388,7 +388,7 @@ install_timer() {
     mkdir -p "$UNITS"
     cat >"$UNITS/aiworkspace-update.service" <<EOF
 [Unit]
-Description=Keep AI Workspace and Claude Code up to date
+Description=Keep 4lii OS and Claude Code up to date
 Wants=network-online.target
 After=network-online.target
 
@@ -401,7 +401,7 @@ WantedBy=default.target
 EOF
     cat >"$UNITS/$TIMER" <<EOF
 [Unit]
-Description=Check for AI Workspace updates every day and after log-in
+Description=Check for 4lii OS updates every day and after log-in
 
 [Timer]
 OnCalendar=*-*-* 13:00
@@ -599,7 +599,7 @@ add_reminder() {  # "YYYY-MM-DD HH:MM:SS" text
     printf '%s|%s\n' "$1" "$2" >"$REMINDERS/$id"
     cat >"$UNITS/$id.service" <<EOF
 [Unit]
-Description=AI Workspace reminder
+Description=4lii OS reminder
 
 [Service]
 Type=oneshot
@@ -607,7 +607,7 @@ ExecStart=$APP/aiw notify-reminder $id
 EOF
     cat >"$UNITS/$id.timer" <<EOF
 [Unit]
-Description=AI Workspace reminder at $1
+Description=4lii OS reminder at $1
 
 [Timer]
 OnCalendar=$1
