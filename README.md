@@ -70,6 +70,10 @@ It updates itself every day; Settings › **Updates** shows what is new and can 
 - **Windows:** layouts in halves, thirds and quarters, Alt+Tab with live pictures, Stage Manager and hot corners.
 - **Files and sound:** live captions of what the PC plays, files to phones and PCs over Wi-Fi with LocalSend,
   many files renamed at once, websites as apps.
+- **Games:** Steam from Flathub (Windows games run through Proton), frame rate and heat on the game, a frame limit, pause and
+  sleep, Remote Play, and the state of the graphics driver, all in Settings › Games.
+- **Cloud files and safety:** OneDrive, Google Drive, Dropbox, pCloud, MEGA and Nextcloud as folders in Files; fingerprint
+  and system snapshots (Timeshift) in Settings › Sign-in and backup.
 - **Quick preview:** press Space on a file to see it.
 - **Screenshots:** draw, cut or hide a part right away.
 - **Clipboard history:** the last 30 things you copied.
@@ -183,6 +187,9 @@ Open **Settings › 4lii's Taste**. Start with **Simple**, **Balanced** or **Eve
 | Modes | Work, Movie, Game and Sleep: notifications, sound, light and power together. Everything goes back afterwards. |
 | Volume of each app | The arrow next to the volume slider, while something plays |
 | Captions | Live captions: what the PC plays, as text on the screen. Heard on this PC only, never the microphone. |
+| Game tile | There while a game is open: pause it, pause it and sleep, speed and heat, frame limit |
+| Speed and heat on a game | Frames a second, heat and use, in a corner of the game (Settings › Games) |
+| Frame limit for games | Fewer frames: a cooler, quieter PC |
 | System | Processor, memory, heat and internet speed, and a button to close a heavy app. It looks only while the menu is open. |
 | Window layouts | Move a window and buttons for its place appear; or drag it to the top. When Zorin’s own tiling is on, it does the dragging. |
 | Alt+Tab with pictures | See the windows themselves. W closes the chosen one. |

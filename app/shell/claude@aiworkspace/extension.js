@@ -28,6 +28,7 @@ import {isNight} from './daylight.js';
 import {dropHints, hint} from './hint.js';
 import {Captions} from './captions.js';
 import {HotCorners} from './corners.js';
+import {GameTile} from './gametile.js';
 import {convert, findFiles, findSettings, latinDigits} from './search.js';
 import {SessionRestore} from './session.js';
 import {Stage} from './stage.js';
@@ -1141,6 +1142,7 @@ const PARTS = [
     ['corners', ext => new HotCorners(ext)],
     ['stage', ext => new Stage(ext)],
     ['captions', ext => new Captions(ext)],
+    ['gametile', ext => new GameTile(ext)],
 ];
 const THEME_DIR = GLib.build_filenamev([DATA, 'theme']);
 const THEME_PREVIOUS = GLib.build_filenamev([THEME_DIR, 'previous']);  // SCHEMA KEY VALUE lines, also read by `aiw undo`
@@ -1813,6 +1815,17 @@ export default class ClaudeExtension extends Extension {
         }
     }
 
+    // the numbers on a game and its frame limit: a game that is open follows at once
+    _syncGameNumbers() {
+        this._part_gametile?.sync();
+        try {
+            Gio.Subprocess.new(['python3', '-I', GLib.build_filenamev([DATA, 'app', 'system', 'games.py']), 'hud'],
+                Gio.SubprocessFlags.STDOUT_SILENCE | Gio.SubprocessFlags.STDERR_SILENCE);
+        } catch (e) {
+            console.error(`Claude (AI Workspace): games: ${e.message}`);
+        }
+    }
+
     // Space on a file in Files: our preview (app/preview/preview.js) answers instead of GNOME's
     _syncPreview() {
         const want = this.conf.preview === 'on';
@@ -2385,6 +2398,7 @@ export default class ClaudeExtension extends Extension {
         if (key === 'rainbowapps' || key === 'appicons' || key === 'iconshape') this._syncColours();
         if (key === 'rainbowwork' || key === 'enabled') this._syncWorkGlow();
         if (key === 'files' || key === 'filetools') this._syncFilesScript();
+        if (key === 'fpsshow' || key === 'fpslimit') this._syncGameNumbers();
         if (key === 'history' && value === 'off') this._saveHistory();
         if (key === 'glow' && this._visible) {
             if (value === 'on') this._glow.start();

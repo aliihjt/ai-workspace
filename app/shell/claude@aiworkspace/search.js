@@ -25,6 +25,9 @@ export const PLACES = [
     ['customize', 'Customize', 'document-edit-symbolic', 'change undo'],
     ['memory', 'Memory', 'user-bookmarks-symbolic', 'remember'],
     ['health', 'This PC', 'computer-symbolic', 'health storage disk space startup apps'],
+    ['games', 'Games', 'applications-games-symbolic', 'steam proton windows game fps frame limit graphics card driver nvidia remote play gamepad'],
+    ['cloud', 'Cloud files', 'folder-remote-symbolic', 'onedrive google drive dropbox nextcloud mega pcloud'],
+    ['safety', 'Sign-in and backup', 'dialog-password-symbolic', 'fingerprint face password timeshift snapshot restore go back'],
     ['updates', 'Updates', 'software-update-available-symbolic', 'new version'],
     ['about', 'About 4lii OS', 'help-about-symbolic', 'version processor memory boot logo'],
 ];

@@ -7,6 +7,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 import xml.etree.ElementTree as ET
 
@@ -387,7 +388,8 @@ class DesktopTest(unittest.TestCase):
                                  "center", "snap", "switcher", "osd", "lock", "preview", "theme",
                                  "shots", "appvolume", "sysmon", "modes", "autodark",
                                  "widgets", "langpill", "emoji", "restore", "floating", "splash",
-                                 "corners", "cornertl", "cornertr", "cornerbl", "cornerbr", "stage", "captions", "filetools",
+                                 "corners", "cornertl", "cornertr", "cornerbl", "cornerbr", "stage", "captions", "filetools", "gametile", "fpsshow",
+                         "fpslimit",
                                  "aibuttons", "aicenter", "aiwindows", "aipreview", "ailock",
                                  "aiwriting", "aishots", "aisystem", "aimodes", "ainote", "airestore"})
         for name in names:
@@ -413,7 +415,7 @@ class DesktopTest(unittest.TestCase):
         self.assertIn("this._emitEvent(msg)", ext)
         # only GTK, libadwaita, GLib and the extension's own shared files: nothing to install
         for module in re.findall(r"^import .* from '([^']+)';", home, re.M):
-            self.assertTrue(module.startswith(("gi://", "../shell/claude@aiworkspace/")) or module in ("./about.js", "./updates.js", "./pc.js", "./system.js", "cairo", "system"),
+            self.assertTrue(module.startswith(("gi://", "../shell/claude@aiworkspace/")) or module in ("./about.js", "./updates.js", "./pc.js", "./system.js", "./games.js", "./cloud.js", "./safety.js", "cairo", "system"),
                             module)
         self.assertNotIn("resource:///org/gnome/shell", read("app", "shell", "claude@aiworkspace", "customize.js"))
         setup = read("app", "setup.sh")
@@ -706,6 +708,68 @@ console.log(JSON.stringify([newNames(names, {find: 'IMG_', put: 'Shiraz ', numbe
             self.assertIn("error", run("remove", "../../x"))
             run("remove", made["id"])
             self.assertEqual(run("list"), [])
+
+    def test_games(self):
+        """The numbers on a game and the frame limit; a game's processes stand still and go on, and only those."""
+        with tempfile.TemporaryDirectory() as home:
+            env = {"HOME": home, "PATH": os.environ["PATH"]}
+            conf, hud = os.path.join(home, ".config", "aiworkspace", "settings"), os.path.join(home, ".config", "MangoHud", "MangoHud.conf")
+            os.makedirs(os.path.dirname(conf))
+            os.makedirs(os.path.dirname(hud))
+            def write(path, text):
+                with open(path, "w", encoding="utf-8") as f:
+                    f.write(text)
+            def games(*args):
+                return json.loads(subprocess.run([sys.executable, "-I", os.path.join(ROOT, "app", "system", "games.py"), *args], env=env,
+                                                 capture_output=True, text=True, check=False).stdout)
+            def text():
+                with open(hud, encoding="utf-8") as f:
+                    return f.read()
+            write(hud, "my_own=1\n")
+            write(conf, "fpslimit=60\nfpsshow=off\n")
+            games("hud")
+            self.assertIn("fps_limit=60\nno_display", text())
+            write(conf, "fpslimit=0\nfpsshow=on\n")
+            games("hud")
+            self.assertIn("gpu_temp", text())
+            write(conf, "fpslimit=0\nfpsshow=off\n")
+            games("hud")
+            self.assertEqual(text(), "my_own=1\n")
+
+            state = lambda p: read("/proc", str(p.pid), "stat").rsplit(")", 1)[1].split()[0]
+            sleeper = [sys.executable, "-c", "import time; time.sleep(60)"]
+            with subprocess.Popen(sleeper, env={**env, "SteamGameId": "480"}) as game, \
+                    subprocess.Popen(sleeper, env={**env, "SteamGameId": "480"}) as helper, subprocess.Popen(sleeper, env=env) as other:
+                try:
+                    time.sleep(0.5)
+                    self.assertEqual(sorted(games("pause", str(game.pid))["pids"]), sorted([game.pid, helper.pid]))
+                    time.sleep(0.2)
+                    self.assertEqual([state(game), state(helper)], ["T", "T"])
+                    self.assertNotEqual(state(other), "T")
+                    self.assertEqual(len(games("paused")["pids"]), 2)
+                    games("continue")
+                    self.assertNotEqual(state(game), "T")
+                    self.assertEqual(games("paused")["pids"], [])
+                    self.assertIn("error", games("pause", "1"))
+                finally:
+                    for p in (game, helper, other):
+                        p.kill()
+
+    def test_cloud_files(self):
+        """Only safe addresses, passwords never in a command or in plain words, and a release that is checked."""
+        sys.path.insert(0, os.path.join(ROOT, "app", "system"))
+        import cloud
+        source = read("app", "system", "cloud.py")
+        self.assertIn('rclone("obscure", "-", data=password)', source)
+        self.assertRegex(cloud.SHA256, r"^[0-9a-f]{64}$")
+        self.assertEqual(cloud.unit("Google Drive 2"), "aiw-cloud-google-drive-2.service")
+        with tempfile.TemporaryDirectory() as home:
+            cloud.setup, cloud.CONF, cloud.DATA = lambda: "", os.path.join(home, "rclone.conf"), home
+            cloud.rclone = lambda *a, **k: (0, "hidden", "")
+            for address in ("http://example.org", "ftp://example.org", "https://a b.org", "https://"):
+                self.assertIn("error", cloud.add("webdav", {"user": "a", "password": "b", "address": address}), address)
+            self.assertIn("error", cloud.add("webdav", {"user": "a\nb = c", "password": "b", "address": "https://example.org"}))
+            self.assertEqual(cloud.listed(), [])
 
     def test_captions_cut_at_pauses(self):
         sys.path.insert(0, os.path.join(ROOT, "app", "assistant"))

@@ -17,6 +17,7 @@ export const DEFAULTS = {
     shots: 'on', appvolume: 'on', sysmon: 'on', modes: 'on', autodark: 'off',
     widgets: 'on', langpill: 'on', emoji: 'on', restore: 'on', floating: 'on', splash: 'on',
     corners: 'on', cornertl: 'windows', cornertr: 'none', cornerbl: 'none', cornerbr: 'desktop', stage: 'off', captions: 'on', filetools: 'on',
+    gametile: 'on', fpsshow: 'off', fpslimit: '0',
     aiwriting: 'on', aishots: 'on', aisystem: 'on', aimodes: 'on', ainote: 'on', airestore: 'on',
     aibuttons: 'on', aicenter: 'on', aiwindows: 'on', aipreview: 'on', ailock: 'on',
     holdtime: 'normal', voice: 'auto', answers: 'short', iconshape: 'rounded', hearing: 'accurate', hearlang: 'auto',
@@ -26,6 +27,7 @@ export const DEFAULTS = {
 const CORNER = [['none', 'Nothing'], ['windows', 'All windows'], ['desktop', 'Show the desktop'], ['menu', 'The menu'], ['claude', 'Claude'], ['lock', 'Lock the screen']];
 
 export const CHOICES = {
+    fpslimit: [['0', 'No limit'], ...['30', '40', '60', '75', '90', '120', '144', '165'].map(n => [n, `${n} frames a second`])],
     cornertl: CORNER, cornertr: CORNER, cornerbl: CORNER, cornerbr: CORNER,
     holdtime: [['short', 'Short'], ['normal', 'Normal'], ['long', 'Long']],
     voice: [['auto', 'Automatic'], ['fa', 'Persian'], ['en', 'English']],
@@ -122,6 +124,9 @@ export const PAGES = [
             ['modes', 'Modes', 'Work, Movie, Game and Sleep: notifications, sound, light and power together. Everything goes back afterwards.'],
             ['appvolume', 'Volume of each app', 'The arrow next to the volume slider, while something plays'],
             ['captions', 'Captions', 'Live captions: what the PC plays, as text on the screen. Heard on this PC only, never the microphone.'],
+            ['gametile', 'Game tile', 'There while a game is open: pause it, pause it and sleep, speed and heat, frame limit'],
+            ['fpsshow', 'Speed and heat on a game', 'Frames a second, heat and use, in a corner of the game (Settings › Games)'],
+            ['fpslimit', 'Frame limit for games', 'Fewer frames: a cooler, quieter PC'],
             ['sysmon', 'System', 'Processor, memory, heat and internet speed, and a button to close a heavy app. It looks only while the menu is open.'],
         ]},
         {title: 'Windows and files', rows: [
