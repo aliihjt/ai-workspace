@@ -31,12 +31,13 @@ export class EmojiPicker {
         this._ext = ext;
     }
 
-    toggle() {
+    // at: where the cursor is ({x, top, bottom}); without it, in the middle
+    toggle(at = null) {
         if (this._popup) this._popup.close();
-        else this.show();
+        else this.show(at);
     }
 
-    show() {
+    show(at) {
         this._groups ??= readJson(EMOJI) ?? [];
         const recent = (readJson(RECENT) ?? []).filter(e => typeof e === 'string');
         const popup = this._popup = new Popup('aiw-emoji', () => {
@@ -117,7 +118,15 @@ export class EmojiPicker {
             return Clutter.EVENT_STOP;
         });
         this._ext.trackRainbow(card);
-        popup.place();
+        if (at) {
+            const m = Main.layoutManager.monitors.find(({x, y, width, height}) => at.x >= x && at.x < x + width && at.top >= y && at.top < y + height) ??
+                Main.layoutManager.primaryMonitor;
+            const [, w] = card.get_preferred_width(-1), [, h] = card.get_preferred_height(-1);
+            const under = at.bottom + 12 + h <= m.y + m.height;
+            popup.place(Math.max(m.x + 8, Math.min(at.x - 40, m.x + m.width - w - 8)), under ? at.bottom + 12 : Math.max(m.y + 40, at.top - h - 12));
+        } else {
+            popup.place();
+        }
         entry.grab_key_focus();
     }
 

@@ -612,7 +612,7 @@ class HomeWindow {
     // ---- Tools: what Claude can do anywhere on the desktop, each with its shortcut
     _toolsPage() {
         const page = new Adw.PreferencesPage();
-        const group = new Adw.PreferencesGroup({title: 'Tools', description: 'Click one to use it. The buttons in the dock do the same.'});
+        const group = new Adw.PreferencesGroup({title: 'Tools', description: 'Click one to use it. They are also in the dock, and appear by themselves where you type, select text or move a window.'});
         const action = (name, away) => () => {
             if (away) this.window.minimize();  // out of the way: the tool is about what is behind this window
             if (!call('Action', new GLib.Variant('(s)', [name]))) {
@@ -621,24 +621,23 @@ class HomeWindow {
                 this.window.present();
             }
         };
-        for (const [title, subtitle, icon, keys, run_] of [
+        for (const [title, subtitle, icon, run_] of [
             ['Pick a place for a window', 'Halves, thirds, quarters: choose where the window behind this one goes', 'view-dual-symbolic',
-                'Windows + Z', action('snap', true)],
+                action('snap', true)],
             ['Ask about part of the screen', 'Draw a box around anything and ask Claude about it', 'zoom-fit-best-symbolic',
-                'Windows + Shift + S', action('area', true)],
+                action('area', true)],
             ['Clipboard history', 'The last things you copied; pick one to paste it', 'edit-paste-symbolic',
-                'Windows + V', action('clipboard', true)],
+                action('clipboard', true)],
             ['Voice typing', 'Speak, and your words are typed in the window behind this one', 'audio-input-microphone-symbolic',
-                'Windows + H', action('dictate', true)],
-            ['Emoji', 'Pick one and it is typed in the window behind this one', 'face-smile-symbolic', 'Windows + .', action('emoji', true)],
+                action('dictate', true)],
+            ['Emoji', 'Pick one and it is typed in the window behind this one', 'face-smile-symbolic', action('emoji', true)],
             ['What did I miss?', 'Claude sums up the notifications waiting for you', 'preferences-system-notifications-symbolic',
-                '', () => this._ask('What did I miss?')],
-            ['Reminders', 'See the reminders you set, or ask for a new one', 'alarm-symbolic', '',
+                () => this._ask('What did I miss?')],
+            ['Reminders', 'See the reminders you set, or ask for a new one', 'alarm-symbolic',
                 () => this._ask('What reminders do I have?')],
         ]) {
             const row = new Adw.ActionRow({title, subtitle, activatable: !!run_});
             row.add_prefix(new Gtk.Image({icon_name: icon}));
-            if (keys) row.add_suffix(label(keys, ['aiw-small'], {wrap: false}));
             if (run_) {
                 row.add_suffix(new Gtk.Image({icon_name: 'go-next-symbolic'}));
                 row.connect('activated', run_);

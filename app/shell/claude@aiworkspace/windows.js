@@ -40,7 +40,7 @@ function placeOn(monitor, zone) {
     return {x: x1, y: y1, width: x2 - x1, height: y2 - y1};
 }
 
-function snapWindow(win, monitor, zone) {
+export function snapWindow(win, monitor, zone) {
     if (!win?.get_compositor_private()) return;
     if (win.minimized) win.unminimize();
     if (win.get_maximized?.() || win.is_maximized?.()) win.unmaximize(Meta.MaximizeFlags?.BOTH);

@@ -27,6 +27,7 @@ import {isNight} from './daylight.js';
 import {dropHints, hint} from './hint.js';
 import {SessionRestore} from './session.js';
 import {Shots} from './shots.js';
+import {FloatingButtons} from './floating.js';
 import {EmojiPicker, LanguagePill} from './typing.js';
 import {DesktopWidgets} from './widgets.js';
 import {LINE_FILE, LINE_NEW_S, ask, lockLine} from './ai.js';
@@ -1185,6 +1186,7 @@ const PARTS = [
     ['langpill', ext => new LanguagePill(ext)],
     ['emoji', ext => new EmojiPicker(ext)],
     ['restore', () => new SessionRestore()],
+    ['floating', ext => new FloatingButtons(ext)],
     ['modes', ext => new Modes(ext)],
 ];
 const THEME_DIR = GLib.build_filenamev([DATA, 'theme']);
@@ -1333,7 +1335,7 @@ export default class ClaudeExtension extends Extension {
                 () => this._part_snap?.arrange(), 'Claude places your open windows side by side'],
             [on, 'area', 'Ask about the screen', 'zoom-fit-best-symbolic',
                 () => this.askAboutArea(), 'Draw a box around anything and ask Claude about it'],
-            [on && this._dictation && this._hasVoice(), 'dictate', 'Voice typing', 'audio-input-microphone-symbolic',
+            [this.canDictate(), 'dictate', 'Voice typing', 'audio-input-microphone-symbolic',
                 () => this.toggleDictation(), 'Speak, and your words are typed where the cursor is'],
             [this._clip, 'clipboard', 'Clipboard', 'edit-paste-symbolic',
                 () => this.showClipboard(), 'What you copied: click one to paste it, or ask Claude about it'],
@@ -1348,6 +1350,8 @@ export default class ClaudeExtension extends Extension {
     }
 
     // may this part of the desktop ask Claude? (4lii's Taste › Claude › Inside the desktop)
+    canDictate() { return this.conf.enabled === 'on' && !!this._dictation && this._hasVoice(); }
+
     canAI(key) {
         return this.conf.enabled === 'on' && this.conf[key] === 'on';
     }

@@ -114,6 +114,11 @@
   $DATA/session-restoring left behind = the last try crashed, so not again); AI Home › This PC (home.js _pcPage + pc.js):
   Health, Storage (app/system/storage.py, `aiw storage`: own files only, never follows links), Startup apps (autostart
   overrides, no sudo). pasteText: never go on inside St.Clipboard.get_text's callback (it crashed the shell).
+- Floating buttons (owner's wish, 2026-12-24: "no shortcut method; floating buttons that appear when needed, in the whole
+  system"): floating.js (`floating`), one pill (FloatingButtons._show(kind, buttons, place)) for typing (caret from
+  Main.inputMethod and IBusManager), selected text (PRIMARY) and a moved window. New features get a button there, where they
+  are needed; no text on the screen names a shortcut (they still work). Apps that do not tell the desktop where the
+  cursor is (some Electron apps) get only the selection and window ones.
 - 4lii's Taste (owner's wish: redesigned): a front page (search, Claude switch, mode cards, categories) and a page per
   category (PAGES in taste.js: claude, voice, privacy, desktop, look); each setting is in exactly one category.
 - One light (owner's report: glows out of sync): `Light` in extension.js is the only moving colour in the shell: one

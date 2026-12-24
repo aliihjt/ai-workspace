@@ -343,7 +343,7 @@ class DesktopTest(unittest.TestCase):
                                  "maccc", "clipboard", "dictation", "live", "notifications",
                                  "center", "snap", "switcher", "osd", "lock", "preview", "theme",
                                  "shots", "appvolume", "sysmon", "modes", "autodark",
-                                 "widgets", "langpill", "emoji", "restore",
+                                 "widgets", "langpill", "emoji", "restore", "floating",
                                  "aibuttons", "aicenter", "aiwindows", "aipreview", "ailock"})
         for name in names:
             self.assertIn(name, aiw)
@@ -489,6 +489,14 @@ class DesktopTest(unittest.TestCase):
         self.assertGreater(len(words), 1800)
         self.assertIn("خنده", words["😀"])
         self.assertIn("grinning", words["😀"])
+
+    def test_floating_buttons(self):
+        """Owner's wish: buttons that come where they are needed; no shortcuts on the screen; never at a password."""
+        ext = os.path.join("app", "shell", "claude@aiworkspace")
+        for text in (read(ext, "taste.js"), read("app", "home", "home.js")):
+            self.assertNotRegex(text, r"Windows ?\+ ?(Z|V|H|\.|Shift)")
+        purposes = re.search(r"PURPOSES = new Set\(\[([\d, ]+)\]", read(ext, "floating.js")).group(1)
+        self.assertFalse({2, 3, 4, 5, 6, 8, 9, 10} & {int(p) for p in purposes.split(",")})
 
     def test_one_light(self):
         """Every glow takes its colour from the one Light, and a menu that lays itself out again keeps its edge."""
