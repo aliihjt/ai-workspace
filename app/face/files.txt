@@ -1,0 +1,5 @@
+af2e009260583b29091e6fede41198bbdf1639f3674d4d466bbb110117a1a354 gaze.deb https://github.com/GunduLabs/gaze/releases/download/v0.7.0/gaze_0.7.0-1.ubuntu24.04_amd64.deb
+fc667a09b9ee7c14133b6c6dde2a43f8f749596566d8aa1bfa62be5576eed12c gaze-gui.deb https://github.com/GunduLabs/gaze/releases/download/v0.7.0/gaze-gui_0.7.0-1.ubuntu24.04_amd64.deb
+593b4c61b8b416dc1362ce6de75f04599835d3aed98df018bdfad2ddf0b4d240 gaze-gnome-extension.deb https://github.com/GunduLabs/gaze/releases/download/v0.7.0/gaze-gnome-extension_0.7.0-1.ubuntu24.04_amd64.deb
+57d31b56b6ffa911c8a73cfc1707c73cab76efe7f13b675a05223bf42de47c72 faces.zip https://github.com/deepinsight/insightface/releases/download/v0.7/buffalo_sc.zip
+d7b3cd9ba8a7ceb13baa8c4720902e27ca3112eff52f926c08804af6b6eecc7b minifasnet_v2.onnx https://huggingface.co/garciafido/minifasnet-v2-anti-spoofing-onnx/resolve/main/minifasnet_v2.onnx

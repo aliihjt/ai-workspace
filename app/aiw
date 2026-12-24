@@ -180,7 +180,73 @@ case "$cmd" in
                 done < <(tweak_ids)
                 [ $found = 1 ] || echo 'No changes yet.'
                 ;;
-            undo)
+            face)
+        # sign in with your face (Gaze): needs the password, so it runs only when you start it (app/face/face.sh says what it does)
+        case "${1:-status}" in
+            on | off | login)
+                if [ -n "${CLAUDECODE:-}" ]; then  # Claude Code sets this in its commands
+                    echo 'Only the person at the PC may start this: Settings › Sign-in and backup › Face.'
+                    exit 1
+                fi
+                case "$*" in
+                    on)
+                        echo 'This lets your face open the lock screen. Good to know first:'
+                        echo '  - Your password keeps working, everywhere. Only it installs apps and changes the system.'
+                        echo '  - A face is easier to trick than a password. A good photo of you may open the PC, above all with a normal'
+                        echo '    camera. With an infrared camera (Windows Hello) it is much safer.'
+                        echo '  - It downloads about 45 MB. Your face never leaves this PC.'
+                        echo 'It needs your password. Undo it any time with:  aiw face off'
+                        ;;
+                    off) echo 'This takes the face program off this PC and deletes what it knows of your face. It needs your password.' ;;
+                    'login on')
+                        echo 'This lets your face open the log-in screen too, right after the PC starts.'
+                        echo 'First lock the PC and see that your face opens it. After a log-in with the face, the PC may ask for your password'
+                        echo 'once more, to open your saved passwords (Wi-Fi, browser). It needs your password.'
+                        ;;
+                    'login off') echo 'The log-in screen asks for your password again. The lock screen still knows your face. It needs your password.' ;;
+                    *) echo 'Usage: aiw face on | off | login on | login off | status'; exit 1 ;;
+                esac
+                if [ $wait_flag = 1 ]; then
+                    read -rp 'Go on? (y/N) ' a
+                    if [[ $a != [yY]* ]]; then exit 0; fi
+                fi
+                if [ "$1" = on ]; then
+                    if get_face_files; then
+                        sudo bash "$APP/face/face.sh" on "$DATA/face" && face_in_desktop
+                    else
+                        echo 'The download did not work, so nothing was changed. Check the internet and try again.'
+                        false
+                    fi
+                    result=$?
+                    rm -rf "${DATA:?}/face"
+                    if [ $result = 0 ]; then
+                        echo
+                        echo 'Two steps are left:'
+                        echo '  1. Settings › Sign-in and backup › Your face: teach it your face.'
+                        echo '  2. Log out and in once, then lock the PC and look at the camera.'
+                    fi
+                else
+                    sudo bash "$APP/face/face.sh" "$@"
+                    result=$?
+                    if [ "$1" = off ] && [ $result = 0 ]; then face_out_of_desktop; fi
+                fi
+                pause
+                exit $result
+                ;;
+            window)  # from Settings: in a terminal window of its own
+                shift
+                for t in gnome-terminal kgx ptyxis; do
+                    if command -v "$t" >/dev/null; then
+                        exec "$t" --title='Sign in with your face' -- "$LOCALBIN/aiw" face --wait "$@"
+                    fi
+                done
+                exec x-terminal-emulator -e "$LOCALBIN/aiw" face --wait "$@"
+                ;;
+            status) if face_on_pc; then echo 'Face: on'; else echo 'Face: off'; fi ;;
+            *) echo 'Usage: aiw face on | off | login on | login off | status' ;;
+        esac
+        ;;
+    undo)
                 if [ "${2:-}" = all ]; then
                     while read -r id; do [ -n "$id" ] && tweak_undo "$id"; done < <(tweak_ids)
                 else
@@ -482,6 +548,12 @@ json.dump(modes, open(sys.argv[1], "w"), ensure_ascii=False)' "$DATA/modes.json"
             sudo bash "$APP/boot/boot.sh" off ||
                 echo "They are still on. To put them back later:  sudo bash $APP/boot/boot.sh off"
         fi
+        if face_on_pc; then
+            echo 'Signing in with your face is taken off too. This needs your password.'
+            if sudo bash "$APP/face/face.sh" off; then face_out_of_desktop; else
+                echo "It is still on. To take it off later:  sudo bash $APP/face/face.sh off"
+            fi
+        fi
         systemctl --user disable --now "$TIMER" aiworkspace-update.service >/dev/null 2>&1
         rm -f "$UNITS/$TIMER" "$UNITS/aiworkspace-update.service"
         systemctl --user daemon-reload 2>/dev/null
@@ -530,6 +602,7 @@ json.dump(modes, open(sys.argv[1], "w"), ensure_ascii=False)' "$DATA/modes.json"
         cat <<'EOF'
 aiw status      which version you have, Claude Code's version, daily updates on or off
 aiw boot        the sign of 4lii OS on the boot and log-in screen (on, off; needs your password)
+aiw face        sign in with your face (on, off, login on, login off; needs your password)
 aiw update      get the newest 4lii OS and Claude Code now (update check: only look; update auto on|off)
 aiw show        open Claude in the desktop (same as holding the Windows key)
 aiw ask         ask Claude in this terminal
