@@ -254,7 +254,7 @@ export class TasteSettings {
         // the Mac look, the dock and the top bar work whether Claude is on or off
         const own = ['enabled', 'maclook', 'macdock', 'theme', 'rainbowapps', 'appicons', 'center', 'snap', 'switcher', 'preview', 'osd', 'lock',
             'widgets', 'floating', 'emoji', 'langpill', 'modes', 'appvolume', 'sysmon', 'restore', 'shots', 'clipboard',
-            'autodark', 'splash', 'iconshape', 'corners', 'cornertl', 'cornertr', 'cornerbl', 'cornerbr', 'stage'];
+            'autodark', 'splash', 'iconshape', 'corners', 'cornertl', 'cornertr', 'cornerbl', 'cornerbr', 'stage', 'captions', 'filetools'];
         for (const [key, rows] of Object.entries(this._rows)) {
             for (const row of rows) {
                 if (key === 'theme' && row.model.get_n_items() !== CHOICES.theme.length)  // Claude made one, or one is gone

@@ -647,13 +647,13 @@ def recorder():
     return None
 
 
-def transcribe(path, hearing="accurate", language="auto"):
+def transcribe(path, hearing="accurate", language="auto", task="transcribe"):
     files = voice_files(hearing)
     if not files:
         return ""
     env = voice_env()
     cmd = [files["bin"], "--whisper-encoder=" + files["encoder"], "--whisper-decoder=" + files["decoder"],
-           "--tokens=" + files["tokens"], "--whisper-task=transcribe"]
+           "--tokens=" + files["tokens"], "--whisper-task=" + task]
     if language in ("fa", "en"):
         cmd.append("--whisper-language=" + language)
     cmd += ["--num-threads=" + str(max(1, min(4, os.cpu_count() or 2))), path]

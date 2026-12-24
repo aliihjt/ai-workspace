@@ -26,6 +26,7 @@ import {AppVolume, Modes, SystemMonitor} from './controls.js';
 import {accentOf, appCss, logo, macCss, onPane, shellCss} from './colours.js';
 import {isNight} from './daylight.js';
 import {dropHints, hint} from './hint.js';
+import {Captions} from './captions.js';
 import {HotCorners} from './corners.js';
 import {convert, findFiles, findSettings, latinDigits} from './search.js';
 import {SessionRestore} from './session.js';
@@ -110,8 +111,8 @@ const MAC_CSS = GLib.build_filenamev([DATA, 'mac', 'gtk4', 'aiworkspace.css']); 
 const ICONS_BASE = GLib.build_filenamev([COLOURS_DIR, 'icons-before']);  // the icon theme under ours
 const OUR_ICONS = /^AIWorkspace-/;
 const HOME_DESKTOP = GLib.build_filenamev([GLib.get_user_data_dir(), 'applications', 'aiworkspace-home.desktop']);
-const NAUTILUS_SCRIPT = GLib.build_filenamev([GLib.get_user_data_dir(), 'nautilus', 'scripts', 'Ask Claude']);
-const NAUTILUS_SOURCE = GLib.build_filenamev([DATA, 'app', 'nautilus', 'Ask Claude']);
+const NAUTILUS_SCRIPTS = GLib.build_filenamev([GLib.get_user_data_dir(), 'nautilus', 'scripts']);
+const NAUTILUS_SOURCES = GLib.build_filenamev([DATA, 'app', 'nautilus']);
 
 // the Mac look: a dark macOS-style theme for apps and the Mac cursor (files from Setup, step "Mac look")
 const MAC_DIR = GLib.build_filenamev([DATA, 'mac']);
@@ -1139,6 +1140,7 @@ const PARTS = [
     ['modes', ext => new Modes(ext)],
     ['corners', ext => new HotCorners(ext)],
     ['stage', ext => new Stage(ext)],
+    ['captions', ext => new Captions(ext)],
 ];
 const THEME_DIR = GLib.build_filenamev([DATA, 'theme']);
 const THEME_PREVIOUS = GLib.build_filenamev([THEME_DIR, 'previous']);  // SCHEMA KEY VALUE lines, also read by `aiw undo`
@@ -2011,6 +2013,7 @@ export default class ClaudeExtension extends Extension {
             dictate: () => this.toggleDictation(),
             snap: () => this._part_snap?.pick(),
             note: () => this._part_widgets?.newNote(),
+            captions: () => this._part_captions?.toggle(),
             stage: () => this.setSetting('stage', this.conf.stage === 'on' ? 'off' : 'on'),
             arrange: () => this._part_snap?.arrange(),
             weather: () => this._part_center?.refreshWeather(),
@@ -2381,7 +2384,7 @@ export default class ClaudeExtension extends Extension {
         if (key === 'rainbowmenus' && value === 'off') this._edges?.clear();
         if (key === 'rainbowapps' || key === 'appicons' || key === 'iconshape') this._syncColours();
         if (key === 'rainbowwork' || key === 'enabled') this._syncWorkGlow();
-        if (key === 'files') this._syncFilesScript();
+        if (key === 'files' || key === 'filetools') this._syncFilesScript();
         if (key === 'history' && value === 'off') this._saveHistory();
         if (key === 'glow' && this._visible) {
             if (value === 'on') this._glow.start();
@@ -2437,17 +2440,20 @@ export default class ClaudeExtension extends Extension {
     }
 
     _syncFilesScript() {
-        // Files › right-click › Scripts › Ask Claude
-        const link = Gio.File.new_for_path(NAUTILUS_SCRIPT);
-        try {
-            link.delete(null);
-        } catch {}
-        if (this.conf.files !== 'on' || !GLib.file_test(NAUTILUS_SOURCE, GLib.FileTest.EXISTS)) return;
-        try {
-            GLib.mkdir_with_parents(GLib.path_get_dirname(NAUTILUS_SCRIPT), 0o755);
-            link.make_symbolic_link(NAUTILUS_SOURCE, null);
-        } catch (e) {
-            console.error(`Claude (AI Workspace): Files script: ${e.message}`);
+        // Files › right-click › Scripts
+        for (const [key, name] of [['files', 'Ask Claude'], ['filetools', 'Rename files'], ['filetools', 'Send to a phone or PC']]) {
+            const source = GLib.build_filenamev([NAUTILUS_SOURCES, name]), path = GLib.build_filenamev([NAUTILUS_SCRIPTS, name]);
+            const link = Gio.File.new_for_path(path);
+            try {
+                if (GLib.file_test(path, GLib.FileTest.IS_SYMLINK)) link.delete(null);  // a file of the person's own stays
+            } catch {}
+            if (this.conf[key] !== 'on' || !GLib.file_test(source, GLib.FileTest.EXISTS)) continue;
+            try {
+                GLib.mkdir_with_parents(NAUTILUS_SCRIPTS, 0o755);
+                link.make_symbolic_link(source, null);
+            } catch (e) {
+                console.error(`Claude (AI Workspace): Files script: ${e.message}`);
+            }
         }
     }
 

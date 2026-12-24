@@ -1,0 +1,4 @@
+#!/bin/bash
+# Files › right-click › Scripts › Rename files: many files at once, with a preview.
+mapfile -t paths <<<"${NAUTILUS_SCRIPT_SELECTED_FILE_PATHS%$'\n'}"
+exec "$HOME/.local/bin/aiw" rename "${paths[@]}"
