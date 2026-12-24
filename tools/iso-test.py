@@ -49,6 +49,7 @@ autoinstall:
       echo "CHECK extension $(as gnome-extensions info claude@aiworkspace | tr '\\n' ' ')"
       echo "CHECK dock $(as gnome-extensions info ubuntu-dock@ubuntu.com | grep -i state)"
       echo "CHECK boot $(update-alternatives --query default.plymouth | grep Value) $(lsinitramfs /boot/initrd.img | grep -c themes/4lii/)"
+      echo "CHECK upgrade offer $(grep Prompt /etc/update-manager/release-upgrades)"
       echo "CHECK problems $(grep -a 'had problems' $d/setup-log.txt)"
       as journalctl --user -b -u 4lii-first-login.service --no-pager | tail -5 | sed 's/^/CHECK log /'
       journalctl -b --no-pager | grep -a "JS ERROR\\|Claude (AI" | head -8 | sed 's/^/CHECK js /'
@@ -161,7 +162,7 @@ def main():
         os.unlink(f)
     text = "\n".join(checks)
     good = "CHECK end" in text and "missing" not in text and "not hers: 0" in text and re.search(r"extension .*State: (ACTIVE|ENABLED)", text) \
-        and re.search(r"boot .*4lii.plymouth [1-9]", text)
+        and re.search(r"boot .*4lii.plymouth [1-9]", text) and "Prompt=never" in text
     sys.exit(0 if good else "Something is not right on the installed PC.")
 
 

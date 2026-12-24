@@ -481,6 +481,7 @@ class DesktopTest(unittest.TestCase):
         self.assertNotRegex(make, r"/dev/(?!null)|\bdd |mkfs|mount ")
         self.assertIn("setup.sh", read("app", "iso", "first-login.sh"))
         self.assertIn("ExecStart=/opt/4lii-os/app/iso/first-login.sh", read("app", "iso", "first-login.service"))
+        self.assertIn("Prompt=never", make)  # a newer Ubuntu has a newer GNOME, which the desktop is not made for
         build = read(".github", "workflows", "build.yml")
         self.assertNotIn("path: test.iso", build)  # the ISO itself is not shared
         self.assertNotRegex(build, r"upload[^\n]*\.iso")

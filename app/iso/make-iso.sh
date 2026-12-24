@@ -106,6 +106,9 @@ EOF
 ln -s /usr/share/plymouth/themes/4lii/4lii.plymouth "$root/etc/alternatives/default.plymouth"
 cp "$SRC/assets/4lii-login.svg" "$root/usr/share/4lii-os/login.svg"
 printf "[org/gnome/login-screen]\nlogo='/usr/share/4lii-os/login.svg'\n" >"$root/usr/share/gdm/dconf/95-4lii-os"
+# no "Upgrade to a newer Ubuntu" window: 4lii OS is made for this one's GNOME
+mkdir -p "$root/etc/update-manager"
+printf '[DEFAULT]\nPrompt=never\n' >"$root/etc/update-manager/release-upgrades"
 rm -f "$iso/$LAYER.squashfs"
 mksquashfs "$root" "$iso/$LAYER.squashfs" -all-root -comp zstd -no-xattrs -quiet -no-progress >>"$WORK/log"
 echo "    $(du -h "$iso/$LAYER.squashfs" | cut -f1)"

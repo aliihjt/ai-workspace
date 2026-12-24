@@ -59,14 +59,23 @@ export class MacDock {
         this._ids.push([tracker, tracker.connect('notify::focus-app', () => this._syncDots())]);
         this._ids.push([Main.overview, Main.overview.connect('showing', () => this._outer.hide())]);
         this._ids.push([Main.overview, Main.overview.connect('hidden', () => this._outer.show())]);
+        // like Zorin and Ubuntu's own dock: log-in opens the desktop, not GNOME's overview. On a slow disk the
+        // overview may have started to open before the extensions were read (without 'showing'): close it then
+        const desktop = () => {
+            if (Main.overview.visible) Main.overview.hide();
+            else this._outer?.show();
+        };
         if (Main.overview.visible) this._outer.hide();
-        // like Zorin and Ubuntu's own dock: log-in opens the desktop, not GNOME's overview
-        if (Main.layoutManager._startingUp && Main.sessionMode.hasOverview) {
+        if (Main.layoutManager._startingUp) {
+            const had = Main.sessionMode.hasOverview;
             Main.sessionMode.hasOverview = false;
             const id = Main.layoutManager.connect('startup-complete', () => {
                 Main.layoutManager.disconnect(id);
-                Main.sessionMode.hasOverview = true;
+                if (had) Main.sessionMode.hasOverview = true;
+                if (this._outer) desktop();
             });
+        } else {
+            desktop();
         }
         this._ids.push([Main.layoutManager, Main.layoutManager.connect('monitors-changed', () => this._queuePlace())]);
         // the size is only right once the dock's style has loaded: place it again then
