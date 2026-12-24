@@ -19,7 +19,7 @@
 - 🪟 **Modern glass look**: Claude's panel, the smart menu and the dock are see-through
   glass with big rounded corners, like the newest macOS.
 - 🔍 **Smart menu**: a short tap of the Windows key opens a new menu: search apps and files, a calculator, your pinned and
-  suggested apps, recent files, and **Ask Claude** (questions go straight to Claude). Zorin's own menu stays on its taskbar button.
+  suggested apps, recent files, and **Ask Claude** (questions go straight to Claude), and **All apps** from A to Z. The dock's **Apps** button opens the same menu. Zorin's own menu stays on its taskbar button.
 - 🖥️ **Mac dock**: your apps in a floating dock at the bottom that zooms under the pointer, with Claude and the Trash. Right-click an app to keep it there or remove it. Zorin's taskbar steps aside while the dock is on.
 - 🌑 **Mac look**: a dark macOS-style theme for your apps and the Mac cursor ([WhiteSur](https://github.com/vinceliuice/WhiteSur-gtk-theme) by Vince Liu).
 - 🙂 **Friendly**: Claude's panel has bigger text, example questions to tap, and a help line; short tips show the first time you use something.

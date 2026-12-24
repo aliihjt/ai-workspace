@@ -26,7 +26,7 @@
   background EdgeGlow while Claude works with the panel closed; the accent colour as a moving rainbow (shell: inline styles
   on checked tiles/switches/sliders while menus are open; apps: $DATA/rainbow/gtk.css imported from ~/.config/gtk-{3,4}.0).
   The Windows key: the extension owns "overlay-key" (others' handlers blocked); a long hold opens Claude on release
-  (only when GNOME reports overlay-key, so Windows+E etc. never open it); a tap opens the SmartMenu, or is re-emitted
+  (only when GNOME reports overlay-key, so Windows+E etc. never open it); a tap opens the SmartMenu (the dock's Apps button opens the same one: openAppsMenu), or is re-emitted
   to Zorin's menu when the smart menu is off. Also: MacBar (top bar like macOS; own bar when Zorin's taskbar is at the
   bottom), AiIndicator ("AI" in the top bar), the welcome tour ($DATA/welcome-done), and Claude's freedom
   (access=smart|ask|full; full = --permission-mode bypassPermissions).

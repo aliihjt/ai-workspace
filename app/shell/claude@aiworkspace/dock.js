@@ -105,7 +105,7 @@ export class MacDock {
             .filter(app => !favorites.some(f => f.get_id() === app.get_id()));
 
         this._add(this._special('Apps', new Gio.ThemedIcon({name: 'view-app-grid-symbolic'}),
-            () => Main.overview.showApps(), 'aiw-dock-apps'));
+            () => this._ext.openAppsMenu(), 'aiw-dock-apps'));
         favorites.forEach(app => this._add(this._appItem(app, true)));
         if (running.length) {
             this._box.add_child(new St.Widget({style_class: 'aiw-dock-separator', y_align: Clutter.ActorAlign.CENTER}));
