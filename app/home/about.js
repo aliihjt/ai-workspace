@@ -69,8 +69,8 @@ function link(title, subtitle, icon, clicked) {
     return row;
 }
 
-// run(argv, done): home.js; update: starts the update in the background
-export function aboutPage(run, update) {
+// run(argv, done): home.js; updates: opens Settings › Updates
+export function aboutPage(run, updates) {
     const page = new Adw.PreferencesPage();
     const top = new Adw.PreferencesGroup();
     const head = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, spacing: 6, margin_top: 10, margin_bottom: 6});
@@ -109,10 +109,7 @@ export function aboutPage(run, update) {
     page.add(pc);
 
     const more = new Adw.PreferencesGroup();
-    more.add(link('Update now', 'It also updates by itself every day', 'view-refresh-symbolic', row => {
-        update();
-        row.subtitle = 'Updating in the background…';
-    }));
+    more.add(link('Updates', 'New versions, and what is new in them', 'go-next-symbolic', updates));
     more.add(link('Website', 'Pictures, what it can do, and how to install it', 'adw-external-link-symbolic',
         () => Gio.AppInfo.launch_default_for_uri(SITE, null)));
     more.add(link('Source code', 'Everything it is made of, on GitHub', 'adw-external-link-symbolic',

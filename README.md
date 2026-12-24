@@ -37,7 +37,7 @@ It takes about 20 minutes and downloads about 1.2 GB, most of it for voice. It n
 **3. Log out and log in again.** A short welcome helps you sign in to Claude and test your microphone.<br>
 ✅ Done when you **hold the Windows key**, say *"open the Downloads folder"*, and it opens.
 
-It updates itself every day. The download is called AI-Workspace, the first name of the project.
+It updates itself every day; Settings › **Updates** shows what is new and can turn that off. The download is called AI-Workspace, the first name of the project.
 
 **Changed your mind?** Settings › 4lii's Taste › **Remove 4lii OS…** Your old wallpaper, icons and shortcuts come back, and your files stay where they are.
 
@@ -107,7 +107,7 @@ The weather comes from Open-Meteo (or wttr.in), which gets only the place you se
 | Pick an emoji | **Windows+.**, or the smiley in the dock |
 | Switch to the Persian keyboard | **Windows+Space** |
 | Change the look | Settings › **Themes** |
-| Update now, or see the version | Settings › **About 4lii OS** |
+| Update, or see what is new | Settings › **Updates** |
 | Put the 4lii sign on the boot and log-in screen | Settings › **About 4lii OS** › When the PC starts. The only part that needs your password; click again to undo. |
 
 ## 🧰 Settings
@@ -214,7 +214,7 @@ Open **Settings › 4lii's Taste**. Start with **Simple**, **Balanced** or **Eve
 | Command | What it does |
 |---|---|
 | `aiw status` | versions, and what is on |
-| `aiw update` | get the newest version now |
+| `aiw update` | get the newest version now; `aiw update check` only looks, `aiw update auto off` stops the daily update |
 | `aiw set` | all settings; for example `aiw set wake off` |
 | `aiw health` | check this PC (it only looks) |
 | `aiw remind --in 10m "tea"` | a reminder; `--at "17:30"` works too, and `aiw reminders` lists them |

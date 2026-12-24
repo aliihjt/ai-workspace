@@ -35,6 +35,32 @@ case "$cmd" in
         ;;
     update)
         mkdir -p "$DATA"
+        case "${1:-}" in
+            check)  # is there a newer version? (Settings › Updates reads latest.txt: the version, then what is new)
+                rm -f "$DATA/latest.txt"
+                if has_curl; then curl -fsSL --max-time 30 -A 'AIWorkspace-setup' -o "$DATA/latest.txt" "$LATEST"
+                else wget -q --timeout=30 --tries=1 -U 'AIWorkspace-setup' -O "$DATA/latest.txt" "$LATEST"; fi ||
+                    { rm -f "$DATA/latest.txt"; echo 'Could not look for a new version.'; exit 1; }
+                have=$(cat "$APP/version.txt" 2>/dev/null)
+                latest=$(head -n 1 "$DATA/latest.txt")
+                if [ "$have" = "$latest" ]; then echo "4lii OS is up to date: $have"
+                else echo "A new version is ready: $latest (you have ${have:-a local copy})"; fi
+                exit 0
+                ;;
+            auto)
+                case "${2:-}" in
+                    on) rm -f "$AUTO_OFF"; install_timer; echo 'Automatic updates: on' ;;
+                    off)
+                        touch "$AUTO_OFF"
+                        systemctl --user disable --now "$TIMER" >/dev/null 2>&1
+                        systemctl --user disable aiworkspace-update.service >/dev/null 2>&1
+                        echo 'Automatic updates: off'
+                        ;;
+                    *) echo 'Usage: aiw update auto on|off'; exit 1 ;;
+                esac
+                exit 0
+                ;;
+        esac
         take_lock now || { echo '4lii OS is already being set up or updated.'; pause; exit 0; }
         {
             echo "== $(date '+%F %T')"
@@ -447,7 +473,7 @@ json.dump(modes, open(sys.argv[1], "w"), ensure_ascii=False)' "$DATA/modes.json"
         cat <<'EOF'
 aiw status      which version you have, Claude Code's version, daily updates on or off
 aiw boot        the sign of 4lii OS on the boot and log-in screen (on, off; needs your password)
-aiw update      get the newest 4lii OS and Claude Code now
+aiw update      get the newest 4lii OS and Claude Code now (update check: only look; update auto on|off)
 aiw show        open Claude in the desktop (same as holding the Windows key)
 aiw ask         ask Claude in this terminal
 aiw claude      open Claude in its own window

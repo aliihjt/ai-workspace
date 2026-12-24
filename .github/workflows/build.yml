@@ -181,6 +181,7 @@ jobs:
       - name: Make AI-Workspace.tar.gz
         run: |
           echo "$(date -u +%Y-%m-%d) ($(git rev-parse --short HEAD))" > app/version.txt
+          { cat app/version.txt app/news.txt; } > latest.txt
           mkdir AI-Workspace
           cp -a Setup.sh app README.md AI-Workspace/
           rm -rf AI-Workspace/app/assistant/__pycache__
@@ -195,4 +196,6 @@ jobs:
             `cd ~/Downloads && wget -O AI-Workspace.tar.gz https://github.com/aliihjt/ai-workspace/releases/download/linux-latest/AI-Workspace.tar.gz && tar -xzf AI-Workspace.tar.gz && bash AI-Workspace/Setup.sh`
             Installed PCs update themselves from here every day. Built from ${{ github.sha }}.
           make_latest: true
-          files: AI-Workspace.tar.gz
+          files: |
+            AI-Workspace.tar.gz
+            latest.txt

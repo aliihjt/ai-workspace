@@ -129,7 +129,8 @@ install_mac_look || problems+=('Mac look')
 
 step '8/8  Daily updates'
 if install_timer; then
-    ok '4lii OS checks for updates every day and after every log-in'
+    if [ -e "$AUTO_OFF" ]; then ok 'Automatic updates are off, as you chose'
+    else ok '4lii OS checks for updates every day and after every log-in'; fi
 else
     problems+=('daily updates')
     warn 'Could not turn on the daily update (systemd user timer).'

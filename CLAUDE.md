@@ -143,6 +143,10 @@
   "Settings" (home.js; `aiw home settings`), with sections Claude / This desktop / System. app/home/system.js has the computer's own
   settings as rows (gsettings, NetworkManager, rfkill); what is too special opens GNOME's own panel ("More"). GNOME's Settings is
   hidden by an override of org.gnome.Settings.desktop (`aiw undo` removes it). On the screen never write "AI Home".
+- Updates (owner's wish, 2026-12-24): Settings › Updates (app/home/updates.js) over `aiw update`, `update check`, `update auto on|off`
+  ($DATA/auto-update-off, kept by setup). The release has latest.txt = version line + app/news.txt: with each change people will notice, add a
+  line in simple English at the top of news.txt (today's date as heading; keep about 8 lines). The owner wants an ISO with 4lii OS in it: PCs from
+  the ISO update the same way; the base system updates from its own servers.
 - Steady screen (owner's report: random visual glitches; stability first): no Shell.BlurEffect (square on GNOME 46,
   flickers on NVIDIA); EdgeLayer places its edges on the stage's before-update (never a repeating later: that redraws nonstop), just above the menu (not above all),
   repaints only when something changed, drops a menu's edge and accents as soon as it starts closing, and forgets
