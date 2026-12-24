@@ -1,7 +1,7 @@
 {
   "uuid": "claude@aiworkspace",
   "name": "Claude",
-  "description": "Hold the Windows key to talk to Claude, like Siri. Part of AI Workspace.",
+  "description": "Hold the Windows key to talk to Claude, like Siri. Part of 4lii OS.",
   "shell-version": ["46", "47", "48", "49"],
   "session-modes": ["user", "unlock-dialog"],
   "url": "https://github.com/aliihjt/ai-workspace",

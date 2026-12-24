@@ -1,5 +1,5 @@
 #!/bin/bash
-# AI Workspace command. In a terminal:  aiw <command>   (the app menu entries use it too)
+# 4lii OS command. In a terminal:  aiw <command>   (the app menu entries use it too)
 HERE="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
 # shellcheck source=app/common.sh
 . "$HERE/common.sh"
@@ -15,7 +15,7 @@ pause() {
 
 case "$cmd" in
     status)
-        if [ -f "$APP/version.txt" ]; then echo "AI Workspace $(cat "$APP/version.txt")"; else echo 'AI Workspace (local copy)'; fi
+        if [ -f "$APP/version.txt" ]; then echo "4lii OS $(cat "$APP/version.txt")"; else echo '4lii OS (local copy)'; fi
         if [ -x "$BIN/claude" ]; then echo "Claude Code $("$BIN/claude" --version 2>/dev/null)"; else echo 'Claude Code: not installed'; fi
         if [ "$(systemctl --user is-enabled "$TIMER" 2>/dev/null)" = enabled ]; then echo 'Daily updates: on'; else echo 'Daily updates: off'; fi
         if b=$(app_browser); then echo "Claude app: window ($b)"
@@ -35,16 +35,16 @@ case "$cmd" in
         ;;
     update)
         mkdir -p "$DATA"
-        take_lock now || { echo 'AI Workspace is already being set up or updated.'; pause; exit 0; }
+        take_lock now || { echo '4lii OS is already being set up or updated.'; pause; exit 0; }
         {
             echo "== $(date '+%F %T')"
             tgz="$DATA/update.tar.gz"
             tmp="$DATA/update"
             if download "$RELEASE_TGZ" "$tgz" && rm -rf "$tmp" && mkdir -p "$tmp" &&
                 tar -xzf "$tgz" -C "$tmp" && install_app_from "$tmp/AI-Workspace/app"; then
-                ok 'AI Workspace is up to date'
+                ok '4lii OS is up to date'
             else
-                warn 'Could not get the newest AI Workspace.'
+                warn 'Could not get the newest 4lii OS.'
             fi
             rm -rf "$tgz" "$tmp"
             # the new version's setup adds anything new (it skips what is already there) and updates Claude Code
@@ -156,7 +156,7 @@ case "$cmd" in
         ;;
     home)
         # Settings: this computer and Claude in one app.  aiw home [PAGE [TAB]]
-        # pages: talk chats memory tools customize account themes taste health network display sound notify power mouse keyboard time access privacy more
+        # pages: talk chats memory tools customize account themes taste health network display sound notify power mouse keyboard time access privacy more about
         exec gjs -m "$APP/home/home.js" "$@"
         ;;
     preview-service)
@@ -351,7 +351,7 @@ json.dump(modes, open(sys.argv[1], "w"), ensure_ascii=False)' "$DATA/modes.json"
         ;;
     undo)
         if [ $wait_flag = 1 ]; then
-            read -rp 'Remove AI Workspace from this PC? (y/N) ' a
+            read -rp 'Remove 4lii OS from this PC? (y/N) ' a
             if [[ $a != [yY]* ]]; then exit 0; fi
         fi
         systemctl --user disable --now "$TIMER" aiworkspace-update.service >/dev/null 2>&1
@@ -387,7 +387,7 @@ json.dump(modes, open(sys.argv[1], "w"), ensure_ascii=False)' "$DATA/modes.json"
         rm -f "$LOCALBIN/aiw" "$LOCALBIN/claude"
         if [ -e "$LOCALBIN/claude.before-aiw" ]; then mv "$LOCALBIN/claude.before-aiw" "$LOCALBIN/claude"; fi
         if [ -f "$HOME/.bashrc" ]; then sed -i "/$MARK\$/d" "$HOME/.bashrc"; fi
-        echo "AI Workspace is removed (Claude leaves the desktop at the next log-in)."
+        echo "4lii OS is removed (Claude leaves the desktop at the next log-in)."
         echo "Kept: your AI folder, Claude Code and voice in $DATA, the Persian keyboard and Vazirmatn."
         echo "To delete the rest too:  rm -rf $DATA"
         pause
@@ -395,7 +395,7 @@ json.dump(modes, open(sys.argv[1], "w"), ensure_ascii=False)' "$DATA/modes.json"
     *)
         cat <<'EOF'
 aiw status      which version you have, Claude Code's version, daily updates on or off
-aiw update      get the newest AI Workspace and Claude Code now
+aiw update      get the newest 4lii OS and Claude Code now
 aiw show        open Claude in the desktop (same as holding the Windows key)
 aiw ask         ask Claude in this terminal
 aiw claude      open Claude in its own window
@@ -410,7 +410,7 @@ aiw mode work|movie|game|sleep|off   many things at once, and back again      ai
 aiw storage     what fills the disk; aiw storage clean trash|thumbnails|browsers|downloads|tools  clears it
 aiw set KEY VALUE   change a 4lii's Taste setting (aiw set with nothing after it lists them)
 aiw remind --in 10m "text"  |  --at "17:30" "text"  |  --cancel ID      aiw reminders   list them
-aiw undo        remove AI Workspace from this PC (keeps your AI folder)
+aiw undo        remove 4lii OS from this PC (keeps your AI folder)
 EOF
         ;;
 esac

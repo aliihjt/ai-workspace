@@ -92,7 +92,7 @@ export const SYSTEM = [
         open: [['applications', 'Apps', 'What each app may do, and which one opens your files'], ['printers', 'Printers', ''],
             ['online-accounts', 'Online accounts', 'Mail, calendar and files in the cloud'], ['sharing', 'Sharing', 'Files and media with other devices'],
             ['system users', 'Your account and password', 'Picture, password, other people on this PC'], ['multitasking', 'Windows and workspaces', ''],
-            ['search', 'Search', 'What the search looks in'], ['color', 'Screen colour profiles', ''], ['system about', 'About this computer', 'Name, processor, memory, version']]},
+            ['search', 'Search', 'What the search looks in'], ['color', 'Screen colour profiles', '']]},
 ];
 
 const schemas = {};

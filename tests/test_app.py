@@ -409,7 +409,7 @@ class DesktopTest(unittest.TestCase):
         self.assertIn("this._emitEvent(msg)", ext)
         # only GTK, libadwaita, GLib and the extension's own shared files: nothing to install
         for module in re.findall(r"^import .* from '([^']+)';", home, re.M):
-            self.assertTrue(module.startswith(("gi://", "../shell/claude@aiworkspace/")) or module in ("./pc.js", "./system.js", "cairo", "system"),
+            self.assertTrue(module.startswith(("gi://", "../shell/claude@aiworkspace/")) or module in ("./about.js", "./pc.js", "./system.js", "cairo", "system"),
                             module)
         self.assertNotIn("resource:///org/gnome/shell", read("app", "shell", "claude@aiworkspace", "customize.js"))
         setup = read("app", "setup.sh")
@@ -430,6 +430,25 @@ class DesktopTest(unittest.TestCase):
         self.assertRegex(setup, r'write_desktop "\$APPS/org\.gnome\.Settings\.desktop"[^\n]*\\\n[^\n]*"\$hidden"')
         self.assertIn("org.gnome.Settings.desktop", aiw)  # `aiw undo` brings it back
         self.assertNotIn("'AI Home'", ext + setup)
+
+    def test_brand(self):
+        """The name on the screen is 4lii OS; the old one stays only where updates and undo look for it."""
+        inside = re.compile(r"console\.(error|log)|^\s*(//|#|/\*)|AI Workspace (colours|rainbow|Mac look)|Context from|MARK|/\* AI Workspace|Comment=")
+        for folder, _dirs, files in os.walk(os.path.join(ROOT, "app")):
+            for f in files:
+                if f.endswith((".js", ".py", ".sh", ".json")) or f == "aiw":
+                    path = os.path.relpath(os.path.join(folder, f), ROOT)
+                    for line in read(*path.split(os.sep)).splitlines():
+                        if "AI Workspace" in line:
+                            self.assertRegex(line, inside, path)
+        for f in ("4lii.svg", "4lii-symbolic.svg"):  # icon loaders colour only fills
+            self.assertNotIn("stroke=", read("app", "assets", f))
+        for colour in ("#565d6e", "#2b2f3a", 'rx="26"'):
+            self.assertIn(colour, read("app", "assets", "4lii.svg"))
+        ext = read("app", "shell", "claude@aiworkspace", "extension.js")
+        self.assertIn("openHome('about')", ext)
+        self.assertIn("'about', `About ${OS_NAME}`", read("app", "home", "home.js"))
+        self.assertIn("aiworkspace{,-4lii}.svg", read("app", "common.sh"))  # `aiw undo`
 
     def test_one_place(self):
         """One app in the app menu (Settings); the other entries are hidden, those of older versions are removed."""

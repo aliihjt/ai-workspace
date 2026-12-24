@@ -7,7 +7,7 @@ SRC="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
 . "$SRC/common.sh"
 
 if [ "$(id -u)" = 0 ]; then
-    echo 'Run Setup.sh without sudo: AI Workspace installs for your own user.'
+    echo 'Run Setup.sh without sudo: 4lii OS installs for your own user.'
     exit 1
 fi
 mkdir -p "$DATA"
@@ -15,9 +15,9 @@ take_lock wait
 exec > >(tee "$DATA/setup-log.txt") 2>&1
 problems=()
 
-printf '\033[1mAI Workspace: setup. About 10 minutes, needs internet.\033[0m\n'
+printf '\033[1m4lii OS: setup. About 10 minutes, needs internet.\033[0m\n'
 
-step '1/8  Copy AI Workspace to this PC'
+step '1/8  Copy 4lii OS to this PC'
 if [ "$SRC" != "$APP" ]; then
     install_app_from "$SRC" || problems+=('copy')
 fi
@@ -81,7 +81,7 @@ write_desktop "$APPS/aiworkspace-claude.desktop" 'Claude' 'Chat with Claude' "$L
     "$hidden"$'\nStartupWMClass=AIWorkspaceClaude'
 write_desktop "$APPS/aiworkspace-shots.desktop" 'Screenshot' 'Draw on a screenshot' "$LOCALBIN/aiw shot %f" \
     applets-screenshooter false "$hidden"$'\nStartupWMClass=org.aiworkspace.Shots'
-write_desktop "$APPS/aiworkspace-undo.desktop" 'Undo AI Workspace' 'Remove AI Workspace from this PC' \
+write_desktop "$APPS/aiworkspace-undo.desktop" 'Undo 4lii OS' 'Remove 4lii OS from this PC' \
     "$LOCALBIN/aiw undo --wait" "$icon" true "$hidden"
 # GNOME's own Settings leaves the app menu; its button in the top-right menu opens ours too (aiw undo brings it back)
 if command -v gnome-control-center >/dev/null; then
@@ -129,7 +129,7 @@ install_mac_look || problems+=('Mac look')
 
 step '8/8  Daily updates'
 if install_timer; then
-    ok 'AI Workspace checks for updates every day and after every log-in'
+    ok '4lii OS checks for updates every day and after every log-in'
 else
     problems+=('daily updates')
     warn 'Could not turn on the daily update (systemd user timer).'

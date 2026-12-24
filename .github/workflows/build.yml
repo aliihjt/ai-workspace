@@ -1,4 +1,4 @@
-name: AI Workspace for Zorin OS
+name: 4lii OS for Zorin OS
 
 # Fast publishing for now (the owner's choice, while many options are being added): every push gets the quick check
 # (about a minute), and pushes to main publish AI-Workspace.tar.gz right after it.
@@ -177,7 +177,7 @@ jobs:
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: linux-latest
-          name: AI Workspace for Zorin OS (newest)
+          name: 4lii OS for Zorin OS (newest)
           body: |
             In Terminal (Ctrl+Alt+T) paste:
             `cd ~/Downloads && wget -O AI-Workspace.tar.gz https://github.com/aliihjt/ai-workspace/releases/download/linux-latest/AI-Workspace.tar.gz && tar -xzf AI-Workspace.tar.gz && bash AI-Workspace/Setup.sh`

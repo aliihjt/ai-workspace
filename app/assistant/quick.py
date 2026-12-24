@@ -48,7 +48,7 @@ def claude(system, prompt, schema=None, model="haiku", read_in=None, timeout=60,
     global child
     exe = claude_command()
     if not exe:
-        raise Failed("Claude Code is not installed. Run AI Workspace's Setup.sh again.")
+        raise Failed("Claude Code is not installed. Run 4lii OS's Setup.sh again.")
     base = [exe, "-p", "--output-format", "json", "--no-session-persistence", "--strict-mcp-config",
             "--setting-sources", "", "--disable-slash-commands", "--tools", "Read" if read_in else "",
             "--system-prompt", system]

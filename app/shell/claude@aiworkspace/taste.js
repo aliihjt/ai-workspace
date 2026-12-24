@@ -181,7 +181,7 @@ export function currentPreset(conf) {
 export const ACTIONS = [
     ['tour', 'Welcome tour', 'Show me around again'],
     ['waketest', 'Test “Hey Claude”', 'Checks the microphone and shows what Claude hears'],
-    ['update', 'Update AI Workspace', 'Get the newest version now'],
+    ['update', 'Update 4lii OS', 'Get the newest version now'],
 ];
 
 // "Customize your OS how you want": ideas to tap (each one is asked like a typed request)
