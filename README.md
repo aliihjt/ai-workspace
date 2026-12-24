@@ -7,7 +7,7 @@
   answer. Tap **⌨** (or just start typing) to type instead. Shortcuts like Windows+E never open Claude by mistake.
 - 🗣️ **Live conversation**: after Claude answers out loud, it listens again by itself, so you can just talk back,
   like a real conversation. Stay quiet for a few seconds, or say **"thanks"** (or «مرسی»), and it stops; "thanks" also
-  closes the panel. Turn it off in 4lii's Taste › Claude › Voice › **Live conversation**.
+  closes the panel. Turn it off in 4lii's Taste › Voice › **Live conversation**.
 - 🔔 **What did I miss?**: ask it out loud, or open it in AI Home › **Tools** (it also shows in the smart menu when something is waiting).
   Claude sums up the notifications waiting for you, the important ones first. When 3 or more came while you were away
   (screen locked or Focus on), a notification offers the summary. Claude only reads them when you ask; turn it off in
@@ -16,6 +16,16 @@
   first** with a glowing orb: tap it (or press Space) and talk. It also has **Chats** (the same conversation as the
   Windows-key panel), **Memory** (what Claude remembers, and the shared memory of your AIs), **Customize your OS**,
   **Tools** (part of the screen, clipboard, voice typing, reminders), **PC Health**, **4lii's Taste** (all settings) and your **Claude account** (opens the official Claude app for Linux when it's installed, or claude.ai).
+- 🔔 **Notification center**: click the clock for the weather, the battery, the Persian date, and your notifications
+  grouped by app ("2 more", **Clear group**). Set the city in 4lii's Taste › Desktop › **Weather**.
+- 🪟 **Window layouts**: press **Windows+Z** (or drag a window to the top of the screen) and pick its place: halves, thirds
+  or quarters. If Zorin's own window tiling is on, it keeps doing the dragging. **Alt+Tab** shows the windows themselves.
+- 👀 **Quick preview**: press **Space** on a file in Files to see it: pictures, videos, music, PDF, text, folders.
+  Arrows go to the next file, Enter opens it, Space or Esc closes it.
+- 🎨 **Themes**: AI Home › **Themes**: one click changes the wallpaper, the colours and the icons (Aurora, Ocean, Sunset,
+  Rainy night, Rose, Forest, Bright day). **Your own** brings back what you had.
+- 🔒 **Lock screen**: your wallpaper clear, a big clock, the weather and the battery. Claude is fully stopped while it's locked.
+- 🔊 **Volume and brightness**: small pop-ups above the dock with the percentage.
 - 🪟 **Modern glass look**: Claude's panel, the smart menu and the dock are see-through
   glass with big rounded corners, like the newest macOS.
 - 🔍 **Smart menu**: a short tap of the Windows key opens a new menu: search apps and files, a calculator, your pinned and
@@ -106,49 +116,57 @@ Click the power icon › **Log Out**, then log in again. This turns on Claude in
 | Remove AI Workspace | AI Home › 4lii's Taste › **Remove AI Workspace…** |
 
 ## ⚙️ 4lii's Taste
-Open **AI Home** and click **4lii's Taste** (you can also search "Taste", right-click AI Home, or type `aiw taste`). It looks like GNOME's own Settings, with four tabs: **Simple** (start here), **Claude** (calling Claude, voice), **Privacy** (what Claude can use) and **Look** (Mac style, rainbow, top bar). Changes work at once.
+Open **AI Home** and click **4lii's Taste** (you can also search "Taste", right-click AI Home, or type `aiw taste`). Changes work at once.
 
-**Simple** has three one-tap choices: **Simple** (the basics; Claude asks before every change), **Balanced** (recommended) and **Everything** (every feature on). Below them are the options people change most. The other tabs have every option:
+The front page has a **search**, the main **Claude** switch, three one-tap **modes** and the categories:
+**Simple** (the basics; Claude asks before every change), **Balanced** (recommended) and **Everything** (every feature on).
 
-The options are in five groups that fold open:
-
-| Group | Option | What it does |
+| Category | Option | What it does |
 |---|---|---|
-| **Calling Claude** | Hold the Windows key | hold the key to call Claude |
+| **Claude** | Hold to talk | hold the Windows key to call Claude |
 | | Hold time | Short / Normal / Long |
 | | Wake word | call Claude with your voice (the microphone listens on your PC; GNOME shows a mic icon) |
 | | Say | the word that calls Claude: **Hey Claude** / **Claude** / **Computer** / **Jarvis** |
 | | Sensitivity | **Easy** (wakes even when said quietly, sometimes by mistake) / **Normal** / **Strict** (only when it's clear) |
-| | Search from the menu | "Ask Claude: …" in the search results |
-| | Right-click a file | Files › right-click › Scripts › Ask Claude |
+| | Search | "Ask Claude: …" in the search results |
+| | Files | Files › right-click › Scripts › Ask Claude |
+| | Answers | Short / Detailed |
+| | Keep history | keep the last 30 questions and answers between log-ins |
+| | Control Center | Ask Claude and AI Home in the top-right menu, rounder tiles; off: GNOME's menu as before |
+| | Top bar | the rainbow sparkle and "AI" next to the clock |
 | **Voice** | Listen when it opens | voice first: opens with the wave, listening (⌨ to type); off: opens with the text box |
 | | Hearing | Accurate (best for Persian) / Fast |
 | | I speak | Automatic / Persian / English (telling it helps it hear you) |
 | | Talk back | Claude reads its answers aloud when you spoke to it |
 | | Claude's voice | Automatic (follows the answer's language) / Persian / English |
-| **What Claude can use** | See the screen | Claude may look at the screen as it was when you called it |
+| | Voice typing | Windows+H: speak, and your words are typed where the cursor is (Windows+H no longer minimizes a window while it's on) |
+| **Privacy** | The screen | Claude may look at the screen as it was when you called it |
 | | Selected text | the text you had selected goes with your question (a ✂ chip shows it; ✕ removes it) |
 | | Remember me | Claude keeps your preferences and facts in `~/AI/memory.md` |
 | | Shared memory (AI Bridge) | Claude reads the memory your AIs share and saves new facts there (needs the AI Bridge connector in your Claude account and Claude Code signed in with that account) |
 | | Claude's freedom | **Smart**: everyday things, your files, Flathub apps without asking · **Ask first** · **Full access**: never asks (disks and sudo still blocked) |
-| | Answers | Short / Detailed |
-| **Rainbow** | Glowing edges on the panel | the coloured glow around the screen while the panel is open |
+| | Notifications | "What did I miss?": Claude may read the notifications waiting for you when you ask |
+| **Desktop** | Widgets and grouped notifications | weather, battery and the Persian date in the clock menu; notifications by app |
+| | Volume and brightness | small pop-ups above the dock |
+| | Lock screen | clear wallpaper, big clock, weather, battery; off: GNOME's own |
+| | Window layouts | Windows+Z, or drag a window to the top |
+| | Alt+Tab with pictures | live pictures of the windows; W closes one |
+| | Quick preview | Space on a file in Files |
+| | Clipboard history | Windows+V: the last 30 things you copied (Windows+M still opens notifications) |
+| | Dock at the bottom | the Mac dock; off brings Zorin's taskbar back |
+| | Top bar like macOS | the 4lii menu, the app name in bold and the clock at the top |
+| | Smart menu (tap the Windows key) | the new menu; off: a tap opens Zorin's menu as before |
+| | Weather city | the city of the weather widget (only its name is sent, to Open-Meteo or wttr.in) |
+| **Look** | Theme | wallpaper, colours and icons together |
+| | Mac look | a dark macOS-style theme for apps and the Mac cursor; off puts your old look back |
+| | Edges of Claude's panel | the coloured glow around the screen while the panel is open |
 | | Menus and notifications | a moving rainbow edge on the system menu, top-bar menus, Zorin's menu and notifications |
 | | Screen edges while Claude works | a soft glow while Claude works with the panel closed, or a reminder rings |
 | | Buttons, switches and sliders | the accent colour becomes a moving rainbow in the system menus and Claude's panel |
 | | In apps too | a still rainbow in apps (Settings, Files…), so apps never flicker; apps pick it up the next time they open |
 | | Motion | Gentle (always, slow) / Lively / Only when Claude works |
-| **Tools** | Clipboard history | Windows+V: the last 30 things you copied (Windows+M still opens notifications) |
-| | Voice typing | Windows+H: speak, and your words are typed where the cursor is (Windows+H no longer minimizes a window while it's on) |
-| **Mac style** | Mac look | a dark macOS-style theme for apps and the Mac cursor; off puts your old look back |
-| | Dock at the bottom | the Mac dock; off brings Zorin's taskbar back |
-| | Top bar like macOS | the 4lii menu, the app name in bold and the clock at the top |
-| | Claude in the Control Center | Ask Claude and AI Home in the top-right menu, rounder tiles; off: GNOME's menu as before |
-| **Look and panel** | Show AI in the top bar | the rainbow sparkle and "AI" next to the clock |
-| | Smart menu (tap the Windows key) | the new menu; off: a tap opens Zorin's menu as before |
-| | Keep history | keep the last 30 questions and answers between log-ins |
 
-And five buttons: **Welcome tour**, **New conversation**, **Clear history**, **Forget what Claude remembers**, **Update AI Workspace**.
+Below them: **Welcome tour**, **Test “Hey Claude”**, **Update AI Workspace** and **Remove AI Workspace…**
 
 In a terminal the same: `aiw set wake off`, `aiw set answers detailed` (type `aiw set` to see them all).
 Reminders in a terminal: `aiw remind --in 10m "tea"`, `aiw remind --at "17:30" "call mom"`, `aiw reminders`.
@@ -158,7 +176,7 @@ Reminders in a terminal: `aiw remind --in 10m "tea"`, `aiw remind --at "17:30" "
 |---|---|
 | Setup says something "had problems" | Check the internet, then run `bash ~/Downloads/AI-Workspace/Setup.sh` again. It only redoes what's missing. |
 | `aiw` or `claude`: "command not found" | Close Terminal and open it again (or log out and in once). |
-| I want Zorin's taskbar back | 4lii's Taste › Look › turn off **Dock at the bottom**. |
+| I want Zorin's taskbar back | 4lii's Taste › Desktop › turn off **Dock at the bottom**. |
 | I want my old look back | 4lii's Taste › Look › turn off **Mac look**. |
 | Holding the Windows key does nothing | Log out and in once after Setup. Still nothing: open the **Extensions** app and turn on **Claude**. |
 | A reminder didn't come | `aiw reminders` lists them. They need you to be logged in; a missed one shows after you log in. |

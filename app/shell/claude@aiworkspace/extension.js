@@ -24,6 +24,11 @@ import {CHOICES, PRESETS, readSettings, validValue, writeSettings} from './taste
 import {MacDock} from './dock.js';
 import {AreaPicker, ClipboardHistory, ControlCenter, forgetKeyboard} from './extras.js';
 import {Dictation} from './dictation.js';
+import {NotificationCenter} from './center.js';
+import {LockLook} from './lock.js';
+import {OsdStyle} from './osd.js';
+import {Snap, Switcher} from './windows.js';
+import {findTheme, installed, rgbOf, wallpaper} from './themes.js';
 
 const HOLD_MS = 550;          // how long the Windows key must be held ("normal" in 4lii's Taste)
 const HOLD_TIMES = {short: 350, normal: HOLD_MS, long: 900};
@@ -330,7 +335,15 @@ class EdgeGlow extends St.Widget {
 // ------------------------------------------------------------------ rainbow edges on menus and notifications
 
 // a colour from the rainbow: t = 0..1 goes once around the colour wheel
+// with a theme chosen the colours move through the theme's own colours instead of the whole rainbow
+let PALETTE = null;
+
 function rainbowAt(t, sat = 0.68, val = 0.96) {
+    if (PALETTE) {
+        const p = ((t % 1) + 1) % 1 * PALETTE.length, i = Math.floor(p) % PALETTE.length;
+        const a = PALETTE[i], b = PALETTE[(i + 1) % PALETTE.length], part = p - Math.floor(p);
+        return `#${a.map((x, n) => Math.round((x + (b[n] - x) * part) * 255).toString(16).padStart(2, '0')).join('')}`;
+    }
     const h = ((t % 1) + 1) % 1 * 6;
     const i = Math.floor(h);
     const f = h - i;
@@ -344,8 +357,8 @@ function rainbowAt(t, sat = 0.68, val = 0.96) {
 // Imported from ~/.config/gtk-3.0/gtk.css and ~/.config/gtk-4.0/gtk.css; apps pick it up when they start.
 const GTK_CSS = GLib.build_filenamev([DATA, 'rainbow', 'gtk.css']);
 const GTK_MARK = "/* AI Workspace rainbow, 4lii's Taste */";
-function gtkRainbowCss() {
-    const colours = '#ff5c56, #ffad38, #4cd06a, #38a8ff, #8f6bff, #ff5cc4, #ff5c56';
+function gtkRainbowCss(own) {
+    const colours = own ? [...own, own[0]].join(', ') : '#ff5c56, #ffad38, #4cd06a, #38a8ff, #8f6bff, #ff5cc4, #ff5c56';
     // still, not moving: a moving accent makes every open app redraw itself all the time (flicker, on NVIDIA especially)
     return `${GTK_MARK}
 switch:checked, check:checked, radio:checked, checkbutton check:checked, radiobutton radio:checked,
@@ -512,9 +525,10 @@ class RainbowLayer {
         const off = this._phase * len;
         for (const [width, alpha] of [[14, 0.07], [8, 0.16], [4, 0.38], [1.6, 0.95]]) {
             const g = new Cairo.LinearGradient(-off, -off, 2 * len - off, 2 * len - off);
-            const n = RAINBOW.length * 2;
+            const colours = PALETTE ?? RAINBOW;
+            const n = colours.length * 2;
             for (let i = 0; i <= n; i++) {
-                const [cr_, cg, cb] = RAINBOW[i % RAINBOW.length];
+                const [cr_, cg, cb] = colours[i % colours.length];
                 g.addColorStopRGBA(i / n, cr_, cg, cb, alpha);
             }
             path();
@@ -1145,8 +1159,54 @@ class AiIndicator extends PanelMenu.Button {
 
 // ------------------------------------------------------------------ the extension
 
+// parts of the desktop that work without Claude: [setting, what it makes]
+const PARTS = [
+    ['center', ext => new NotificationCenter(ext)],
+    ['osd', ext => new OsdStyle(ext)],
+    ['snap', ext => new Snap(ext)],
+    ['switcher', ext => new Switcher(ext)],
+];
+const THEME_DIR = GLib.build_filenamev([DATA, 'theme']);
+const THEME_PREVIOUS = GLib.build_filenamev([THEME_DIR, 'previous']);  // SCHEMA KEY VALUE lines, also read by `aiw undo`
+const THEME_APPLIED = GLib.build_filenamev([THEME_DIR, 'applied']);
+const BACKGROUND = 'org.gnome.desktop.background', INTERFACE = 'org.gnome.desktop.interface';
+// Space in Files asks this D-Bus name for a preview; a service file of the user goes before the system's
+const PREVIEW_SERVICE = GLib.build_filenamev([GLib.get_user_data_dir(), 'dbus-1', 'services',
+    'org.gnome.NautilusPreviewer.service']);
+
 export default class ClaudeExtension extends Extension {
+    // The extension also runs on the lock screen, but only for how it looks (lock.js): when the screen locks,
+    // everything of Claude stops (no microphone, no shortcuts, nothing on D-Bus), and starts again after unlocking.
     enable() {
+        this._modeId = Main.sessionMode.connect('updated', () => this._syncMode());
+        this._syncMode();
+    }
+
+    disable() {
+        Main.sessionMode.disconnect(this._modeId);
+        this._modeId = 0;
+        this._lock?.destroy();
+        this._lock = null;
+        if (this._enabled) this._stop();
+    }
+
+    _syncMode() {
+        const locked = Main.sessionMode.currentMode === 'unlock-dialog';
+        if (locked && this._enabled) this._stop();
+        if (!locked) {
+            this._lock?.destroy();
+            this._lock = null;
+            if (!this._enabled) this._start();
+        } else if (!this._lock && readSettings().lock === 'on') {
+            try {
+                this._lock = new LockLook();
+            } catch (e) {  // unlocking must always work: GNOME's own lock screen then
+                console.error(`AI Workspace: lock screen: ${e.message}`);
+            }
+        }
+    }
+
+    _start() {
         this._superSince = 0;
         this._blocked = false;
         this._visible = false;
@@ -1201,6 +1261,9 @@ export default class ClaudeExtension extends Extension {
         this._syncFilesScript();
         this._loadHistory();
         this._syncMacLook();
+        this._syncTheme();
+        for (const [key] of PARTS) this._syncPart(key);
+        this._syncPreview();
         this._syncDock();
         this._syncClipboard();
         this._syncControlCenter();
@@ -1210,6 +1273,8 @@ export default class ClaudeExtension extends Extension {
         Main.wm.addKeybinding('clipboard-history', this._keys, Meta.KeyBindingFlags.NONE, modes,
             () => this.showClipboard());
         Main.wm.addKeybinding('ask-area', this._keys, Meta.KeyBindingFlags.NONE, modes, () => this.askAboutArea());
+        // Windows+Z: pick a place for the window in front
+        Main.wm.addKeybinding('snap-window', this._keys, Meta.KeyBindingFlags.NONE, modes, () => this._part_snap?.pick());
         // Windows+H: voice typing
         this._dictation = new Dictation(this);
         this._syncDictation();
@@ -1322,12 +1387,12 @@ export default class ClaudeExtension extends Extension {
 
     _syncAppsRainbow() {
         const on = this.conf.enabled === 'on' && this.conf.rainbowapps === 'on';
-        const mac = this.conf.maclook === 'on' && !!userDir('themes', MAC_THEME) &&
+        const mac = this.conf.maclook === 'on' && findTheme(this.conf.theme).scheme !== 'light' && !!userDir('themes', MAC_THEME) &&
             GLib.file_test(MAC_GTK4, GLib.FileTest.EXISTS);
         try {
             if (on) {
                 GLib.mkdir_with_parents(GLib.path_get_dirname(GTK_CSS), 0o755);
-                GLib.file_set_contents(GTK_CSS, gtkRainbowCss());
+                GLib.file_set_contents(GTK_CSS, gtkRainbowCss(findTheme(this.conf.theme).colors));
             }
             for (const version of ['gtk-3.0', 'gtk-4.0']) {
                 const path = GLib.build_filenamev([GLib.get_user_config_dir(), version, 'gtk.css']);
@@ -1592,6 +1657,116 @@ export default class ClaudeExtension extends Extension {
     }
 
     // 4lii's Taste is a page of AI Home; page: 'customize', or one of its tabs ('look', 'privacy'…)
+    spawn(argv) {
+        spawn(argv);
+    }
+
+    isLight() {
+        return !!this._light;
+    }
+
+    _syncPart(key) {
+        const want = this.conf[key] === 'on';
+        const field = `_part_${key}`;
+        if (want && !this[field]) this[field] = PARTS.find(([k]) => k === key)[1](this);
+        else if (!want && this[field]) {
+            this[field].destroy();
+            this[field] = null;
+        }
+    }
+
+    // Space on a file in Files: our preview (app/preview/preview.js) answers instead of GNOME's
+    _syncPreview() {
+        const want = this.conf.preview === 'on';
+        try {
+            const there = GLib.file_test(PREVIEW_SERVICE, GLib.FileTest.EXISTS);
+            const text = `[D-BUS Service]\nName=org.gnome.NautilusPreviewer\nExec=${AIW} preview-service\n`;
+            if (want) {
+                if (there && new TextDecoder().decode(GLib.file_get_contents(PREVIEW_SERVICE)[1]) === text) return;
+                GLib.mkdir_with_parents(GLib.path_get_dirname(PREVIEW_SERVICE), 0o755);
+                GLib.file_set_contents(PREVIEW_SERVICE, text);
+            } else if (there) {
+                GLib.unlink(PREVIEW_SERVICE);
+            } else {
+                return;
+            }
+            Gio.DBus.session.call('org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus', 'ReloadConfig',
+                null, null, Gio.DBusCallFlags.NONE, -1, null, null);
+        } catch (e) {
+            console.error(`AI Workspace: preview: ${e.message}`);
+        }
+    }
+
+    // ---- themes: wallpaper, light or dark, colours and icons in one click (themes.js)
+    _syncTheme() {
+        const theme = findTheme(this.conf.theme);
+        const palette = theme.colors ? theme.colors.map(rgbOf) : null;
+        const changed = JSON.stringify(palette) !== JSON.stringify(PALETTE);
+        PALETTE = palette;
+        if (changed && this._rainbow) this._syncAppsRainbow();
+        try {
+            this._applyLook(theme);
+        } catch (e) {
+            console.error(`AI Workspace: theme: ${e.message}`);
+        }
+        this._applyTheme();
+    }
+
+    _applyLook(theme) {
+        const read = path => (GLib.file_test(path, GLib.FileTest.EXISTS)
+            ? new TextDecoder().decode(GLib.file_get_contents(path)[1]) : '');
+        const mac = GLib.file_test(MAC_PREVIOUS, GLib.FileTest.EXISTS);  // the Mac look is on now
+        const saved = read(THEME_PREVIOUS);
+        const bg = new Gio.Settings({schema_id: BACKGROUND});
+        const iface = this._interface;
+        if (theme.id === 'own') {
+            if (!saved) return;
+            let macLines = read(MAC_PREVIOUS);
+            for (const line of saved.split('\n').filter(Boolean)) {
+                const [schema, key, ...rest] = line.split(' ');
+                const value = GLib.Variant.parse(null, rest.join(' '), null, null);
+                if (mac && ['gtk-theme', 'color-scheme'].includes(key)) {
+                    // the Mac look stays: remember what comes back when it is turned off
+                    macLines = macLines.replace(new RegExp(`^${key}=.*$`, 'm'), () => `${key}=${value.unpack()}`);
+                } else {
+                    (schema === BACKGROUND ? bg : iface).set_value(key, value);
+                }
+            }
+            if (mac) GLib.file_set_contents(MAC_PREVIOUS, macLines);
+            GLib.unlink(THEME_PREVIOUS);
+            GLib.unlink(THEME_APPLIED);
+            return;
+        }
+        // once per theme, so a wallpaper picked later in Settings stays
+        const stamp = `${theme.id} ${mac ? 'mac' : 'zorin'}`;
+        const applied = read(THEME_APPLIED);
+        if (applied === stamp) return;
+        GLib.mkdir_with_parents(THEME_DIR, 0o755);
+        if (!saved) {
+            const macValue = key => new RegExp(`^${key}=(.*)$`, 'm').exec(read(MAC_PREVIOUS))?.[1];
+            const lines = ['picture-uri', 'picture-uri-dark', 'picture-options']
+                .map(k => `${BACKGROUND} ${k} ${bg.get_value(k).print(false)}`);
+            for (const k of ['gtk-theme', 'color-scheme', 'icon-theme'])
+                lines.push(`${INTERFACE} ${k} ${GLib.Variant.new_string(macValue(k) ?? iface.get_string(k)).print(false)}`);
+            GLib.file_set_contents(THEME_PREVIOUS, lines.join('\n') + '\n');
+        }
+        if (applied.split(' ')[0] !== theme.id) {
+            const uri = GLib.filename_to_uri(wallpaper(theme.id), null);
+            bg.set_string('picture-uri', uri);
+            bg.set_string('picture-uri-dark', uri);
+            bg.set_string('picture-options', 'zoom');
+        }
+        const shade = theme.scheme === 'dark' ? 'Dark' : 'Light';
+        const icons = installed('icons', [`Zorin${theme.accent}-${shade}`, `Zorin${theme.accent}`]);
+        if (icons) iface.set_string('icon-theme', icons);
+        if (!mac) {
+            const gtk = installed('themes', [`Zorin${theme.accent}-${shade}`]);
+            if (gtk) iface.set_string('gtk-theme', gtk);
+            iface.set_string('color-scheme', theme.scheme === 'dark' ? 'prefer-dark' : 'prefer-light');
+        }
+        GLib.file_set_contents(THEME_APPLIED, stamp);
+    }
+
     openTaste(page = null) {
         if (page === 'customize') this.openHome('customize');
         else this.openHome('taste', page);
@@ -1620,6 +1795,8 @@ export default class ClaudeExtension extends Extension {
             missed: () => this.whatDidIMiss(),
             area: () => this.askAboutArea(),
             clipboard: () => this.showClipboard(),
+            snap: () => this._part_snap?.pick(),
+            weather: () => this._part_center?.refreshWeather(),
         };
         actions[name]?.();
     }
@@ -1826,7 +2003,7 @@ export default class ClaudeExtension extends Extension {
     _syncMacLook() {
         const iface = this._interface;
         const theme = userDir('themes', MAC_THEME);
-        const want = this.conf.maclook === 'on' && !!theme;
+        const want = this.conf.maclook === 'on' && !!theme && findTheme(this.conf.theme).scheme !== 'light';  // it is dark
         try {
             const saved = GLib.file_test(MAC_PREVIOUS, GLib.FileTest.EXISTS);
             if (want) {
@@ -1969,7 +2146,12 @@ export default class ClaudeExtension extends Extension {
         if (key === 'notifications') this._saveNotifications();
         if (key === 'dictation' || key === 'enabled') this._syncDictation();
         if (key === 'maccc' || key === 'enabled') this._syncControlCenter();
-        if (key === 'maclook') this._syncMacLook();
+        if (key === 'maclook' || key === 'theme') {
+            this._syncMacLook();
+            this._syncTheme();
+        }
+        if (PARTS.some(([part]) => part === key)) this._syncPart(key);
+        if (key === 'preview') this._syncPreview();
         if (key === 'macdock') this._syncDock();
         if (key === 'search') this._syncSearch();
         if (key === 'macbar' || key === 'enabled') this._syncMacBar();
@@ -2071,8 +2253,12 @@ export default class ClaudeExtension extends Extension {
         }
     }
 
-    disable() {
+    _stop() {
         this._enabled = false;
+        for (const [key] of PARTS) {
+            this[`_part_${key}`]?.destroy();
+            this[`_part_${key}`] = null;
+        }
         if (this._bannersId) this._notifySettings.disconnect(this._bannersId);
         this._bannersId = 0;
         this._notifySettings = null;
@@ -2095,6 +2281,7 @@ export default class ClaudeExtension extends Extension {
         this._macbar = null;
         Main.wm.removeKeybinding('clipboard-history');
         Main.wm.removeKeybinding('ask-area');
+        Main.wm.removeKeybinding('snap-window');
         if (this._dictationKey) Main.wm.removeKeybinding('voice-typing');
         this._dictationKey = false;
         this._dictation?.close();
@@ -2689,12 +2876,13 @@ export default class ClaudeExtension extends Extension {
         const scheme = this._interface.get_string('color-scheme');
         const theme = this._interface.get_string('gtk-theme');
         const dark = scheme === 'prefer-dark' || /dark/i.test(theme);
+        this._light = !dark;
         if (dark) this._card.remove_style_class_name('aiw-light');
         else this._card.add_style_class_name('aiw-light');
         let name = (/^Zorin([A-Za-z]+?)-/.exec(theme) || [])[1];
         if (!name && this._interface.settings_schema.has_key('accent-color'))
             name = this._interface.get_string('accent-color');
-        this._accent = ACCENTS[(name || 'blue').toLowerCase()] || ACCENTS.blue;
+        this._accent = findTheme(this.conf.theme).colors?.[2] ?? ACCENTS[(name || 'blue').toLowerCase()] ?? ACCENTS.blue;
         this._allow.set_style(`background-color: ${this._accent};`);
         this._macbar?.setLight(!dark);
         this._dock?.setLight(!dark);

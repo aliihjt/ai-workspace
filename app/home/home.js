@@ -10,6 +10,7 @@ import System from 'system';
 
 import Adw from 'gi://Adw?version=1';
 import Gdk from 'gi://Gdk?version=4.0';
+import GdkPixbuf from 'gi://GdkPixbuf';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Gtk from 'gi://Gtk?version=4.0';
@@ -17,7 +18,8 @@ import Pango from 'gi://Pango';
 
 import {CustomizePage} from '../shell/claude@aiworkspace/customize.js';
 import {TasteSettings} from '../shell/claude@aiworkspace/settings.js';
-import {readSettings} from '../shell/claude@aiworkspace/taste.js';
+import {SETTINGS_FILE, readSettings, writeSettings} from '../shell/claude@aiworkspace/taste.js';
+import {THEMES, wallpaper} from '../shell/claude@aiworkspace/themes.js';
 
 const NAME = 'org.aiworkspace.Claude';
 const PATH = '/org/aiworkspace/Claude';
@@ -37,6 +39,20 @@ const CSS = `
 .aiw-heard { font-style: italic; opacity: 0.75; font-size: 12pt; }
 .aiw-answer { font-size: 13pt; }
 .aiw-report { font-family: monospace; font-size: 10.5pt; }
+.aiw-theme { padding: 10px; border-radius: 20px; }
+.aiw-theme picture { border-radius: 12px; }
+.aiw-theme.chosen { box-shadow: inset 0 0 0 3px @accent_bg_color; }
+.aiw-category { min-width: 34px; min-height: 34px; border-radius: 10px; color: white; margin: 6px 4px 6px 0; }
+.aiw-purple { background: linear-gradient(160deg, #a37bff, #7a4df0); }
+.aiw-pink { background: linear-gradient(160deg, #ff7fae, #e8457f); }
+.aiw-green { background: linear-gradient(160deg, #4fce86, #1f9d62); }
+.aiw-blue { background: linear-gradient(160deg, #5aa9ff, #2b74ea); }
+.aiw-orange { background: linear-gradient(160deg, #ffb057, #f0782e); }
+.aiw-master { padding: 6px 0; }
+.aiw-master label.title { font-size: 14pt; font-weight: 700; }
+.aiw-search { border-radius: 999px; min-height: 40px; }
+.aiw-mode { padding: 14px 12px; border-radius: 16px; }
+.aiw-mode:checked { background: alpha(@accent_bg_color, 0.16); box-shadow: inset 0 0 0 2px @accent_bg_color; }
 .aiw-round { border-radius: 999px; min-width: 44px; min-height: 44px; padding: 0; }
 .aiw-entry { border-radius: 999px; min-height: 44px; padding: 0 18px; }
 `;
@@ -169,6 +185,7 @@ class HomeWindow {
             ['memory', 'Memory', 'user-bookmarks-symbolic', () => this._memoryPage()],
             ['tools', 'Tools', 'applications-utilities-symbolic', () => this._toolsPage()],
             ['customize', 'Customize', 'document-edit-symbolic', () => this._customizePage()],
+            ['themes', 'Themes', 'applications-graphics-symbolic', () => this._themesPage()],
             ['health', 'PC Health', 'computer-symbolic', () => this._healthPage()],
             ['account', 'Claude account', 'avatar-default-symbolic', () => this._accountPage()],
             ['taste', "4lii's Taste", 'emblem-system-symbolic', () => this._tastePage()],
@@ -228,7 +245,7 @@ class HomeWindow {
         this._list.select_row(this._rows[id]);
         this._contentPage.title = this._titles[id];
         this.window.title = id === 'talk' ? 'AI Home' : `${this._titles[id]} · AI Home`;
-        if (tab && this._tabs.get_child_by_name(tab)) this._tabs.visible_child_name = tab;
+        if (id === 'taste') this.taste.open(tab);
         if (id === 'chats') this._fillChats();
         if (id === 'memory') this._fillMemory();
     }
@@ -602,6 +619,8 @@ class HomeWindow {
             }
         };
         for (const [title, subtitle, icon, keys, run_] of [
+            ['Pick a place for a window', 'Halves, thirds, quarters: choose where the window behind this one goes', 'view-dual-symbolic',
+                'Windows + Z', action('snap', true)],
             ['Ask about part of the screen', 'Draw a box around anything and ask Claude about it', 'zoom-fit-best-symbolic',
                 'Windows + Shift + S', action('area', true)],
             ['Clipboard history', 'The last things you copied; pick one to paste it', 'edit-paste-symbolic',
@@ -628,16 +647,7 @@ class HomeWindow {
 
     // ---- 4lii's Taste: every setting (settings.js), in tabs, and removing AI Workspace
     _tastePage() {
-        this._tabs = new Gtk.Stack({vexpand: true});
-        for (const [id, title, page] of this.taste.pages()) {
-            this._tabs.add_titled(page, id, title);
-            if (id === 'simple') page.add(this._removeGroup());
-        }
-        this.taste.sync();
-        const box = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL});
-        box.append(new Gtk.StackSwitcher({stack: this._tabs, halign: Gtk.Align.CENTER, margin_top: 6, margin_bottom: 6}));
-        box.append(this._tabs);
-        return box;
+        return this.taste.widget(this._removeGroup());
     }
 
     _removeGroup() {
@@ -666,6 +676,57 @@ class HomeWindow {
             whereToAnswer: 'on the Talk page',
         });
         return this.customizer.page;
+    }
+
+    // ---- themes: wallpaper, light or dark, colours and icons in one click
+    _themesPage() {
+        const page = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, spacing: 16, margin_top: 18,
+            margin_bottom: 22, margin_start: 28, margin_end: 28});
+        page.append(label('Themes', ['aiw-title']));
+        page.append(label('One click changes the wallpaper, the colours and the icons together. “Your own” brings back what you had before.',
+            ['aiw-small']));
+        const flow = new Gtk.FlowBox({selection_mode: Gtk.SelectionMode.NONE, homogeneous: true, column_spacing: 14, row_spacing: 14,
+            max_children_per_line: 4, min_children_per_line: 2, valign: Gtk.Align.START});
+        const cards = {};
+        const mark = () => {
+            const now = readSettings().theme;
+            for (const [id, card] of Object.entries(cards)) {
+                if (id === now) card.add_css_class('chosen');
+                else card.remove_css_class('chosen');
+            }
+        };
+        for (const theme of THEMES) {
+            const box = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, spacing: 6});
+            const picture = theme.id === 'own'
+                ? new Gtk.Image({icon_name: 'user-home-symbolic', pixel_size: 48, height_request: 112})
+                : new Gtk.Picture({paintable: this._smallPicture(wallpaper(theme.id)), content_fit: Gtk.ContentFit.COVER,
+                    height_request: 112, overflow: Gtk.Overflow.HIDDEN});
+            box.append(picture);
+            box.append(new Gtk.Label({label: theme.name, css_classes: ['heading']}));
+            box.append(new Gtk.Label({label: theme.about, css_classes: ['aiw-small', 'caption'], wrap: true, justify: Gtk.Justification.CENTER}));
+            const card = new Gtk.Button({child: box, css_classes: ['aiw-theme', 'flat']});
+            card.connect('clicked', () => {
+                if (!call('Set', new GLib.Variant('(ss)', ['theme', theme.id])))
+                    writeSettings({...readSettings(), theme: theme.id});  // used at the next log-in
+                mark();
+            });
+            cards[theme.id] = card;
+            flow.append(card);
+        }
+        mark();
+        this._themesMonitor = Gio.File.new_for_path(SETTINGS_FILE).monitor_file(Gio.FileMonitorFlags.NONE, null);
+        this._themesMonitor.connect('changed', mark);
+        page.append(new Gtk.ScrolledWindow({child: flow, vexpand: true, hscrollbar_policy: Gtk.PolicyType.NEVER}));
+        return page;
+    }
+
+    // the wallpapers are big: the cards need small ones
+    _smallPicture(path) {
+        try {
+            return Gdk.Texture.new_for_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_scale(path, 420, -1, true));
+        } catch {
+            return null;
+        }
     }
 
     // ---- PC health

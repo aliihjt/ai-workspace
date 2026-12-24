@@ -4,6 +4,8 @@
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
+import {THEMES} from './themes.js';
+
 export const SETTINGS_FILE = GLib.build_filenamev([GLib.get_user_config_dir(), 'aiworkspace', 'settings']);
 
 export const DEFAULTS = {
@@ -11,6 +13,7 @@ export const DEFAULTS = {
     selection: 'on', memory: 'on', bridge: 'on', files: 'on', history: 'on', search: 'on', aiindicator: 'on',
     rainbowmenus: 'on', rainbowwork: 'on', rainbowaccent: 'on', rainbowapps: 'on', macbar: 'on', smartmenu: 'on',
     maclook: 'on', macdock: 'on', maccc: 'on', clipboard: 'on', dictation: 'on', live: 'on', notifications: 'on',
+    center: 'on', snap: 'on', switcher: 'on', osd: 'on', lock: 'on', preview: 'on', theme: 'own',
     holdtime: 'normal', voice: 'auto', answers: 'short', hearing: 'accurate', hearlang: 'auto', rainbowmotion: 'gentle',
     access: 'smart', wakeword: 'hey', wakesense: 'normal',
 };
@@ -24,77 +27,94 @@ export const CHOICES = {
     rainbowmotion: [['gentle', 'Gentle'], ['lively', 'Lively'], ['active', 'Only when Claude works']],
     access: [['smart', 'Smart'], ['ask', 'Ask first'], ['full', 'Full access']],
     wakeword: [['hey', 'Hey Claude'], ['claude', 'Claude'], ['computer', 'Computer'], ['jarvis', 'Jarvis']],
+    theme: THEMES.map(t => [t.id, t.name]),
     wakesense: [['easy', 'Easy'], ['normal', 'Normal'], ['strict', 'Strict']],
 };
 
-// The settings page in AI Home: tabs › groups › rows [key, title, subtitle]
+// The settings page in AI Home: categories on the front page › groups › rows [key, title, subtitle]
 export const PAGES = [
-    {title: 'Simple', icon: 'emblem-default-symbolic', simple: true, groups: [
-        {title: 'Most used', rows: [
-            ['speak', 'Talk back', 'Claude says its answers out loud'],
-            ['live', 'Live conversation', 'After answering out loud, Claude listens again so you can talk back. Say “thanks” to finish.'],
-            ['wake', 'Wake word', 'Call Claude with your voice, without touching anything'],
-            ['wakeword', 'Say', 'Hey Claude, Claude, Computer or Jarvis'],
-            ['access', 'Claude’s freedom', 'Ask first: Claude asks before every change. Smart: everyday things without asking.'],
-            ['maclook', 'Mac look', 'A dark macOS-style look for apps, and the Mac cursor'],
-            ['macdock', 'Dock at the bottom', 'Your apps in a Mac dock. Zorin’s taskbar steps aside while it’s on.'],
+    {id: 'claude', title: 'Claude', about: 'How you call it, how it answers', icon: 'starred-symbolic', color: 'purple', groups: [
+        {title: 'Windows key', rows: [
+            ['hold', 'Hold to talk', 'Hold it and talk; let go and Claude answers. A tap opens the menu; Windows+E and other shortcuts never open Claude.'],
+            ['holdtime', 'Hold time'],
+        ]},
+        {title: 'Wake word', rows: [
+            ['wake', 'Listen for the wake word', 'Call Claude without touching anything. Heard on this PC only, nothing is sent.'],
+            ['wakeword', 'Say'],
+            ['wakesense', 'Sensitivity', 'Easy: wakes even when you say it quietly, sometimes by mistake. Strict: only when it’s clear.'],
+        ]},
+        {title: 'Answers', rows: [
+            ['answers', 'Length'],
+            ['history', 'Keep history', 'The last 30 questions and answers, between log-ins'],
+        ]},
+        {title: 'Also find Claude in', rows: [
+            ['search', 'Search', '“Ask Claude: …” in the search results'],
+            ['files', 'Files', 'Right-click a file › Scripts › Ask Claude'],
+            ['maccc', 'Control Center', 'Ask Claude and AI Home in the top-right menu, with rounder tiles'],
+            ['aiindicator', 'Top bar', 'A small AI mark that shows when Claude is working'],
         ]},
     ]},
-    {title: 'Claude', icon: 'starred-symbolic', groups: [
-        {title: 'Calling Claude', rows: [
-            ['hold', 'Hold the Windows key', 'Hold it and talk; let go and Claude answers. A tap opens the menu; Windows+E and other shortcuts never open Claude.'],
-            ['holdtime', 'Hold time'],
-            ['wake', 'Wake word', 'Heard on this PC only, nothing is sent'],
-            ['wakeword', 'Say', 'The word that calls Claude'],
-            ['wakesense', 'Sensitivity', 'Easy: wakes even when you say it quietly, sometimes by mistake. Strict: only when it’s clear.'],
-            ['search', 'Search from the menu', '“Ask Claude: …” in the search results'],
-            ['files', 'Right-click a file', 'Files › Scripts › Ask Claude'],
+    {id: 'voice', title: 'Voice', about: 'Hearing, talking back, voice typing', icon: 'audio-input-microphone-symbolic', color: 'pink', groups: [
+        {title: 'Hearing', rows: [
+            ['autolisten', 'Listen when it opens'],
+            ['hearlang', 'I speak'],
+            ['hearing', 'Hearing', 'Accurate understands Persian better'],
         ]},
-        {title: 'Tools', rows: [
-            ['clipboard', 'Clipboard history', 'Windows+V: the last 30 things you copied. Forgotten when you lock or log out.'],
+        {title: 'Talking', rows: [
+            ['speak', 'Talk back', 'Claude says its answers out loud'],
+            ['voice', 'Claude’s voice'],
+            ['live', 'Live conversation', 'After a spoken answer Claude listens again. Silence or “thanks” ends it.'],
+        ]},
+        {title: 'Typing', rows: [
             ['dictation', 'Voice typing',
                 'Windows+H: speak, and your words are typed where the cursor is, in any app. Heard on this PC only.'],
         ]},
-        {title: 'Voice', rows: [
-            ['autolisten', 'Listen when it opens'],
-            ['hearing', 'Hearing', 'Accurate understands Persian better'],
-            ['hearlang', 'I speak'],
-            ['speak', 'Talk back'],
-            ['live', 'Live conversation', 'After a spoken answer Claude listens again. Silence or “thanks” ends it.'],
-            ['voice', 'Claude’s voice'],
-        ]},
     ]},
-    {title: 'Privacy', icon: 'security-high-symbolic', groups: [
-        {title: 'What Claude can use', rows: [
-            ['screen', 'See the screen', 'A picture of the screen when you call Claude'],
-            ['selection', 'Selected text', 'Text you selected goes with your question'],
-            ['memory', 'Remember me', 'What you ask it to remember, in ~/AI/memory.md'],
-            ['notifications', 'Notifications', '“What did I miss?”: Claude sums up the notifications waiting for you, and tells you when many came while you were away'],
-            ['bridge', 'Shared memory (AI Bridge)', 'Uses and adds to the memory your other AIs share (Claude account connector)'],
+    {id: 'privacy', title: 'Privacy', about: 'What Claude can see, remember and do', icon: 'security-high-symbolic', color: 'green', groups: [
+        {title: 'Claude can do', rows: [
             ['access', 'Claude’s freedom',
-                'Smart: everyday things and your own files without asking. Disks and the admin password stay off limits.'],
-            ['answers', 'Answers'],
+                'Ask first: asks before every change. Smart: everyday things and your own files without asking. Disks and the admin password stay off limits.'],
+        ]},
+        {title: 'Claude can see', rows: [
+            ['screen', 'The screen', 'A picture of the screen when you call Claude'],
+            ['selection', 'Selected text', 'Text you selected goes with your question'],
+            ['notifications', 'Notifications', '“What did I miss?”: Claude sums up what is waiting, and tells you when many came while you were away'],
+        ]},
+        {title: 'Claude can remember', rows: [
+            ['memory', 'Remember me', 'What you ask it to remember, in ~/AI/memory.md'],
+            ['bridge', 'Shared memory (AI Bridge)', 'Uses and adds to the memory your other AIs share (Claude account connector)'],
         ]},
     ]},
-    {title: 'Look', icon: 'applications-graphics-symbolic', groups: [
-        {title: 'Rainbow', rows: [
-            ['glow', 'Glowing edges on the panel'],
-            ['rainbowmenus', 'Menus and notifications'],
-            ['rainbowwork', 'Screen edges while Claude works'],
-            ['rainbowaccent', 'Buttons, switches and sliders'],
-            ['rainbowapps', 'In apps too', 'A still rainbow; apps pick it up the next time they open'],
-            ['rainbowmotion', 'Motion'],
+    {id: 'desktop', title: 'Desktop', about: 'Notifications, windows, shortcuts, lock screen', icon: 'video-display-symbolic', color: 'blue', weather: true, groups: [
+        {title: 'Notifications and widgets', rows: [
+            ['center', 'Widgets and grouped notifications', 'Click the clock: weather, battery, the Persian date, and notifications by app'],
+            ['osd', 'Volume and brightness', 'Small pop-ups above the dock, with the percentage'],
+            ['lock', 'Lock screen', 'A clear wallpaper, a big clock, the weather and the battery'],
         ]},
-        {title: 'Mac style', rows: [
-            ['maclook', 'Mac look', 'A dark macOS-style look for apps, and the Mac cursor'],
-            ['macdock', 'Dock at the bottom', 'Right-click an app in the dock to keep it there or remove it'],
+        {title: 'Windows and files', rows: [
+            ['snap', 'Window layouts', 'Windows+Z, or drag a window to the top, and pick its place. When Zorin’s own tiling is on, it does the dragging.'],
+            ['switcher', 'Alt+Tab with pictures', 'See the windows themselves. W closes the chosen one.'],
+            ['preview', 'Quick preview', 'Press Space on a file in Files to see it without opening it'],
+            ['clipboard', 'Clipboard history', 'Windows+V: the last 30 things you copied. Forgotten when you lock or log out.'],
+        ]},
+        {title: 'Dock, bar and menu', rows: [
+            ['macdock', 'Dock at the bottom', 'Right-click an app in the dock to keep it there or remove it. Zorin’s taskbar steps aside while it’s on.'],
             ['macbar', 'Top bar like macOS'],
-            ['maccc', 'Claude in the Control Center', 'Ask Claude and AI Home in the top-right menu, with rounder Mac-style tiles'],
-        ]},
-        {title: 'Look and panel', rows: [
-            ['aiindicator', 'Show AI in the top bar'],
             ['smartmenu', 'Smart menu', 'Tap the Windows key. Off: the tap opens Zorin’s menu'],
-            ['history', 'Keep history', 'The last 30 questions and answers, between log-ins'],
+        ]},
+    ]},
+    {id: 'look', title: 'Look', about: 'Themes, Mac style, the rainbow', icon: 'applications-graphics-symbolic', color: 'orange', groups: [
+        {title: 'Style', rows: [
+            ['theme', 'Theme', 'Wallpaper, colours and icons together. See them on the Themes page.'],
+            ['maclook', 'Mac look', 'A dark macOS-style look for apps, and the Mac cursor'],
+        ]},
+        {title: 'Moving colours', rows: [
+            ['rainbowmenus', 'Menus and notifications'],
+            ['rainbowaccent', 'Buttons, switches and sliders'],
+            ['glow', 'Edges of Claude’s panel'],
+            ['rainbowwork', 'Screen edges while Claude works'],
+            ['rainbowapps', 'In apps too', 'Still, not moving; apps pick it up the next time they open'],
+            ['rainbowmotion', 'Motion'],
         ]},
     ]},
 ];

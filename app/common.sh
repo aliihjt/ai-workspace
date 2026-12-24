@@ -301,6 +301,14 @@ restore_shortcuts() {  # Windows+V opens the notification list again, as GNOME h
         rm -f "$DATA/super-h-was-minimize"
     fi
 }
+remove_theme() {  # puts back the wallpaper, colours and icons from before a theme was chosen (themes.js)
+    local schema key value
+    [ -f "$DATA/theme/previous" ] || return 0
+    while read -r schema key value; do
+        [ -n "$key" ] && gsettings set "$schema" "$key" "$value" 2>/dev/null
+    done <"$DATA/theme/previous"
+    rm -rf "${DATA:?}/theme"
+}
 remove_mac_look() {  # puts back the look from before, Zorin's taskbar too
     local line
     if [ -f "$DATA/mac/previous" ]; then
