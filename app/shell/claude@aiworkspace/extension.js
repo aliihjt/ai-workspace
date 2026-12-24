@@ -604,7 +604,7 @@ class SmartMenu {
         this._card.add_child(this._entry);
 
         this._body = new St.BoxLayout({vertical: true, style_class: 'aiw-smart-body'});
-        const scroll = new St.ScrollView({hscrollbar_policy: St.PolicyType.NEVER,
+        const scroll = this._scroll = new St.ScrollView({hscrollbar_policy: St.PolicyType.NEVER,
             vscrollbar_policy: St.PolicyType.AUTOMATIC, style_class: 'aiw-smart-scroll', y_expand: true});
         if (scroll.set_child) scroll.set_child(this._body);
         else scroll.add_actor(this._body);
@@ -692,6 +692,7 @@ class SmartMenu {
         const key = event.get_key_symbol();
         if (key === Clutter.KEY_Escape) {
             if (this._entry.get_text()) this._entry.set_text('');
+            else if (this._all) this._refresh();  // from All apps back to the menu
             else this.close();
             return Clutter.EVENT_STOP;
         }
@@ -795,10 +796,46 @@ class SmartMenu {
         this._body.add_child(box);
     }
 
-    _refresh() {
+    _clear() {
         this._body.destroy_all_children();
         this._results = [];
         this._selected = -1;
+        this._all = false;
+        this._scroll.vadjustment.value = 0;
+    }
+
+    // a link inside the menu: it changes what the menu shows, without closing it
+    _link(text, icon, run) {
+        const inside = new St.BoxLayout({style_class: 'aiw-smart-chip-box'});
+        inside.add_child(new St.Icon({icon_name: icon, icon_size: 16}));
+        inside.add_child(new St.Label({text, y_align: Clutter.ActorAlign.CENTER}));
+        const link = new St.Button({style_class: 'aiw-smart-chip', child: inside, can_focus: true, accessible_name: text,
+            x_align: Clutter.ActorAlign.START});
+        link.connect('clicked', () => {
+            // after this click is over: the button itself goes away with the old page
+            GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
+                if (this.visible) run();
+                return GLib.SOURCE_REMOVE;
+            });
+        });
+        this._body.add_child(link);
+    }
+
+    // every app on the PC, A to Z
+    showAllApps() {
+        this._clear();
+        this._all = true;
+        this._link('Back', 'go-previous-symbolic', () => this._refresh());
+        this._section('All apps');
+        const apps = this._apps.get_installed().filter(info => info.should_show())
+            .map(info => this._apps.lookup_app(info.get_id())).filter(Boolean)
+            .sort((a, b) => a.get_name().localeCompare(b.get_name()));
+        this._grid(apps);
+        this._entry.grab_key_focus();
+    }
+
+    _refresh() {
+        this._clear();
         const q = this._entry.get_text().trim();
         if (q) this._search(q);
         else this._home();
@@ -817,6 +854,7 @@ class SmartMenu {
             this._section('Suggested for you');
             this._grid(suggested);
         }
+        this._link('All apps', 'view-app-grid-symbolic', () => this.showAllApps());
         this._section('Claude');
         // two ways in, and what is waiting for you; everything else about Claude is in AI Home
         const chips = [['Ask Claude', this._ext.claudeIcon(), () => this._ext.show(this._ext.voiceFirst())]];
@@ -1028,7 +1066,7 @@ class MacBar {
             menu.removeAll();
             const app = button._app;
             if (!app) {
-                menu.addAction('Show all apps', () => Main.overview.showApps());
+                menu.addAction('Show all apps', () => this._ext.openAppsMenu(true));
                 return;
             }
             menu.addAction('New Window', () => app.open_new_window(-1));
@@ -1513,6 +1551,22 @@ export default class ClaudeExtension extends Extension {
             this._smart.setLight(this._card?.has_style_class_name('aiw-light'));
         } else {
             this._smart?.close();
+        }
+    }
+
+    // the dock's Apps button: the same menu as a tap of the Windows key (GNOME's app grid when that menu is off)
+    openAppsMenu(all = false) {
+        if (!this._smart || this.conf.smartmenu !== 'on' || this.conf.enabled !== 'on') {
+            Main.overview.showApps();
+            return;
+        }
+        if (this._visible) this.hide();
+        if (Main.overview.visible) Main.overview.hide();
+        if (all) {
+            if (!this._smart.visible) this._smart.open();
+            this._smart.showAllApps();
+        } else {
+            this._smart.toggle();
         }
     }
 

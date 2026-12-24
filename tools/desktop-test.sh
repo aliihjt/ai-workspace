@@ -334,6 +334,18 @@ sleep 0.8
 [[ $(ev "const b = $ext._dock.actor, m = Main.layoutManager.primaryMonitor, [, y] = b.get_transformed_position();
     m.y + m.height - (y + b.height) < 20") == *"'true'"* ]] || fail 'the dock is not at the bottom'
 shot 21-dock.png
+# its Apps button opens the same menu as a tap of the Windows key, with every app in it; again closes it
+ev "$ext._dock._items[0].button.emit('clicked', 1); 'ok'" >/dev/null
+sleep 0.8
+[[ $(ev "$ext._smart.visible && !Main.overview.visible") == *"'true'"* ]] || fail 'the Apps button did not open the smart menu'
+shot 21b-dock-apps.png
+ev "$ext._smart.showAllApps(); 'ok'" >/dev/null
+sleep 1
+shot 21c-all-apps.png
+[[ $(ev "$ext._smart._all && $ext._smart._body.get_n_children() === 3") == *"'true'"* ]] || fail 'All apps did not open'
+ev "$ext._smart._refresh(); $ext.openAppsMenu(); 'ok'" >/dev/null
+sleep 0.5
+[[ $(ev "$ext._smart.visible") == *"'false'"* ]] || fail 'the Apps button did not close the menu'
 ev "const C = imports.gi.Clutter; globalThis._aiwPtr ??= C.get_default_backend().get_default_seat()
     .create_virtual_device(C.InputDeviceType.POINTER_DEVICE);
     const b = $ext._dock.actor, [x, y] = b.get_transformed_position();

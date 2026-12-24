@@ -26,7 +26,7 @@
   background EdgeGlow while Claude works with the panel closed; the accent colour as a moving rainbow (shell: inline styles
   on checked tiles/switches/sliders while menus are open; apps: $DATA/rainbow/gtk.css imported from ~/.config/gtk-{3,4}.0).
   The Windows key: the extension owns "overlay-key" (others' handlers blocked); a long hold opens Claude on release
-  (only when GNOME reports overlay-key, so Windows+E etc. never open it); a tap opens the SmartMenu, or is re-emitted
+  (only when GNOME reports overlay-key, so Windows+E etc. never open it); a tap opens the SmartMenu (the dock's Apps button opens the same one: openAppsMenu), or is re-emitted
   to Zorin's menu when the smart menu is off. Also: MacBar (top bar like macOS; own bar when Zorin's taskbar is at the
   bottom), AiIndicator ("AI" in the top bar), the welcome tour ($DATA/welcome-done), and Claude's freedom
   (access=smart|ask|full; full = --permission-mode bypassPermissions).
@@ -86,7 +86,10 @@
   actors GNOME destroys; set_style/text only when changed; no CSS animation in apps; the work glow gives up after
   GLOW_GIVE_UP_S of silence from the helper. desktop-test section 16 turns the extension off and on and fails on any
   new Gjs-CRITICAL.
-- CI runs the whole setup on ubuntu-24.04; only `main` publishes
+- Fast mode for now (the owner's choice, 2026-12-24, while many options are added): each change the owner asks for is
+  merged to main and published at once; the owner tests it on the PC. CI does only the quick check; the whole setup and
+  desktop test (try-it) runs by hand (workflow_dispatch). Go back to testing first when the owner says so.
+- CI can run the whole setup on ubuntu-24.04; only `main` publishes
   releases/download/linux-latest/AI-Workspace.tar.gz, which installed PCs update from daily.
 - Checks: `python3 -m unittest discover -s tests`, `shellcheck -x Setup.sh app/setup.sh app/aiw app/common.sh`,
   `dbus-run-session -- bash tools/desktop-test.sh shots` (needs gnome-shell).

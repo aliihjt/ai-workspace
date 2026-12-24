@@ -1,7 +1,9 @@
 name: AI Workspace for Zorin OS
 
-# Every push checks the scripts and runs the whole setup on Ubuntu 24.04 (what Zorin OS 18 is built on).
-# Pushes to main also publish AI-Workspace.tar.gz
+# Fast publishing for now (the owner's choice, while many options are being added): every push gets the quick check
+# (about a minute), and pushes to main publish AI-Workspace.tar.gz right after it.
+# The whole setup and the desktop test on Ubuntu 24.04 (try-it) run only when started by hand (Run workflow).
+# To go back to testing first: take out try-it's "if:" and make publish need try-it.
 # (releases/download/linux-latest/AI-Workspace.tar.gz), which every installed PC updates from.
 on:
   push:
@@ -22,13 +24,17 @@ jobs:
       - uses: actions/checkout@v4
       - name: ShellCheck
         run: shellcheck -x Setup.sh app/setup.sh app/aiw app/common.sh tools/desktop-test.sh
-      - name: The desktop extension's JavaScript parses
-        run: cp app/shell/claude@aiworkspace/extension.js /tmp/extension.mjs && node --check /tmp/extension.mjs
+      - name: The JavaScript of the desktop and AI Home parses
+        run: |
+          for f in app/shell/claude@aiworkspace/*.js app/home/*.js; do
+            cp "$f" /tmp/check.mjs && node --check /tmp/check.mjs || { echo "does not parse: $f"; exit 1; }
+          done
       - name: Tests
         run: python3 -m unittest discover -s tests -v
 
   try-it:
     needs: check
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -155,7 +161,7 @@ jobs:
             download "https://github.com/rastikerdar/vazirmatn/releases/download/$t/vazirmatn-$t.zip" $DATA/v.zip; test -s $DATA/v.zip'
 
   publish:
-    needs: try-it
+    needs: check
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     steps:
