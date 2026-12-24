@@ -13,6 +13,7 @@ import Shell from 'gi://Shell';
 import St from 'gi://St';
 import Cairo from 'cairo';
 
+import * as AppFavorites from 'resource:///org/gnome/shell/ui/appFavorites.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as MessageTray from 'resource:///org/gnome/shell/ui/messageTray.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
@@ -78,7 +79,8 @@ const MISSED_NUDGE = 3;  // this many new ones while away (locked or Do Not Dist
 const FIRST_SEEN = new WeakMap();
 const WELCOME_DONE = GLib.build_filenamev([DATA, 'welcome-done']);
 const CREDENTIALS = GLib.build_filenamev([GLib.get_home_dir(), '.claude', '.credentials.json']);
-const ASK_DESKTOP = GLib.build_filenamev([GLib.get_user_data_dir(), 'applications', 'aiworkspace-ask.desktop']);
+// the search result belongs to AI Home: GNOME leaves out results of apps hidden from the app menu (NoDisplay)
+const HOME_DESKTOP = GLib.build_filenamev([GLib.get_user_data_dir(), 'applications', 'aiworkspace-home.desktop']);
 const NAUTILUS_SCRIPT = GLib.build_filenamev([GLib.get_user_data_dir(), 'nautilus', 'scripts', 'Ask Claude']);
 const NAUTILUS_SOURCE = GLib.build_filenamev([DATA, 'app', 'nautilus', 'Ask Claude']);
 const TIPS_SEEN = GLib.build_filenamev([DATA, 'tips-seen']);
@@ -121,7 +123,7 @@ class ClaudeSearchProvider {
         this.id = 'claude@aiworkspace';
         this.isRemoteProvider = false;
         this.canLaunchSearch = true;
-        this.appInfo = Gio.DesktopAppInfo.new_from_filename(ASK_DESKTOP);
+        this.appInfo = Gio.DesktopAppInfo.new_from_filename(HOME_DESKTOP);
     }
 
     getInitialResultSet(terms) {
@@ -817,8 +819,9 @@ class SmartMenu {
         }
         this._section('Claude');
         // two ways in, and what is waiting for you; everything else about Claude is in AI Home
-        const chips = [['Ask Claude', this._ext.claudeIcon(), () => this._ext.show(this._ext.voiceFirst())],
-            ['AI Home', 'user-home-symbolic', () => this._ext.openHome()]];
+        const chips = [['Ask Claude', this._ext.claudeIcon(), () => this._ext.show(this._ext.voiceFirst())]];
+        if (!AppFavorites.getAppFavorites().isFavorite('aiworkspace-home.desktop'))  // else it is in Pinned above
+            chips.push(['AI Home', 'user-home-symbolic', () => this._ext.openHome()]);
         const missed = this._ext.missedCount();
         if (missed) {
             chips.push([`What did I miss? (${missed})`, 'preferences-system-notifications-symbolic',

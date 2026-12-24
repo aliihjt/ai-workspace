@@ -51,7 +51,7 @@ step '5/8  App menu and the Ctrl+Alt+A shortcut'
 mkdir -p "$APPS"
 ask_icon="$APP/assets/ai-workspace-ask.svg"
 icon="$APP/assets/ai-workspace.svg"
-# One app in the app menu: AI Home. The other entries stay for the search, shortcuts and window icons, but hidden.
+# One app in the app menu: AI Home. The other entries stay for shortcuts and window icons, but hidden.
 hidden='NoDisplay=true'
 write_desktop "$APPS/aiworkspace-home.desktop" 'AI Home' \
     'Everything about Claude: talk, chats, memory, tools, PC health and settings' "$LOCALBIN/aiw home" \
