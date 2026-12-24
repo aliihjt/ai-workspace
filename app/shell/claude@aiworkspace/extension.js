@@ -29,7 +29,8 @@ import {dropHints, hint} from './hint.js';
 import {Captions} from './captions.js';
 import {HotCorners} from './corners.js';
 import {GameTile} from './gametile.js';
-import {convert, findFiles, findSettings, latinDigits} from './search.js';
+import {Suggestions} from './suggest.js';
+import {convert, findFeatures, findFiles, findSettings, latinDigits} from './search.js';
 import {SessionRestore} from './session.js';
 import {Stage} from './stage.js';
 import {StartScreen} from './splash.js';
@@ -889,6 +890,12 @@ class SmartMenu {
                 this._row(app.create_icon_texture(28), app.get_name(), info?.get_description() || '', () => app.activate());
             }
         }
+        const can = findFeatures(q, this._ext.conf);
+        if (can.length) {
+            this._section('You can');
+            for (const {title, about, icon, run} of can)
+                this._row(new St.Icon({icon_name: icon, icon_size: 24}), title, about, () => this._ext.runFeature(run));
+        }
         const settings = findSettings(q);
         if (settings.length) {
             this._section('Settings');
@@ -1143,6 +1150,7 @@ const PARTS = [
     ['stage', ext => new Stage(ext)],
     ['captions', ext => new Captions(ext)],
     ['gametile', ext => new GameTile(ext)],
+    ['suggest', ext => new Suggestions(ext)],
 ];
 const THEME_DIR = GLib.build_filenamev([DATA, 'theme']);
 const THEME_PREVIOUS = GLib.build_filenamev([THEME_DIR, 'previous']);  // SCHEMA KEY VALUE lines, also read by `aiw undo`
@@ -2482,6 +2490,19 @@ export default class ClaudeExtension extends Extension {
         } catch (e) {
             Main.notify('Settings', `Could not start: ${e.message}`);
         }
+    }
+
+    // something the desktop can do, from search.js: a page of Settings, an `aiw` command or an action
+    runFeature(run) {
+        if (Array.isArray(run)) {
+            if (run[0] === 'home') this.openHome(...run.slice(1));
+            else this.runAiw(run);
+            return;
+        }
+        GLib.timeout_add(GLib.PRIORITY_DEFAULT, 250, () => {  // the menu closes first
+            this.Action(run);
+            return GLib.SOURCE_REMOVE;
+        });
     }
 
     runAiw(args, message = null) {

@@ -504,6 +504,10 @@
 .aiw-float-button { padding: 7px 9px; border-radius: 999px; font-size: 10.5pt; }
 .aiw-float-button:hover { background-color: rgba(140, 140, 160, 0.32); }
 .aiw-float-close { padding: 7px; }
+.aiw-suggest { padding: 6px 8px 6px 18px; spacing: 6px; font-size: 11pt; }
+.aiw-suggest-words { padding-right: 6px; }
+.aiw-suggest-do { font-weight: bold; padding: 8px 14px; background-color: rgba(140, 140, 160, 0.26); }
+.aiw-suggest-do:hover { background-color: rgba(140, 140, 160, 0.46); }
 .aiw-float-screen { border-radius: 4px; border: 1px solid rgba(140, 140, 160, 0.9); }
 .aiw-float-part { border-radius: 2px; background-color: rgba(120, 140, 255, 0.95); }
 

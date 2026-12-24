@@ -130,6 +130,16 @@ case "$cmd" in
         fi
         exec python3 "$APP/assistant/assistant.py" --wake-test
         ;;
+    do)
+        # start a tool of the desktop: aiw do captions|note|stage|snap|clipboard|dictate|emoji|screenshot
+        case "${1:-}" in
+            captions | note | stage | snap | clipboard | dictate | emoji | screenshot) ;;
+            *) echo "Usage: aiw do captions|note|stage|snap|clipboard|dictate|emoji|screenshot" >&2; exit 2 ;;
+        esac
+        gdbus call --session --dest org.aiworkspace.Claude --object-path /org/aiworkspace/Claude \
+            --method org.aiworkspace.Claude.Action "$1" >/dev/null 2>&1 ||
+            { echo "The desktop part is not running. Log out and in again." >&2; exit 1; }
+        ;;
     missed)
         # "What did I miss?": Claude sums up the notifications waiting in GNOME's list
         gdbus call --session --dest org.aiworkspace.Claude --object-path /org/aiworkspace/Claude \
@@ -347,7 +357,7 @@ json.dump(modes, open(sys.argv[1], "w"), ensure_ascii=False)' "$DATA/modes.json"
         key="${1:-}"
         value="${2:-}"
         usage="Usage: aiw set KEY VALUE   (the same settings as the 4lii's Taste window)
-  enabled|hold|wake|autolisten|speak|screen|glow|selection|memory|bridge|aiindicator|files|history|search|rainbowmenus|rainbowwork|rainbowapps|appicons|macbar|smartmenu|maclook|macdock|maccc|clipboard|dictation|live|notifications|center|snap|switcher|preview|osd|lock|shots|appvolume|sysmon|modes|autodark|widgets|langpill|emoji|restore|floating|splash|corners|stage|captions|filetools|gametile|fpsshow|aibuttons|aicenter|aiwindows|aipreview|ailock|aiwriting|aishots|aisystem|aimodes|ainote|airestore  on|off
+  enabled|hold|wake|autolisten|speak|screen|glow|selection|memory|bridge|aiindicator|files|history|search|rainbowmenus|rainbowwork|rainbowapps|appicons|macbar|smartmenu|maclook|macdock|maccc|clipboard|dictation|live|notifications|center|snap|switcher|preview|osd|lock|shots|appvolume|sysmon|modes|autodark|widgets|langpill|emoji|restore|floating|splash|corners|stage|captions|filetools|suggest|gametile|fpsshow|aibuttons|aicenter|aiwindows|aipreview|ailock|aiwriting|aishots|aisystem|aimodes|ainote|airestore  on|off
   theme  own|aurora|ocean|sunset|rain|rose|forest|day, or one Claude made (aiw theme list)
   access  smart|ask|full (Claude's freedom)
   holdtime  short|normal|long   voice|hearlang  auto|fa|en   hearing  accurate|fast   answers  short|detailed
@@ -356,7 +366,7 @@ json.dump(modes, open(sys.argv[1], "w"), ensure_ascii=False)' "$DATA/modes.json"
   fpslimit     0|30|40|60|75|90|120|144|165
   wakeword  hey|claude|computer|jarvis   wakesense  easy|normal|strict"
         case "$key" in
-            enabled | hold | wake | autolisten | speak | screen | glow | selection | memory | bridge | aiindicator | files | history | search | rainbowmenus | rainbowwork | rainbowapps | appicons | macbar | smartmenu | maclook | macdock | maccc | clipboard | dictation | live | notifications | center | snap | switcher | preview | osd | lock | shots | appvolume | sysmon | modes | autodark | widgets | langpill | emoji | restore | floating | splash | corners | stage | captions | filetools | gametile | fpsshow | aibuttons | aicenter | aiwindows | aipreview | ailock | aiwriting | aishots | aisystem | aimodes | ainote | airestore)
+            enabled | hold | wake | autolisten | speak | screen | glow | selection | memory | bridge | aiindicator | files | history | search | rainbowmenus | rainbowwork | rainbowapps | appicons | macbar | smartmenu | maclook | macdock | maccc | clipboard | dictation | live | notifications | center | snap | switcher | preview | osd | lock | shots | appvolume | sysmon | modes | autodark | widgets | langpill | emoji | restore | floating | splash | corners | stage | captions | filetools | suggest | gametile | fpsshow | aibuttons | aicenter | aiwindows | aipreview | ailock | aiwriting | aishots | aisystem | aimodes | ainote | airestore)
                 [[ $value =~ ^(on|off)$ ]] ;;
             holdtime) [[ $value =~ ^(short|normal|long)$ ]] ;;
             voice | hearlang) [[ $value =~ ^(auto|fa|en)$ ]] ;;
@@ -531,6 +541,7 @@ aiw wake-test   check that "Hey Claude" works: shows the microphone level and wh
 aiw tweak list  the changes Claude made in "Customize your OS how you want"; aiw tweak undo ID|all  undoes them
 aiw missed      "What did I miss?": Claude sums up the notifications waiting for you
 aiw webapp add ADDRESS   a website as an app (list, remove ID)      aiw send FILE   to a phone or PC on your Wi-Fi
+aiw do captions|note|stage|snap|clipboard|dictate|emoji|screenshot   start a tool of the desktop
 aiw games       Steam and games: status, install, open, pause PID, continue
 aiw rename FILES   many names at once, with a preview
 aiw iso         make a test ISO with 4lii OS in it (about 20 GB of free space; for a virtual PC)

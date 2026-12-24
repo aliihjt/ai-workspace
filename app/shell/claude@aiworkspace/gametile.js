@@ -110,6 +110,9 @@ export class GameTile {
         this.sync();
     }
 
+    get paused() { return !!this._paused; }
+    isGameWindow(win) { return this._games.has(win); }
+
     get game() { return this._paused ?? [...this._games.keys()].at(-1) ?? null; }
 
     toggle() {

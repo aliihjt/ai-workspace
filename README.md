@@ -70,6 +70,8 @@ It updates itself every day; Settings › **Updates** shows what is new and can 
 - **Windows:** layouts in halves, thirds and quarters, Alt+Tab with live pictures, Stage Manager and hot corners.
 - **Files and sound:** live captions of what the PC plays, files to phones and PCs over Wi-Fi with LocalSend,
   many files renamed at once, websites as apps.
+- **Nothing to remember:** a feature offers itself with one small button when it would help, and the menu finds features by plain
+  words (“my pc is slow”).
 - **Games:** Steam from Flathub (Windows games run through Proton), frame rate and heat on the game, a frame limit, pause and
   sleep, Remote Play, and the state of the graphics driver, all in Settings › Games.
 - **Cloud files and safety:** OneDrive, Google Drive, Dropbox, pCloud, MEGA and Nextcloud as folders in Files; fingerprint
@@ -181,6 +183,7 @@ Open **Settings › 4lii's Taste**. Start with **Simple**, **Balanced** or **Eve
 | Widgets on the desktop | Behind the windows: the time and both dates, the weather, notes and a timer. Drag the clock to move them; each new note has its own place. |
 | Volume and brightness | Small pop-ups above the dock, with the percentage. You can also ask Claude: “volume 40”. |
 | Lock screen | A clear wallpaper, a big clock, the weather, the battery and the sign of 4lii OS |
+| Suggestions | A feature offers itself when it helps, with one small button. At most one in 10 minutes; one you ignore three times stays away. Off and on again brings them all back. |
 | Floating buttons | They come where you need them, in any app: emoji, voice and clipboard while you type, copy and Ask Claude on selected text, places after you move a window. |
 | Emoji picker | The smiley next to the cursor and in the dock: search in English or Persian, click one and it is typed |
 | Show the language | A quick sign in the middle of the screen when the keyboard changes, like EN |
