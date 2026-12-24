@@ -182,7 +182,7 @@ export class ClipboardHistory {
             }
             return Clutter.EVENT_PROPAGATE;
         });
-        this._ext.trackRainbow(card);
+        this._ext.trackEdge(card);
         popup.place();
         entry.grab_key_focus();
     }
@@ -407,7 +407,7 @@ export class AreaPicker {
 }
 
 // ---- one Control Center: GNOME's own top-right menu (every switch, Wi-Fi and Bluetooth lists, sliders), with
-// rounder Mac-style tiles and two more tiles, Ask Claude and AI Home. No second menu.
+// rounder Mac-style tiles and one more tile, Ask Claude (its gear opens our Settings). No second menu.
 export class ControlCenter {
     constructor(ext) {
         this._ext = ext;
@@ -421,7 +421,6 @@ export class ControlCenter {
         menu.box.add_style_class_name('aiw-cc');
         for (const [title, words, icon, run] of [
             ['Ask Claude', 'Opens Claude: talk or type', this._ext.claudeIcon(), () => this._ext.show(this._ext.voiceFirst())],
-            ['AI Home', 'Your chats, tools, themes and all the settings', new Gio.ThemedIcon({name: 'user-home-symbolic'}), () => this._ext.openHome()],
         ]) {
             const tile = new QuickSettings.QuickToggle({title, gicon: icon, toggleMode: false});
             tile.connect('clicked', () => {

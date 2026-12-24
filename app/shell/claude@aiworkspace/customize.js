@@ -1,5 +1,5 @@
 // "Customize your OS how you want": tell Claude what to change; it asks before each change, each can be undone.
-// One page shared by AI Home (app/home/home.js). Plain GTK/libadwaita, no Shell imports.
+// One page shared by Settings (app/home/home.js). Plain GTK/libadwaita, no Shell imports.
 
 import Adw from 'gi://Adw';
 import Gio from 'gi://Gio';
@@ -57,7 +57,7 @@ export class CustomizePage {
         if (!text) return;
         let note;
         if (!this._isOn()) {
-            note = 'Turn on Claude first (AI Home › 4lii’s Taste, the switch at the top).';
+            note = 'Turn on Claude first (Settings › 4lii’s Taste, the switch at the top).';
         } else if (!this._send(text)) {
             note = 'Claude in the desktop is not running. Log out and in, then try again.';
         } else {

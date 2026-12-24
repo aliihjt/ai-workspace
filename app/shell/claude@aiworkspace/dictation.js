@@ -129,7 +129,7 @@ export class Dictation {
         pill.add_child(close);
         Main.layoutManager.addTopChrome(pill);
         this._pill = pill;
-        this._ext.trackRainbow(pill);
+        this._ext.trackEdge(pill);
         this._place();
     }
 

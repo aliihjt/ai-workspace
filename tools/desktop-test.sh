@@ -173,12 +173,12 @@ sleep 1.2
 ev 'Main.overview.hide(); Main.extensionManager.lookup("claude@aiworkspace").stateObj.setSetting("smartmenu", "on"); "ok"' >/dev/null
 sleep 1
 
-# 6) 4lii's Taste: a page of AI Home, not a tile in the top-right menu
+# 6) 4lii's Taste: a page of Settings, not a tile in the top-right menu
 # shellcheck disable=SC2016  # JavaScript, not shell
 [[ $(ev 'let n = 0; const walk = a => { if (typeof a.title === "string" && a.title.includes("Taste")) n++;
     a.get_children?.().forEach(walk); }; walk(Main.panel.statusArea.quickSettings.menu.box); `${n}`') == *'"0"'* ]] ||
     fail "4lii's Taste is still in the top-right menu"
-# AI Home is a separate app the desktop starts: give it the screen this test runs on
+# Settings is a separate app the desktop starts: give it the screen this test runs on
 gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus \
     --method org.freedesktop.DBus.UpdateActivationEnvironment \
     "{'XDG_RUNTIME_DIR': '$XDG_RUNTIME_DIR', 'WAYLAND_DISPLAY': 'wayland-0', 'XDG_SESSION_TYPE': 'wayland',
@@ -192,7 +192,7 @@ done
 sleep 2
 shot 7-4liis-taste.png
 [[ $(ev 'global.get_window_actors().some(a => a.meta_window.title?.includes("Taste"))') == *"'true'"* ]] ||
-    fail "AI Home did not open at 4lii's Taste"
+    fail "Settings did not open at 4lii's Taste"
 # a change from the window (D-Bus Set) is saved and applied at once
 claude Set glow off
 sleep 0.5
@@ -218,7 +218,7 @@ done
 sleep 2
 shot 7b-customize.png
 [[ $(ev 'global.get_window_actors().some(a => a.meta_window.title?.includes("Customize"))') == *"'true'"* ]] ||
-    fail 'AI Home did not open at Customize'
+    fail 'Settings did not open at Customize'
 ev 'global.get_window_actors().forEach(a => a.meta_window.title?.includes("Customize") &&
     a.meta_window.delete(global.get_current_time())); "ok"' >/dev/null
 rm -f "$tweaks/tweak-1"
@@ -261,13 +261,13 @@ shot 12-search.png
 ev 'Main.overview.searchEntry.set_text(""); Main.overview.hide(); "ok"' >/dev/null
 sleep 1
 
-# 10) a reminder that is due (rainbow on the notification, the screen edges glow for a moment)
+# 10) a reminder that is due (an edge around the notification, the screen edges glow for a moment)
 claude Remind 'Call mom'
 sleep 1.5
 shot 13-reminder.png
 sleep 4
 
-# 11) Claude working in the background (panel closed): soft rainbow at the screen edges
+# 11) Claude working in the background (panel closed): a soft glow at the screen edges
 ev "$ext._setState('thinking'); 'ok'" >/dev/null
 sleep 1.5
 shot 14-claude-working.png
@@ -282,7 +282,7 @@ sleep 0.3
 [[ $(ev "$ext._workGlow.visible") == *"'false'"* ]] || fail 'the glow stays on when Claude is stuck'
 ev "$ext._lastHelperAt = GLib.get_monotonic_time() / 1e6; $ext._setState('idle'); 'ok'" >/dev/null
 
-# 12) the rainbow on accent colours: switched-on tiles, switches and sliders in the system menu
+# 12) one colour, the theme's: the style sheet made from it, on switched-on tiles, switches and sliders
 # (one tile is switched on for the picture: Dark Style)
 # shellcheck disable=SC2016  # JavaScript, not shell
 ev 'const walk = a => [a, ...(a.get_children?.() ?? []).flatMap(walk)];
@@ -290,21 +290,20 @@ ev 'const walk = a => [a, ...(a.get_children?.() ?? []).flatMap(walk)];
     if (globalThis._aiwTile) { globalThis._aiwWas = _aiwTile.checked; _aiwTile.checked = true; } "ok"' >/dev/null
 ev "Main.panel.statusArea.quickSettings.menu.open(); 'ok'" >/dev/null
 sleep 1.5
-shot 15-rainbow-accents.png
+shot 15-theme-colour.png
+[[ $(ev "imports.gi.St.ThemeContext.get_for_stage(global.stage).get_theme().get_custom_stylesheets().some(f => f.get_path().endsWith('colours/shell.css'))") == *"'true'"* ]] ||
+    fail 'the colours of the theme are not loaded'
 # shellcheck disable=SC2016  # JavaScript, not shell
-[[ $(ev 'let n = 0; const walk = a => { if (a.get_style?.()?.includes("background-gradient-start")) n++; a.get_children().forEach(walk); };
-    walk(Main.panel.statusArea.quickSettings.menu.box); `${n}`') != *'"0"'* ]] || fail 'no rainbow on the switched-on tiles'
+[[ $(ev "const [, c] = _aiwTile.get_theme_node().lookup_color('background-color', false) ?? []; const t = _aiwTile.get_first_child().get_theme_node().get_background_color();
+    const hex = x => x ? '#' + [x.red, x.green, x.blue].map(v => v.toString(16).padStart(2, '0')).join('') : ''; [hex(c), hex(t)].includes($ext._accent)") == *"'true'"* ]] || fail 'a switched-on tile is not in the colour of the theme'
 ev 'Main.panel.statusArea.quickSettings.menu.close(); if (globalThis._aiwTile) _aiwTile.checked = _aiwWas; "ok"' >/dev/null
 sleep 0.8
-# nothing left behind once the menu closed: no rainbow edge, no rainbow colour on its tiles
+# nothing left behind once the menu closed: no edge
 # (a notification still on the screen keeps its own edge)
-[[ $(ev "$ext._rainbow._frames.has(Main.panel.statusArea.quickSettings.menu.box)") == *"'false'"* ]] || fail 'a rainbow edge stayed after the menu closed'
-# shellcheck disable=SC2016  # JavaScript, not shell
-[[ $(ev 'let n = 0; const walk = a => { if (a.get_style?.()?.includes("background-gradient-start")) n++; a.get_children().forEach(walk); };
-    walk(Main.panel.statusArea.quickSettings.menu.box); `${n}`') == *'"0"'* ]] || fail 'rainbow colours stayed after the menu closed'
+[[ $(ev "$ext._edges._frames.has(Main.panel.statusArea.quickSettings.menu.box)") == *"'false'"* ]] || fail 'an edge stayed after the menu closed'
 
-# 13) the rainbow in apps (GTK 4 and GTK 3)
-grep -q 'AI Workspace rainbow' "${XDG_CONFIG_HOME:-$HOME/.config}/gtk-4.0/gtk.css" || fail 'apps did not get the rainbow'
+# 13) the same colour in apps (GTK 4 and GTK 3)
+grep -q 'AI Workspace colours' "${XDG_CONFIG_HOME:-$HOME/.config}/gtk-4.0/gtk.css" || fail 'apps did not get the colours'
 here=$(cd "$(dirname "$0")" && pwd)
 for v in 4 3; do
     gjs -m "$here/gtk-test.js" "$v" &
@@ -418,15 +417,15 @@ shot 27-ask-area.png
 ev "$ext.hide(); 'ok'" >/dev/null
 sleep 0.5
 
-# 20) one Control Center: GNOME's own menu opens, with Ask Claude and AI Home in it; off: they are gone
+# 20) one Control Center: GNOME's own menu opens, with Ask Claude in it; off: it is gone
 ev "Main.panel.statusArea.quickSettings.menu.open(); 'ok'" >/dev/null
 sleep 1
 shot 28-control-center.png
 [[ $(ev "Main.panel.statusArea.quickSettings.menu.isOpen") == *"'true'"* ]] || fail 'the Control Center did not open'
 # shellcheck disable=SC2016  # JavaScript, not shell
-tiles='let n = 0; const walk = a => { if (a.mapped && ["Ask Claude", "AI Home"].includes(a.title)) n++;
+tiles='let n = 0; const walk = a => { if (a.mapped && a.title === "Ask Claude") n++;
     a.get_children?.().forEach(walk); }; walk(Main.panel.statusArea.quickSettings.menu.box); `${n}`'
-[[ $(ev "$tiles") == *"'2'"* || $(ev "$tiles") == *'"2"'* ]] || fail "Claude is not in the Control Center: $(ev "$tiles")"
+[[ $(ev "$tiles") == *'"1"'* ]] || fail "Claude is not in the Control Center: $(ev "$tiles")"
 claude Set maccc off
 sleep 0.3
 [[ $(ev "$ext._cc === null") == *"'true'"* ]] || fail 'the Control Center did not go back to normal'
@@ -464,7 +463,7 @@ shot 31-pc-health.png
 ev "$ext.hide(); 'ok'" >/dev/null
 sleep 0.5
 
-# 23) voice first, like Siri: a rainbow wave while it listens, your words and a short answer; ⌨ to type
+# 23) voice first, like Siri: a wave while it listens, your words and a short answer; ⌨ to type
 ev "$ext.newConversation(); $ext._clearChips(); $ext.show(false); 'ok'" >/dev/null
 sleep 1.5  # the panel opens once the picture of the screen is taken
 ev "$ext._setTyping(false); $ext._setState('listening'); $ext._wave.setLevel(0.7); 'ok'" >/dev/null
@@ -484,17 +483,17 @@ shot 34-keyboard.png
 ev "$ext.hide(); 'ok'" >/dev/null
 sleep 0.5
 
-# 24) AI Home: everything about Claude in one app, voice first; asked there, the answer comes back there
+# 24) Settings: everything about Claude in one app, voice first; asked there, the answer comes back there
 aiw_home="${XDG_DATA_HOME:-$HOME/.local/share}/aiworkspace/app/home/home.js"
 gjs -m "$aiw_home" --quiet &
 home_app=$!
 sleep 5
-kill -0 "$home_app" 2>/dev/null || fail 'AI Home did not start'
+kill -0 "$home_app" 2>/dev/null || fail 'Settings did not start'
 shot 35-ai-home.png
-[[ $(ev "$ext._homeActive") == *"'true'"* ]] || fail 'AI Home did not tell the desktop it is in front'
+[[ $(ev "$ext._homeActive") == *"'true'"* ]] || fail 'Settings did not tell the desktop it is in front'
 claude HomeAsk 'سلام، حالت چطوره؟'
 sleep 4
-[[ $(visible) == *'Visible = false'* ]] || fail 'asking in AI Home opened the panel too'
+[[ $(visible) == *'Visible = false'* ]] || fail 'asking in Settings opened the panel too'
 shot 36-ai-home-answer.png
 claude NewConversation
 kill "$home_app" 2>/dev/null
@@ -560,7 +559,7 @@ ev 'Main.extensionManager.disableExtension("claude@aiworkspace"); "ok"' >/dev/nu
 sleep 1.5
 # shellcheck disable=SC2016  # JavaScript, not shell
 [[ $(ev 'const n = Main.layoutManager.uiGroup.get_children().filter(a => a.constructor.$gtype?.name === "StDrawingArea").length; `${n}`') == *'"0"'* ]] ||
-    fail 'rainbow edges stayed on the screen after the extension was turned off'
+    fail 'edges stayed on the screen after the extension was turned off'
 ev 'Main.panel.statusArea.quickSettings.menu.close(); Main.extensionManager.enableExtension("claude@aiworkspace"); "ok"' >/dev/null
 sleep 2
 [[ $(ev 'Main.extensionManager.lookup("claude@aiworkspace").state') == *"'1'"* ]] || fail 'the extension did not come back on'

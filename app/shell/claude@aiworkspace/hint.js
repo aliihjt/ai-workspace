@@ -1,5 +1,5 @@
 // A short hint beside a button while the pointer rests on it: hint(button, 'what it does'). One label for all of them.
-// The apps (AI Home, the preview) use GTK's own tooltips for the same thing.
+// The apps (Settings, the preview) use GTK's own tooltips for the same thing.
 
 import GLib from 'gi://GLib';
 import St from 'gi://St';

@@ -1,4 +1,4 @@
-// The modes of the Control Center (controls.js) and AI Home: what each one changes. Everything goes back afterwards.
+// The modes of the Control Center (controls.js) and Settings: what each one changes. Everything goes back afterwards.
 // settings: on/off settings of GNOME; volume, brightness: turned down to this percentage; awake: the screen stays on;
 // calm: the rainbow stands still; power: the power profile, when the PC has them.
 

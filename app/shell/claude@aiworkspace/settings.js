@@ -1,4 +1,4 @@
-// "4lii's Taste": every setting of Claude in the desktop, behind a front page with search and categories. Shown inside AI Home
+// "4lii's Taste": every setting of Claude in the desktop, behind a front page with search and categories. Shown inside Settings
 // (app/home/home.js). Changes go to the running desktop over D-Bus, so they apply at once; without it they are saved
 // to the file. Plain GTK/libadwaita, no Shell imports.
 
@@ -64,12 +64,18 @@ export class TasteSettings {
         this._nav.replace_with_tags(PAGES.some(p => p.id === id) ? ['front', id] : ['front']);
     }
 
+    // the front page with these words already searched
+    find(words) {
+        this.open();
+        this._entry.text = words;
+    }
+
     _categories() {
         const group = new Adw.PreferencesGroup();
         for (const p of PAGES) {
             const row = new Adw.ActionRow({title: p.title, subtitle: p.about, activatable: true});
             const icon = new Gtk.Image({icon_name: p.icon, pixel_size: 18, valign: Gtk.Align.CENTER,
-                css_classes: ['aiw-category', `aiw-${p.color}`]});
+                css_classes: ['aiw-category']});
             row.add_prefix(icon);
             row.add_suffix(new Gtk.Image({icon_name: 'go-next-symbolic', css_classes: ['dim-label']}));
             row.connect('activated', () => this._nav.push_by_tag(p.id));
@@ -81,7 +87,7 @@ export class TasteSettings {
     // search: every setting in one list, filtered while you type
     _searchBox() {
         const group = new Adw.PreferencesGroup();
-        const entry = new Gtk.SearchEntry({placeholder_text: 'Search settings', css_classes: ['aiw-search']});
+        const entry = this._entry = new Gtk.SearchEntry({placeholder_text: 'Search settings', css_classes: ['aiw-search']});
         entry.connect('search-changed', () => {
             const words = entry.text.toLowerCase().split(/\s+/).filter(Boolean);
             let hits = 0;
@@ -92,7 +98,7 @@ export class TasteSettings {
             for (const part of this._parts) part.visible = !words.length;
             this._found.visible = words.length > 0;
             this._found.title = hits ? '' : 'Nothing found';
-            this._found.description = hits ? '' : 'Try another word, like “voice”, “dock” or “color”.';
+            this._found.description = hits ? '' : 'Try another word, like “voice”, “dock” or “icons”.';
         });
         group.add(entry);
         return group;
@@ -116,13 +122,8 @@ export class TasteSettings {
 
     _header() {
         const group = new Adw.PreferencesGroup();
-        const logo = GLib.build_filenamev([GLib.get_user_data_dir(), 'aiworkspace', 'app', 'assets', 'ai-workspace.svg']);
         const row = new Adw.SwitchRow({title: 'Claude', subtitle: 'Part of your desktop', css_classes: ['aiw-master']});
-        if (GLib.file_test(logo, GLib.FileTest.EXISTS)) {
-            const image = Gtk.Image.new_from_file(logo);
-            image.set_pixel_size(44);
-            row.add_prefix(image);
-        }
+        row.add_prefix(new Gtk.Image({icon_name: 'aiworkspace', pixel_size: 44}));
         row.connect('notify::active', () => this._set('enabled', row.active ? 'on' : 'off'));
         this._rows.enabled = [row];
         group.add(row);
@@ -251,7 +252,7 @@ export class TasteSettings {
             hearing: this._flags.voice === false || this._flags.accurate === false,
         };
         // the Mac look, the dock and the top bar work whether Claude is on or off
-        const own = ['enabled', 'maclook', 'macdock', 'theme', 'center', 'snap', 'switcher', 'preview', 'osd', 'lock'];
+        const own = ['enabled', 'maclook', 'macdock', 'theme', 'rainbowapps', 'appicons', 'center', 'snap', 'switcher', 'preview', 'osd', 'lock'];
         for (const [key, rows] of Object.entries(this._rows)) {
             for (const row of rows) {
                 if (key === 'theme' && row.model.get_n_items() !== CHOICES.theme.length)  // Claude made one, or one is gone

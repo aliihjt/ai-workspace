@@ -14,7 +14,6 @@
   background-gradient-end: rgba(22, 22, 32, 0.84);
   color: #f3f3f5;
   border: 1px solid rgba(255, 255, 255, 0.16);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.32);
 }
 .aiw-card.aiw-light {
   background-color: rgba(250, 250, 252, 0.90);
@@ -22,7 +21,6 @@
   background-gradient-end: rgba(238, 236, 250, 0.90);
   color: #1d1d1f;
   border: 1px solid rgba(0, 0, 0, 0.08);
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.22);
 }
 
 .aiw-heard { font-size: 10.5pt; font-style: italic; color: rgba(243, 243, 245, 0.60); padding: 0 6px; }
@@ -93,7 +91,7 @@
 .aiw-light .aiw-round:hover { background-color: rgba(0, 0, 0, 0.11); }
 .aiw-round.aiw-accent { color: #ffffff; }
 
-/* voice first, like Siri: what you said / "Listening…" above a rainbow wave */
+/* voice first, like Siri: what you said / "Listening…" above a wave */
 .aiw-voice { spacing: 6px; padding-top: 4px; }
 .aiw-voice-text { font-size: 15pt; font-weight: 600; padding: 4px 12px; }
 .aiw-voice-bar { spacing: 8px; }
@@ -167,7 +165,6 @@
   background-gradient-end: rgba(22, 22, 32, 0.88);
   color: #f3f3f5;
   border: 1px solid rgba(255, 255, 255, 0.16);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.32);
 }
 .aiw-smart.aiw-light { background-color: rgba(250, 250, 252, 0.92); background-gradient-start: rgba(255, 255, 255, 0.94); background-gradient-end: rgba(238, 236, 250, 0.92); color: #1d1d1f; border: 1px solid rgba(0, 0, 0, 0.08); }
 .aiw-smart-top { padding: 0 4px; }

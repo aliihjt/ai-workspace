@@ -1,4 +1,4 @@
-// AI Home › This PC: two of its tabs. Storage: what fills the disk and what can go (app/system/storage.py).
+// Settings › This PC: two of its tabs. Storage: what fills the disk and what can go (app/system/storage.py).
 // Startup apps: what opens by itself after log-in (the usual autostart folders; nothing needs a password).
 
 import Adw from 'gi://Adw?version=1';

@@ -298,7 +298,7 @@ export class DesktopWidgets {
         popup.card.add_child(scroll);
         popup.card.add_child(say);
         popup.card.add_child(offer);
-        this._ext.trackRainbow(popup.card);
+        this._ext.trackEdge(popup.card);
         popup.place();
         entry.grab_key_focus();
     }
@@ -386,10 +386,10 @@ export class DesktopWidgets {
                 set(this._degrees, `${Math.round(w.temp)}°  ${w.city}`);
                 set(this._words, `${w.words}, ${Math.round(w.low)}° to ${Math.round(w.high)}°`);
             }
-            const light = this._ext.isLight();
-            if (light) this._column.add_style_class_name('aiw-light');
-            else this._column.remove_style_class_name('aiw-light');
         }
+        // (these two change nothing when nothing changed)
+        if (this._ext.isLight()) this._column.add_style_class_name('aiw-light');
+        else this._column.remove_style_class_name('aiw-light');
         const timer = this._state.timer;
         const left = timer ? Math.ceil(timer.end - now()) : 0;
         if (timer && left <= 0) {

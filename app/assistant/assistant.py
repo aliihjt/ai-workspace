@@ -14,7 +14,7 @@ with one JSON object per line on stdin/stdout.
 "dictate" is voice typing (Windows+H): it listens like "listen", but the words go back as "dictated" for the
 desktop to type where the cursor is, instead of to Claude.
 Live conversation (setting "live"): after a spoken question is answered (out loud, when Claude talks back), it
-listens again by itself while the panel or AI Home is in front ("watching"), so the person can talk back. Silence,
+listens again by itself while the panel or Settings is in front ("watching"), so the person can talk back. Silence,
 or "thanks" / "مرسی", ends it ("live" {on: false}; bye: true when they said goodbye).
 "customize" comes before a question from 4lii's Taste › "Customize your OS how you want": Claude changes the OS as
 asked, with `aiw tweak set` (each change can be undone there), and asks before every change, whatever the freedom setting.
@@ -154,7 +154,7 @@ PC_HELP = (
     "(takes about 15 seconds), `aiw theme list` and `aiw set theme ID` choose one (own: their look from before); "
     "`aiw mode work|movie|game|sleep|off` puts on a mode, `aiw mode make \"for studying at night\"` makes and puts on a new "
     "one; `aiw set autodark on` makes the desktop light by day and dark by night; `aiw storage --json` tells what fills the "
-    "disk (only looks; clearing is theirs to click, in AI Home › This PC › Storage)."
+    "disk (only looks; clearing is theirs to click, in Settings › This PC › Storage)."
 )
 # "Claude's freedom: Smart" in 4lii's Taste: everyday things that are easy to undo, without asking
 QUICK_ACTIONS = [
@@ -180,13 +180,13 @@ LOOK_AT_SETTINGS = ["Bash(gsettings get:*)", "Bash(gsettings list-keys:*)", "Bas
                     "Bash(gsettings list-schemas:*)", "Bash(gsettings range:*)", "Bash(gsettings describe:*)",
                     "Bash(aiw tweak list:*)"]
 CUSTOMIZE = (
-    "they asked from “Customize your OS how you want” (AI Home): change their computer (Zorin OS, GNOME) the "
+    "they asked from “Customize your OS how you want” (Settings): change their computer (Zorin OS, GNOME) the "
     "way they describe. Make every settings change with  aiw tweak set SCHEMA KEY VALUE \"what it does, in a few "
     "words\"  (VALUE as gsettings takes it, e.g. 1.25, true or \"'prefer-dark'\"; one setting per command), so "
-    "they can undo it in AI Home. Find the right keys with gsettings list-recursively, get, range and describe "
+    "they can undo it in Settings. Find the right keys with gsettings list-recursively, get, range and describe "
     "(these only look). They are asked to allow each change, so do one change per command. For things that are not "
     "a GNOME setting (files, themes, apps), say what you will do first. Never use sudo. When done, say in one or two "
-    "sentences what changed and that they can undo it in AI Home › Customize"
+    "sentences what changed and that they can undo it in Settings › Customize"
 )
 # Claude's own notes about the person ("Remembers you")
 MEMORY_TOOLS = ["Edit(~/AI/memory.md)", "Write(~/AI/memory.md)"]
@@ -1245,7 +1245,7 @@ def main():
              wake=wake.running() or (conf["enabled"] and conf["wake"] and wake.available()), screen=conf["screen"],
              can_speak=speaker.available(), can_wake=wake.available())
 
-    watching = [False]  # the panel or AI Home is in front: a live conversation may listen again
+    watching = [False]  # the panel or Settings is in front: a live conversation may listen again
 
     def follow():
         if conf["live"] and conf["enabled"] and watching[0] and not claude.busy and not listener.busy():
@@ -1282,7 +1282,7 @@ def main():
             listener.start("dictate")
         elif kind == "stop":
             listener.stop()
-        elif kind == "watching":  # the panel or AI Home is in front (or not anymore)
+        elif kind == "watching":  # the panel or Settings is in front (or not anymore)
             watching[0] = bool(msg.get("on"))
             if not watching[0] and listener.mode == "follow":
                 listener.cancel()

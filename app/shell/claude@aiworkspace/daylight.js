@@ -1,5 +1,5 @@
 // Light by day, dark by night: is the sun up where this PC is? The place is the weather's city (its coordinates are
-// kept with the weather); without it, day is from 7:00 to 19:00. No Shell or GTK here: AI Home uses it too.
+// kept with the weather); without it, day is from 7:00 to 19:00. No Shell or GTK here: Settings uses it too.
 
 import GLib from 'gi://GLib';
 

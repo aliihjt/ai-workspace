@@ -1,6 +1,6 @@
-// AI Home: the one place for everything about Claude on this PC, voice first (owner's wish).
-// Talk (a glowing orb that listens), Chats, Memory, Tools, Customize your OS, This PC, the Claude account and
-// 4lii's Taste (every setting). It follows the system's light or dark style, like GNOME's own apps.
+// Settings: the one app for this computer and for Claude (owner's wish: AI Home and the system's Settings in one).
+// Claude: Talk (an orb that listens), Chats, Memory, Tools, Customize, the account. This desktop: Themes, 4lii's Taste
+// (every setting of ours), This PC. System: Wi-Fi, display, sound, power… (system.js).
 // It is a window onto the same Claude as the Windows-key panel: the desktop (the GNOME Shell extension) runs
 // Claude and the voice; this app asks over D-Bus (org.aiworkspace.Claude, Home* methods) and follows the
 // signal Event. Started with `aiw home` (gjs -m). GTK 4 + libadwaita, nothing else.
@@ -17,9 +17,10 @@ import Gtk from 'gi://Gtk?version=4.0';
 import Pango from 'gi://Pango';
 
 import {StartupPage, StoragePage} from './pc.js';
+import {SYSTEM, systemPage, wordsOf} from './system.js';
 import {CustomizePage} from '../shell/claude@aiworkspace/customize.js';
 import {TasteSettings} from '../shell/claude@aiworkspace/settings.js';
-import {SETTINGS_FILE, readSettings, writeSettings} from '../shell/claude@aiworkspace/taste.js';
+import {PAGES, SETTINGS_FILE, readSettings, writeSettings} from '../shell/claude@aiworkspace/taste.js';
 import {ask} from '../shell/claude@aiworkspace/ai.js';
 import {MODES, madeModes} from '../shell/claude@aiworkspace/modes.js';
 import {THEMES, madeThemes, wallpaper} from '../shell/claude@aiworkspace/themes.js';
@@ -31,7 +32,7 @@ const AIW = GLib.build_filenamev([HOME, '.local', 'bin', 'aiw']);
 const MEMORY = GLib.build_filenamev([HOME, 'AI', 'memory.md']);
 const HEALTH_QUESTION = 'Check my PC’s health: is anything making it slow, hot or full? Tell me what to fix first.';
 const CLAUDE_LINUX = 'https://code.claude.com/docs/en/desktop-linux';
-const COLORS = [[1.00, 0.45, 0.25], [1.00, 0.26, 0.60], [0.62, 0.38, 1.00], [0.25, 0.56, 1.00], [0.20, 0.84, 0.80]];
+const COLOURS_CSS = GLib.build_filenamev([GLib.get_user_data_dir(), 'aiworkspace', 'colours', 'gtk-4.0.css']);  // the desktop writes it
 
 const CSS = `
 .aiw-home .navigation-sidebar row { min-height: 38px; }
@@ -45,12 +46,9 @@ const CSS = `
 .aiw-theme { padding: 10px; border-radius: 20px; }
 .aiw-theme picture { border-radius: 12px; }
 .aiw-theme.chosen { box-shadow: inset 0 0 0 3px @accent_bg_color; }
-.aiw-category { min-width: 34px; min-height: 34px; border-radius: 10px; color: white; margin: 6px 4px 6px 0; }
-.aiw-purple { background: linear-gradient(160deg, #a37bff, #7a4df0); }
-.aiw-pink { background: linear-gradient(160deg, #ff7fae, #e8457f); }
-.aiw-green { background: linear-gradient(160deg, #4fce86, #1f9d62); }
-.aiw-blue { background: linear-gradient(160deg, #5aa9ff, #2b74ea); }
-.aiw-orange { background: linear-gradient(160deg, #ffb057, #f0782e); }
+.aiw-category { min-width: 34px; min-height: 34px; border-radius: 10px; color: @accent_fg_color; margin: 6px 4px 6px 0; background: @accent_bg_color; }
+.aiw-section { font-size: 9.5pt; font-weight: 700; opacity: 0.6; padding: 14px 10px 4px 10px; }
+.aiw-find { margin: 2px 10px 8px 10px; border-radius: 999px; }
 .aiw-master { padding: 6px 0; }
 .aiw-master label.title { font-size: 14pt; font-weight: 700; }
 .aiw-search { border-radius: 999px; min-height: 40px; }
@@ -144,9 +142,12 @@ class Orb {
         const r = Math.min(w, h) / 2 * Math.min(0.98, this._shown);
         const spin = this.mode === 'thinking' ? t * 2.4 : t * 0.5;
         // the glow behind
-        for (let i = 0; i < COLORS.length; i++) {
-            const a = spin + i * 2 * Math.PI / COLORS.length;
-            const [cr_, cg, cb] = COLORS[i];
+        // the theme's colour in five tones
+        const c = this.widget.get_style_context().lookup_color('accent_bg_color')[1];
+        const base = [c.red, c.green, c.blue], tones = [0, 0.32, -0.22, 0.14, -0.1];
+        for (let i = 0; i < tones.length; i++) {
+            const a = spin + i * 2 * Math.PI / tones.length;
+            const [cr_, cg, cb] = base.map(v => (tones[i] > 0 ? v + (1 - v) * tones[i] : v * (1 + tones[i])));
             const x = cx + Math.cos(a) * r * 0.32, y = cy + Math.sin(a) * r * 0.32;
             const glow = new Cairo.RadialGradient(x, y, 0, x, y, r * 0.95);
             glow.addColorStopRGBA(0, cr_, cg, cb, 0.85);
@@ -177,7 +178,7 @@ class HomeWindow {
         this.app = app;
         this.conf = readSettings();
         this.typing = false;
-        this.window = new Adw.ApplicationWindow({application: app, title: 'AI Home', default_width: 1040,
+        this.window = new Adw.ApplicationWindow({application: app, title: 'Settings', default_width: 1060,
             default_height: 720, css_classes: ['background', 'aiw-home']});
         const split = new Adw.NavigationSplitView({min_sidebar_width: 220, max_sidebar_width: 260});
         this.stack = new Gtk.Stack({transition_type: Gtk.StackTransitionType.CROSSFADE});
@@ -191,31 +192,54 @@ class HomeWindow {
             ['themes', 'Themes', 'applications-graphics-symbolic', 'Pick one, or describe one', () => this._themesPage()],
             ['health', 'This PC', 'computer-symbolic', 'Health, storage, startup apps', () => this._pcPage()],
             ['account', 'Claude account', 'avatar-default-symbolic', 'Sign-in and the Claude app', () => this._accountPage()],
-            ['taste', "4lii's Taste", 'emblem-system-symbolic', 'All the settings', () => this._tastePage()],
+            ['taste', "4lii's Taste", 'emblem-system-symbolic', 'Dock, menus, voice, privacy, look', () => this._tastePage()],
         ];
-        this._titles = Object.fromEntries(pages.map(([id, title]) => [id, title]));
+        const desktop = ['themes', 'taste', 'health'];
+        const order = [...pages.filter(([id]) => !desktop.includes(id)).map(p => ['Claude', ...p]),
+            ...desktop.map(id => ['This desktop', ...pages.find(p => p[0] === id)]),
+            ...SYSTEM.map(p => ['System', p.id, p.title, p.icon, p.about, null])];
+        this._titles = Object.fromEntries(order.map(([, id, title]) => [id, title]));
         this.taste = new TasteSettings(call);
         const list = new Gtk.ListBox({css_classes: ['navigation-sidebar']});
         this._rows = {};
-        for (const [id, title, icon, hint, build] of pages) {
-            this.stack.add_named(build(), id);
+        for (const [section, id, title, icon, hint, build] of order) {
+            if (build) this.stack.add_named(build(), id);  // the system's pages are made when they are opened
             const box = new Gtk.Box({spacing: 12});
             box.append(new Gtk.Image({icon_name: icon}));
             box.append(new Gtk.Label({label: title, xalign: 0}));
             const row = new Gtk.ListBoxRow({child: box, tooltip_text: hint});
             row._id = id;
+            row._section = section;
+            row._words = build ? `${title} ${hint}`.toLowerCase() : wordsOf(SYSTEM.find(p => p.id === id));
+            if (id === 'taste') row._words += ` ${PAGES.flatMap(p => [p.title, ...p.groups.flatMap(g => g.rows.flatMap(r => r.slice(1)))]).join(' ').toLowerCase()}`;
             list.append(row);
             this._rows[id] = row;
         }
-        list.connect('row-activated', (_l, row) => {
-            this.show(row._id);
-            split.show_content = true;
+        list.set_header_func((row, before) => {
+            row.set_header(before?._section === row._section ? null
+                : new Gtk.Label({label: row._section, xalign: 0, css_classes: ['aiw-section']}));
         });
+        const find = new Gtk.SearchEntry({placeholder_text: 'Search', css_classes: ['aiw-find']});
+        const hit = row => find.text.toLowerCase().split(/\s+/).every(w => row._words.includes(w));
+        list.set_filter_func(hit);
+        list.set_placeholder(new Gtk.Label({label: 'Nothing found', margin_top: 24, css_classes: ['dim-label']}));
+        const open = row => {
+            this.show(row._id);
+            if (row._id === 'taste' && find.text.trim()) this.taste.find(find.text.trim());
+            split.show_content = true;
+        };
+        find.connect('search-changed', () => list.invalidate_filter());
+        find.connect('activate', () => {
+            const first = Object.values(this._rows).find(hit);
+            if (first) open(first);
+        });
+        list.connect('row-activated', (_l, row) => open(row));
 
         const sideBox = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL});
         sideBox.append(new Adw.HeaderBar());
+        sideBox.append(find);
         sideBox.append(new Gtk.ScrolledWindow({child: list, vexpand: true}));
-        split.sidebar = new Adw.NavigationPage({title: 'AI Home', child: sideBox});
+        split.sidebar = new Adw.NavigationPage({title: 'Settings', child: sideBox});
 
         const contentBox = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL});
         const header = new Adw.HeaderBar();
@@ -244,10 +268,12 @@ class HomeWindow {
     }
 
     show(id, tab = null) {
+        const system = SYSTEM.find(p => p.id === id);
+        if (system && !this.stack.get_child_by_name(id)) this.stack.add_named(systemPage(system), id);
         this.stack.visible_child_name = id;
         this._list.select_row(this._rows[id]);
         this._contentPage.title = this._titles[id];
-        this.window.title = id === 'talk' ? 'AI Home' : `${this._titles[id]} · AI Home`;
+        this.window.title = `${this._titles[id]} · Settings`;
         if (id === 'taste') this.taste.open(tab);
         if (id === 'health') this._openPc(tab);
         if (id === 'chats') this._fillChats();
@@ -751,7 +777,7 @@ class HomeWindow {
         const page = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, spacing: 16, margin_top: 18,
             margin_bottom: 22, margin_start: 28, margin_end: 28});
         page.append(label('Themes', ['aiw-title']));
-        page.append(label('One click changes the wallpaper, the colours and the icons together. “Your own” brings back what you had before.',
+        page.append(label('One click changes the wallpaper, the icons and the colour of everything. “Your own” brings back what you had before.',
             ['aiw-small']));
         page.append(this._makeTheme());
         const flow = new Gtk.FlowBox({selection_mode: Gtk.SelectionMode.NONE, homogeneous: true, column_spacing: 14, row_spacing: 14,
@@ -927,7 +953,7 @@ class HomeWindow {
         if (!hasApp) {
             const get = new Adw.ActionRow({title: 'Get the Claude app for Linux',
                 subtitle: 'The official app (beta) for Ubuntu and Debian, which Zorin is built on. Installing it needs your ' +
-                    'password once; AI Home then opens it instead.', activatable: true});
+                    'password once; Settings then opens it instead.', activatable: true});
             get.add_suffix(new Gtk.Image({icon_name: 'adw-external-link-symbolic'}));
             get.connect('activated', () => Gio.AppInfo.launch_default_for_uri(CLAUDE_LINUX, null));
             group.add(get);
@@ -951,12 +977,28 @@ app.connect('startup', () => {
     const css = new Gtk.CssProvider();
     css.load_from_string(CSS);
     Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION);
+    // another theme chosen: this window changes with it at once (other apps when they open the next time)
+    const colours = new Gtk.CssProvider(), file = Gio.File.new_for_path(COLOURS_CSS);
+    const paint = () => file.query_exists(null) && readSettings().rainbowapps === 'on' && colours.load_from_file(file);
+    paint();
+    app._colours = file.monitor_file(Gio.FileMonitorFlags.WATCH_MOVES, null);
+    app._colours.connect('changed', (_m, _f, _o, event) => event !== Gio.FileMonitorEvent.DELETED && paint());
+    Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), colours, Gtk.STYLE_PROVIDER_PRIORITY_USER + 1);
 });
 app.connect('command-line', (_a, cmd) => {
+    const fresh = !app._home?.window.visible;
     if (!app._home) app._home = new HomeWindow(app);
     const [page, tab] = cmd.get_arguments().slice(1).filter(a => !a.startsWith('-'));
-    if (page && app._home._rows[page]) app._home.show(page, tab);
+    // `settings`: from the app menu or the dock; a window that is open already stays where it is
+    if (page === 'settings') fresh && app._home.show('taste');
+    else if (page && app._home._rows[page]) app._home.show(page, tab);
     app._home.window.present();
+    if (fresh) {  // not the search box: nothing is typed yet
+        GLib.timeout_add(GLib.PRIORITY_DEFAULT, 60, () => {
+            app._home._list.get_selected_row()?.grab_focus();
+            return GLib.SOURCE_REMOVE;
+        });
+    }
     // voice first: with voice on, it opens listening (like the panel); --quiet opens without listening
     const conf = readSettings();
     if (!page && !cmd.get_arguments().includes('--quiet') && conf.autolisten !== 'off' && conf.enabled !== 'off' &&
