@@ -349,10 +349,61 @@ json.dump(modes, open(sys.argv[1], "w"), ensure_ascii=False)' "$DATA/modes.json"
                 --method org.aiworkspace.Claude.Restart >/dev/null 2>&1
         echo "$key: $value"
         ;;
+    boot)
+        # the boot logo and the log-in screen: the only part that needs the password, so it runs only when you start it
+        case "${1:-status}" in
+            on | off)
+                if [ -n "${CLAUDECODE:-}" ]; then  # Claude Code sets this in its commands
+                    echo 'Only the person at the PC may start this: Settings › About 4lii OS › When the PC starts.'
+                    exit 1
+                fi
+                if [ "$1" = on ]; then
+                    echo 'This puts the sign of 4lii OS on the boot screen and the log-in screen, in the colour of your theme now.'
+                    echo "It needs your password. Undo it any time with:  aiw boot off"
+                else
+                    echo 'This puts the boot screen and the log-in screen back as they were. It needs your password.'
+                fi
+                if [ $wait_flag = 1 ]; then
+                    read -rp 'Go on? (y/N) ' a
+                    if [[ $a != [yY]* ]]; then exit 0; fi
+                fi
+                if [ "$1" = off ]; then
+                    sudo bash "$APP/boot/boot.sh" off
+                else
+                    colour=$(sed -nE "1s/.*(#[0-9a-f]{6}).*/\1/p" "$DATA/colours/shell.css" 2>/dev/null)
+                    rm -rf "${DATA:?}/boot"
+                    if gjs -m "$APP/boot/draw.js" "$DATA/boot" "${colour:-#4aa3cf}"; then
+                        sudo bash "$APP/boot/boot.sh" on "$DATA/boot" "$APP/assets/4lii-login.svg"
+                    else
+                        echo 'The pictures could not be made. Nothing was changed.'
+                        false
+                    fi
+                fi
+                result=$?
+                pause
+                exit $result
+                ;;
+            window)  # from Settings: in a terminal window of its own
+                for t in gnome-terminal kgx ptyxis; do
+                    if command -v "$t" >/dev/null; then
+                        exec "$t" --title='Boot logo and log-in screen' -- "$LOCALBIN/aiw" boot --wait "${2:-on}"
+                    fi
+                done
+                exec x-terminal-emulator -e "$LOCALBIN/aiw" boot --wait "${2:-on}"
+                ;;
+            status) if boot_logo_on; then echo 'Boot logo: on'; else echo 'Boot logo: off'; fi ;;
+            *) echo 'Usage: aiw boot on | off | status' ;;
+        esac
+        ;;
     undo)
         if [ $wait_flag = 1 ]; then
             read -rp 'Remove 4lii OS from this PC? (y/N) ' a
             if [[ $a != [yY]* ]]; then exit 0; fi
+        fi
+        if boot_logo_on; then
+            echo 'The boot logo and the log-in screen first. This needs your password.'
+            sudo bash "$APP/boot/boot.sh" off ||
+                echo "They are still on. To put them back later:  sudo bash $APP/boot/boot.sh off"
         fi
         systemctl --user disable --now "$TIMER" aiworkspace-update.service >/dev/null 2>&1
         rm -f "$UNITS/$TIMER" "$UNITS/aiworkspace-update.service"
@@ -395,6 +446,7 @@ json.dump(modes, open(sys.argv[1], "w"), ensure_ascii=False)' "$DATA/modes.json"
     *)
         cat <<'EOF'
 aiw status      which version you have, Claude Code's version, daily updates on or off
+aiw boot        the sign of 4lii OS on the boot and log-in screen (on, off; needs your password)
 aiw update      get the newest 4lii OS and Claude Code now
 aiw show        open Claude in the desktop (same as holding the Windows key)
 aiw ask         ask Claude in this terminal

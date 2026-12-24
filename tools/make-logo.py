@@ -6,6 +6,7 @@ import os
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 STROKES = [((6.9, 2.4), (2.9, 9.9)), ((2.9, 9.9), (13.1, 9.9)), ((10.1, 6.3), (10.1, 13.6))]  # in a 16 x 16 box
 WIDTH = 2.0
+FONT = "/usr/share/fonts/opentype/inter/InterDisplay-SemiBold.otf"  # package fonts-inter (OFL)
 
 
 def sign(scale=1.0, dx=0.0, dy=0.0, width=WIDTH):
@@ -36,6 +37,20 @@ def tile(size=128):
 '''
 
 
+def name(size):
+    """The words "4lii OS" as shapes, so that no font is needed where they are shown. Returns the path and its width."""
+    from fontTools.pens.svgPathPen import SVGPathPen
+    from fontTools.pens.transformPen import TransformPen
+    from fontTools.ttLib import TTFont
+    font = TTFont(FONT)
+    glyphs, names, k = font.getGlyphSet(), font.getBestCmap(), size / font["head"].unitsPerEm
+    pen, x = SVGPathPen(glyphs, ntos=lambda v: f"{v:.2f}"), 0.0
+    for c in "4lii OS":
+        glyphs[names[ord(c)]].draw(TransformPen(pen, (k, 0, 0, -k, x, size)))
+        x += glyphs[names[ord(c)]].width * k
+    return pen.getCommands(), x
+
+
 def write(path, text):
     with open(os.path.join(ROOT, *path.split("/")), "w", encoding="utf-8", newline="\n") as f:
         f.write(text)
@@ -48,3 +63,15 @@ if __name__ == "__main__":
 ''')
     write("app/assets/4lii.svg", tile())
     write("docs/4lii-os.svg", tile(160).replace("#565d6e", "#4aa3cf").replace("#2b2f3a", "#0f6c9c").replace('rx="26"', 'rx="37"'))
+    # the boot screen and the log-in screen (app/boot): white, on a dark background
+    path, width = name(40)
+    write("app/assets/4lii-name.svg", f'''<svg xmlns="http://www.w3.org/2000/svg" width="{width:.0f}" height="52" viewBox="0 0 {width:.2f} 52">
+  <path fill="#fff" d="{path}"/>
+</svg>
+''')
+    path, width = name(30)
+    write("app/assets/4lii-login.svg", f'''<svg xmlns="http://www.w3.org/2000/svg" width="{width + 50:.0f}" height="48" viewBox="0 0 {width + 50:.2f} 48">
+  <path fill="#fff" d="{sign(2.5, 0, 4)}"/>
+  <path fill="#fff" transform="translate(48 5)" d="{path}"/>
+</svg>
+''')

@@ -72,6 +72,7 @@ What it gives you:
 - 🔍 **Smart menu**: a short tap of the Windows key opens a new menu: search apps and files, a calculator, your pinned and
   suggested apps, recent files, and **Ask Claude** (questions go straight to Claude), and **All apps** from A to Z. The dock's **Apps** button opens the same menu. Zorin's own menu stays on its taskbar button.
 - 4️⃣ **Its own sign everywhere**: a start screen after you log in, the lock screen, the first menu of the top bar, Settings › About 4lii OS, and the places where the system shows its logo. Turn the start screen off in 4lii's Taste › Look › **Start screen**.
+- 🔑 **Boot logo and log-in screen** (your choice, needs your password): Settings › About 4lii OS › **When the PC starts**, or `aiw boot on` in a terminal. `aiw boot off` puts the old ones back. Nothing else in 4lii OS needs your password.
 - 🖥️ **Mac dock**: your apps in a floating dock at the bottom that zooms under the pointer, with Claude and the Trash. Right-click an app to keep it there or remove it. Zorin's taskbar steps aside while the dock is on.
 - 🌑 **Mac look**: a dark macOS-style theme for your apps and the Mac cursor ([WhiteSur](https://github.com/vinceliuice/WhiteSur-gtk-theme) by Vince Liu).
 - 🙂 **Friendly**: Claude's panel has bigger text, example questions to tap, and a help line; short tips show the first time you use something.

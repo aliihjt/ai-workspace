@@ -458,6 +458,20 @@ class DesktopTest(unittest.TestCase):
         self.assertIn("Main.layoutManager._startingUp && this.conf.splash === 'on'", ext)
         self.assertIn("this._splash?.destroy()", ext)
 
+    def test_boot_step(self):
+        """The only part with sudo: started by the person alone, never by Setup, an update or Claude."""
+        for name in ("Setup.sh", "app/setup.sh", "app/common.sh", "app/home/about.js", "app/assistant/assistant.py"):
+            text = read(*name.split("/"))
+            self.assertNotIn("boot.sh", text, name)
+            self.assertNotRegex(text, r"aiw\"? boot (on|off)", name)
+        for line in read("app", "aiw").splitlines():
+            if re.search(r"\bsudo ", line) and "echo" not in line:
+                self.assertIn('sudo bash "$APP/boot/boot.sh"', line)
+        self.assertIn("Bash(aiw boot:*)", read("app", "claude", ".claude", "settings.json"))
+        boot = read("app", "boot", "boot.sh")
+        self.assertNotRegex(boot, r"grub|/dev/(?!null)|systemctl|/etc/gdm")
+        self.assertIn('[ -n "${CLAUDECODE:-}" ]', read("app", "aiw"))
+
     def test_website(self):
         """Every picture, font and link of the website is there, and nothing loads from another server."""
         page, css, js = (read("docs", f) for f in ("index.html", "style.css", "site.js"))
