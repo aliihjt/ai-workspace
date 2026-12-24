@@ -79,14 +79,14 @@ def main():
     os.makedirs(OUT, exist_ok=True)
     run = lambda *a: subprocess.run(a, check=True, cwd=OUT)  # noqa: E731
     run("ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", "key")
-    run("curl", "-sSfLo", "disk.qcow2", IMAGE)
+    run("curl", "--retry", "8", "--retry-all-errors", "-sSfLo", "disk.qcow2", IMAGE)
     run("qemu-img", "resize", "-q", "disk.qcow2", "24G")
     with open(f"{OUT}/key.pub", encoding="utf-8") as f, open(f"{OUT}/seed.txt", "w", encoding="utf-8") as g:
         g.write(f"#cloud-config\ndisable_root: false\nssh_pwauth: false\nusers:\n  - name: root\n    ssh_authorized_keys: ['{f.read().strip()}']\n")
     run("cloud-localds", "seed.img", "seed.txt")
     os.makedirs(f"{OUT}/tpm", exist_ok=True)
-    run("curl", "-sSfLo", "me.png", FACE)
-    run("curl", "-sSfLo", "stranger.png", STRANGER)
+    run("curl", "--retry", "8", "--retry-all-errors", "-sSfLo", "me.png", FACE)
+    run("curl", "--retry", "8", "--retry-all-errors", "-sSfLo", "stranger.png", STRANGER)
     run("convert", "me.png", "-crop", "256x192+100+0", "+repage", "-resize", "640x480!", "me.jpg")
     run("convert", "stranger.png", "-crop", "320x240+130+170", "+repage", "-resize", "640x480!", "stranger.jpg")
 
