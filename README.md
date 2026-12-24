@@ -110,7 +110,7 @@ The weather comes from Open-Meteo (or wttr.in), which gets only the place you se
 | Update now, or see the version | Settings › **About 4lii OS** |
 | Put the 4lii sign on the boot and log-in screen | Settings › **About 4lii OS** › When the PC starts. The only part that needs your password; click again to undo. |
 
-## ⚙️ Settings
+## 🧰 Settings
 
 Open **Settings › 4lii's Taste**. Start with **Simple**, **Balanced** or **Everything**, then change what you like; most changes work at once.
 
