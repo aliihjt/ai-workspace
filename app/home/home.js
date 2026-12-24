@@ -18,6 +18,7 @@ import Pango from 'gi://Pango';
 
 import {StartupPage, StoragePage} from './pc.js';
 import {OS_NAME, aboutPage} from './about.js';
+import {UpdatesPage} from './updates.js';
 import {SYSTEM, systemPage, wordsOf} from './system.js';
 import {CustomizePage} from '../shell/claude@aiworkspace/customize.js';
 import {TasteSettings} from '../shell/claude@aiworkspace/settings.js';
@@ -221,8 +222,10 @@ class HomeWindow {
         const order = [...pages.filter(([id]) => !desktop.includes(id)).map(p => ['Claude', ...p]),
             ...desktop.map(id => ['This desktop', ...pages.find(p => p[0] === id)]),
             ...SYSTEM.map(p => ['System', p.id, p.title, p.icon, p.about, null]),
-            ['System', 'about', `About ${OS_NAME}`, 'help-about-symbolic', 'Version, processor, memory, update',
-                () => aboutPage(run, () => call('Action', new GLib.Variant('(s)', ['update'])) ?? run([AIW, 'update']))]];
+            ['System', 'updates', 'Updates', 'software-update-available-symbolic', 'New version of 4lii OS, automatic update, what is new',
+                () => (this._updates = new UpdatesPage(run, AIW)).widget],
+            ['System', 'about', `About ${OS_NAME}`, 'help-about-symbolic', 'Version, processor, memory',
+                () => aboutPage(run, () => this.show('updates'))]];
         this._titles = Object.fromEntries(order.map(([, id, title]) => [id, title]));
         this.taste = new TasteSettings(call);
         const list = new Gtk.ListBox({css_classes: ['navigation-sidebar']});
@@ -301,6 +304,7 @@ class HomeWindow {
         this.window.title = `${this._titles[id]} · Settings`;
         if (id === 'taste') this.taste.open(tab);
         if (id === 'health') this._openPc(tab);
+        if (id === 'updates') this._updates.open();
         if (id === 'chats') this._fillChats();
         if (id === 'memory') this._fillMemory();
     }

@@ -1,0 +1,7 @@
+2026-12-24
+- Updates has its own page in Settings: check, update, see what is new, or turn automatic updates off
+- The sign of 4lii OS on the boot screen and the log-in screen, if you want it (Settings › About 4lii OS)
+- A new start screen after you log in, and the sign of 4lii OS on the lock screen
+- One name and one sign everywhere: 4lii OS
+- Settings of the computer and of Claude in one app
+- One colour for everything, from the theme you pick, and one rounded design for all app icons

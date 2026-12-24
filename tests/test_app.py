@@ -409,7 +409,7 @@ class DesktopTest(unittest.TestCase):
         self.assertIn("this._emitEvent(msg)", ext)
         # only GTK, libadwaita, GLib and the extension's own shared files: nothing to install
         for module in re.findall(r"^import .* from '([^']+)';", home, re.M):
-            self.assertTrue(module.startswith(("gi://", "../shell/claude@aiworkspace/")) or module in ("./about.js", "./pc.js", "./system.js", "cairo", "system"),
+            self.assertTrue(module.startswith(("gi://", "../shell/claude@aiworkspace/")) or module in ("./about.js", "./updates.js", "./pc.js", "./system.js", "cairo", "system"),
                             module)
         self.assertNotIn("resource:///org/gnome/shell", read("app", "shell", "claude@aiworkspace", "customize.js"))
         setup = read("app", "setup.sh")
@@ -471,6 +471,16 @@ class DesktopTest(unittest.TestCase):
         boot = read("app", "boot", "boot.sh")
         self.assertNotRegex(boot, r"grub|/dev/(?!null)|systemctl|/etc/gdm")
         self.assertIn('[ -n "${CLAUDECODE:-}" ]', read("app", "aiw"))
+
+    def test_updates(self):
+        """Settings › Updates: the published latest.txt is the version and then the news, and "off" stays off after an update."""
+        news = read("app", "news.txt")
+        self.assertRegex(news, r"^\d{4}-\d\d-\d\d\n- ")
+        for line in news.strip().splitlines():
+            self.assertRegex(line, r"^(\d{4}-\d\d-\d\d|- .+)$")
+        self.assertIn("cat app/version.txt app/news.txt; } > latest.txt", read(".github", "workflows", "build.yml"))
+        timer = read("app", "common.sh").split("install_timer() {")[1].split("\n}\n")[0]
+        self.assertLess(timer.index('[ -e "$AUTO_OFF" ] && return 0'), timer.index("systemctl --user enable"))
 
     def test_website(self):
         """Every picture, font and link of the website is there, and nothing loads from another server."""

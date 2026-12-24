@@ -2,6 +2,7 @@
 # shellcheck shell=bash disable=SC2034  # the variables are used by the scripts that source it
 
 DATA="${XDG_DATA_HOME:-$HOME/.local/share}/aiworkspace"
+AUTO_OFF="$DATA/auto-update-off"
 APP="$DATA/app"
 BIN="$DATA/bin"
 AI="$HOME/AI"
@@ -10,6 +11,7 @@ APPS="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
 UNITS="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
 FONTS="${XDG_DATA_HOME:-$HOME/.local/share}/fonts/vazirmatn"
 RELEASE_TGZ='https://github.com/aliihjt/ai-workspace/releases/download/linux-latest/AI-Workspace.tar.gz'
+LATEST='https://github.com/aliihjt/ai-workspace/releases/download/linux-latest/latest.txt'  # the version and what is new
 TIMER='aiworkspace-update.timer'
 KEYS='org.gnome.settings-daemon.plugins.media-keys'
 KEY_PATH='/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/aiworkspace-ask/'
@@ -386,7 +388,7 @@ EOF
 }
 
 # Daily at 13:00 (or later that day if the PC was off) and at every log-in. Not right now: setup just did it.
-install_timer() {
+install_timer() {  # with automatic updates off, only the service is written: Update now starts it
     mkdir -p "$UNITS"
     cat >"$UNITS/aiworkspace-update.service" <<EOF
 [Unit]
@@ -412,8 +414,9 @@ Persistent=true
 [Install]
 WantedBy=timers.target
 EOF
-    systemctl --user daemon-reload 2>/dev/null &&
-        systemctl --user enable aiworkspace-update.service >/dev/null 2>&1 &&
+    systemctl --user daemon-reload 2>/dev/null || return 1
+    [ -e "$AUTO_OFF" ] && return 0
+    systemctl --user enable aiworkspace-update.service >/dev/null 2>&1 &&
         systemctl --user enable --now "$TIMER" >/dev/null 2>&1
 }
 

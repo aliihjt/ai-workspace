@@ -1949,7 +1949,7 @@ export default class ClaudeExtension extends Extension {
             new: () => this.newConversation(),
             clearhistory: () => this.clearHistory(),
             forget: () => this.forgetMemory(),
-            update: () => this.runAiw(['update'], 'Updating 4lii OS in the background…'),
+            update: () => this.runAiw(['home', 'updates']),
             waketest: () => this.runAiw(['wake-test', 'window']),
             health: () => this.checkHealth(),
             missed: () => this.whatDidIMiss(),
@@ -2047,7 +2047,7 @@ export default class ClaudeExtension extends Extension {
             return;
         }
         if (!this._dictation.active && !this._hasVoice()) {
-            Main.notify('Voice typing', 'Voice is not installed. Update 4lii OS (Settings › About 4lii OS).');
+            Main.notify('Voice typing', 'Voice is not installed. Update 4lii OS (Settings › Updates).');
             return;
         }
         this._smart?.close?.();
@@ -2526,7 +2526,7 @@ export default class ClaudeExtension extends Extension {
     HomeListen(on) {
         if (!on) this._send({type: 'stop'});
         else if (this._hasVoice()) this._send({type: 'listen'});
-        else this._emitEvent({type: 'error', text: 'Voice is not installed. Update 4lii OS (Settings › About 4lii OS).'});
+        else this._emitEvent({type: 'error', text: 'Voice is not installed. Update 4lii OS (Settings › Updates).'});
     }
 
     HomeApprove(allow) {
@@ -3538,7 +3538,7 @@ export default class ClaudeExtension extends Extension {
         } catch (e) {
             console.error(`Claude (AI Workspace): ${e.message}`);
             this._stopHelper();
-            this._setAnswer('Claude could not start. Update 4lii OS (Settings › About 4lii OS) and try again.');
+            this._setAnswer('Claude could not start. Update 4lii OS (Settings › Updates) and try again.');
         }
     }
 
