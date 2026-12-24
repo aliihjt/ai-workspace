@@ -6,6 +6,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APP = os.path.join(ROOT, "app")
@@ -482,6 +483,17 @@ class DesktopTest(unittest.TestCase):
         self.assertIn("setup.sh", read("app", "iso", "first-login.sh"))
         self.assertIn("ExecStart=/opt/4lii-os/app/iso/first-login.sh", read("app", "iso", "first-login.service"))
         self.assertIn("Prompt=never", make)  # a newer Ubuntu has a newer GNOME, which the desktop is not made for
+        with tempfile.TemporaryDirectory() as d:  # the installer's look: every picture is there, and no colour of Ubuntu
+            subprocess.run([sys.executable, os.path.join(ROOT, "app", "iso", "installer.py"), os.path.join(ROOT, "app", "assets"), d, "#2b8fd6"], check=True)
+            with open(os.path.join(d, "whitelabel.yaml"), encoding="utf-8") as f:
+                look = f.read()
+            for picture in re.findall(r'image(?:-dark)?: "([^"]+)"', look):
+                ET.parse(os.path.join(d, "images", picture))
+            slides = sorted(os.listdir(os.path.join(d, "slides")))
+            self.assertEqual(slides, [str(n + 1) for n in range(len(slides))])  # the installer stops at the first gap
+            for n in slides:
+                with open(os.path.join(d, "slides", n, "slide_en_US.html"), encoding="utf-8") as f:
+                    self.assertTrue(os.path.isfile(os.path.join(d, "slides", n, re.search(r'src="([^"]+)"', f.read())[1])))
         build = read(".github", "workflows", "build.yml")
         self.assertNotIn("path: test.iso", build)  # the ISO itself is not shared
         self.assertNotRegex(build, r"upload[^\n]*\.iso")

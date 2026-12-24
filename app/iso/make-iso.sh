@@ -73,6 +73,7 @@ rm -rf "$iso" "$root"
 mkdir -p "$iso" "$root"/{opt/4lii-os,usr/share/4lii-os,usr/share/gdm/dconf,etc/alternatives}
 xorriso -osirrox on -indev "$base" -extract /casper/install-sources.yaml "$iso/install-sources.yaml" \
     -extract /boot/grub/grub.cfg "$iso/grub.cfg" -extract /casper/initrd "$iso/initrd" -extract /md5sum.txt "$iso/md5sum.txt" \
+    -extract /.disk/info "$iso/info" \
     -extract /casper/minimal.squashfs "$iso/minimal.squashfs" >"$WORK/log" 2>&1 || stop "This is not an ISO of Ubuntu Desktop 24.04. Details: $WORK/log"
 chmod -R u+w "$iso"
 cp -r "$SRC" "$root/opt/4lii-os/app"
@@ -109,6 +110,8 @@ printf "[org/gnome/login-screen]\nlogo='/usr/share/4lii-os/login.svg'\n" >"$root
 # no "Upgrade to a newer Ubuntu" window: 4lii OS is made for this one's GNOME
 mkdir -p "$root/etc/update-manager"
 printf '[DEFAULT]\nPrompt=never\n' >"$root/etc/update-manager/release-upgrades"
+# the installer in the look of 4lii OS: its colour, sign and slides
+python3 "$HERE/installer.py" "$SRC/assets" "$root/usr/share/desktop-provision" '#2b8fd6'
 rm -f "$iso/$LAYER.squashfs"
 mksquashfs "$root" "$iso/$LAYER.squashfs" -all-root -comp zstd -no-xattrs -quiet -no-progress >>"$WORK/log"
 echo "    $(du -h "$iso/$LAYER.squashfs" | cut -f1)"
@@ -122,19 +125,22 @@ mkdir -p "$early/conf/conf.d" "$early/usr/share/plymouth/themes"
 cp -r "$theme" "$early/usr/share/plymouth/themes/"
 ln -s /usr/share/plymouth/themes/4lii/4lii.plymouth "$early/usr/share/plymouth/themes/default.plymouth"
 printf 'LAYERFS_PATH=%s.live.squashfs\n' "$LAYER" >"$early/conf/conf.d/default-layer.conf"
+# the ISO's name is 4lii OS now; without this the live system would name its user after it
+printf 'export FLAVOUR=Ubuntu\n' >"$early/conf/conf.d/4lii-os.conf"
 truncate -s %4 "$iso/initrd"
 (cd "$early" && find . | cpio -o -H newc -R 0:0 --quiet) >>"$iso/initrd"
 
 say '5/5  The ISO'
 moves=()
 while read -r from to; do moves+=(-mv "$from" "$to" --); done <"$iso/moves"
-(cd "$iso" && for f in casper/install-sources.yaml boot/grub/grub.cfg casper/initrd "casper/$LAYER.squashfs"; do
+(cd "$iso" && for f in casper/install-sources.yaml boot/grub/grub.cfg casper/initrd "casper/$LAYER.squashfs" .disk/info; do
     printf '%s  ./%s\n' "$(md5sum "$(basename "$f")" | cut -d' ' -f1)" "$f"
 done >>md5sum.txt)
 rm -f "$OUT"
 xorriso -indev "$base" -outdev "$OUT" -boot_image any replay -overwrite on "${moves[@]}" \
     -map "$iso/install-sources.yaml" /casper/install-sources.yaml -map "$iso/grub.cfg" /boot/grub/grub.cfg \
     -map "$iso/initrd" /casper/initrd -map "$iso/$LAYER.squashfs" "/casper/$LAYER.squashfs" -map "$iso/md5sum.txt" /md5sum.txt \
+    -map "$iso/info" /.disk/info \
     -volid 4LII_OS >>"$WORK/log" 2>&1 || stop "The ISO could not be written. Details: $WORK/log"
 rm -rf "$iso" "$root" "$early" "$WORK/base"
 printf '\n\033[32mDone: %s (%s)\033[0m\n' "$OUT" "$(du -h "$OUT" | cut -f1)"

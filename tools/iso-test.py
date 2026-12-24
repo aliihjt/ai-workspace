@@ -4,6 +4,7 @@
 iso-test.py ISO FOLDER   1) the live system from the start menu, 2) an install without questions on an empty virtual disk,
                          3) that disk starts, the new person is logged in by itself, and what the first log-in did is checked.
 """
+import json
 import os
 import re
 import socket
@@ -70,7 +71,7 @@ class PC:
         self.proc = subprocess.Popen(
             ["qemu-system-x86_64", "-m", "6144", "-smp", str(min(4, os.cpu_count())), "-vga", "std", "-display", "none",
              "-accel", "kvm" if kvm else "tcg,thread=multi", "-cpu", "host" if kvm else "max", "-monitor", f"unix:{sock},server,nowait",
-             "-serial", f"file:{OUT}/{name}.serial", *args])
+             "-serial", f"file:{OUT}/{name}.serial", "-usb", "-device", "usb-tablet", "-qmp", f"unix:{sock}.qmp,server,nowait", *args])
         time.sleep(2)
         self.sock = socket.socket(socket.AF_UNIX)
         self.sock.connect(sock)
@@ -98,6 +99,18 @@ class PC:
                    '"': "shift-apostrophe", ";": "semicolon", "$": "shift-4", "|": "shift-backslash", "&": "shift-7"}
         self.keys(*[special.get(c) or (f"shift-{c.lower()}" if c.isupper() else c) for c in text])
 
+    def click(self, x, y):
+        """x and y: 0 to 1, of the screen's width and height."""
+        def say(what, **arguments):
+            qmp.sendall((json.dumps({"execute": what, "arguments": arguments}) + "\n").encode())
+            time.sleep(0.2)
+        with socket.socket(socket.AF_UNIX) as qmp:
+            qmp.connect(f"{OUT}/{self.name}.mon.qmp")
+            say("qmp_capabilities")
+            say("input-send-event", events=[{"type": "abs", "data": {"axis": a, "value": int(v * 32767)}} for a, v in (("x", x), ("y", y))])
+            for down in (True, False):
+                say("input-send-event", events=[{"type": "btn", "data": {"button": "left", "down": down}}])
+
     def logs(self):
         """The logs of the live system, on the serial port (its person "ubuntu" has no password)."""
         self.keys("ctrl-alt-f3")
@@ -120,8 +133,12 @@ def main():
     subprocess.run(["cp", "/usr/share/OVMF/OVMF_VARS_4M.fd", VARS], check=True)
 
     print("1) the live system", flush=True)
-    pc = PC("live", *firmware, "-cdrom", ISO, "-boot", "d")
-    pc.run(240, 8)
+    subprocess.run(["qemu-img", "create", "-q", "-f", "qcow2", DISK, "40G"], check=True)  # empty, only for the installer's pages
+    pc = PC("live", *firmware, "-cdrom", ISO, "-boot", "d", "-drive", f"file={DISK},if=virtio,format=qcow2")
+    pc.run(200, 8)
+    for _ in range(10):  # the installer's pages, for their look: "Next" (it stops by itself where something must be typed)
+        pc.click(0.843, 0.898)
+        pc.run(5, 4)
     pc.logs()
     pc.stop()
 

@@ -168,8 +168,10 @@
   Ubuntu 24.04 desktop's ISO + the layer casper/minimal.standard.4lii.squashfs (layers go by name; edit-iso.py renames what comes on top,
   the live layer too, and makes it the installer's one choice). In the layer: /opt/4lii-os (app, seed = voice, Claude Code, themes, fonts),
   the user service 4lii-first-login (before GNOME starts: links the seed into the home, then app/setup.sh with AIW_FROM_ISO=1, no internet
-  needed), the boot theme and log-in logo. Copies onto files that may be such links need `cp --remove-destination`. Updates are the usual
-  ones. Ubuntu's dock steps aside like Zorin's taskbar (TASKBARS). Test: build.yml with input iso=true (tools/iso-test.py: live system, an
+  needed), the boot theme and log-in logo. Copies onto files that may be such links need `cp --remove-destination`. The installer has the look of 4lii OS
+  (installer.py writes /usr/share/desktop-provision: Ubuntu's own way for a colour, pictures, slides and a window title; `.disk/info` gives the
+  name, FLAVOUR in the initrd keeps the live user "ubuntu"); sentences like "Welcome to Ubuntu" are inside Ubuntu's signed app: never patch it.
+  Updates are the usual ones. Ubuntu's dock steps aside like Zorin's taskbar (TASKBARS). Test: build.yml with input iso=true (tools/iso-test.py: live system, an
   install on a virtual disk, its first log-in; uploads pictures only).
 - The website (docs/, plain HTML; GitHub Pages from main › /docs, https://aliihjt.github.io/ai-workspace/): nothing from other servers (no
   Google fonts). Its theme picker changes the picture and the page's colours together (site.js, style.css data-theme). Pictures are
