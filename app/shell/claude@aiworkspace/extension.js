@@ -27,6 +27,7 @@ import {accentOf, appCss, logo, macCss, onPane, shellCss} from './colours.js';
 import {isNight} from './daylight.js';
 import {dropHints, hint} from './hint.js';
 import {SessionRestore} from './session.js';
+import {StartScreen} from './splash.js';
 import {Writer} from './writer.js';
 import {Shots} from './shots.js';
 import {FloatingButtons} from './floating.js';
@@ -1200,6 +1201,7 @@ export default class ClaudeExtension extends Extension {
         this._syncFilesScript();
         this._loadHistory();
         this._syncLook();
+        if (Main.layoutManager._startingUp && this.conf.splash === 'on') this._startScreen();  // the colours are there now
         for (const [key] of PARTS) this._syncPart(key);
         this._syncPreview();
         this._syncDock();
@@ -1517,6 +1519,16 @@ export default class ClaudeExtension extends Extension {
         } catch (e) {
             this._iconsFor = null;
             console.error(`AI Workspace: app icons: ${e.message}`);
+        }
+    }
+
+    // after log-in, while GNOME builds the desktop
+    _startScreen() {
+        const sign = [OS_LOGO, OS_SOURCE].find(f => GLib.file_test(f, GLib.FileTest.EXISTS));
+        try {
+            if (sign) this._splash = new StartScreen(sign, this._wantedTheme().scheme === 'light');
+        } catch (e) {  // the desktop comes without it
+            console.error(`AI Workspace: start screen: ${e.message}`);
         }
     }
 
@@ -2407,6 +2419,8 @@ export default class ClaudeExtension extends Extension {
 
     _stop() {
         this._enabled = false;
+        this._splash?.destroy();
+        this._splash = null;
         this._writer?.close();
         this._writer = null;
         for (const [key] of PARTS) {

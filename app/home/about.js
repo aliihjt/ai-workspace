@@ -7,7 +7,7 @@ import Gtk from 'gi://Gtk?version=4.0';
 import Pango from 'gi://Pango';
 
 export const OS_NAME = '4lii OS';
-const SITE = 'https://github.com/aliihjt/ai-workspace';
+const SITE = 'https://aliihjt.github.io/ai-workspace/', CODE = 'https://github.com/aliihjt/ai-workspace';
 const APP = GLib.build_filenamev([GLib.get_user_data_dir(), 'aiworkspace', 'app']);
 
 function read(path) {
@@ -80,6 +80,7 @@ export function aboutPage(run, update) {
     });
     head.append(sign);
     head.append(new Gtk.Label({label: OS_NAME, css_classes: ['aiw-status']}));
+    head.append(new Gtk.Label({label: 'The desktop with Claude built in', css_classes: ['dim-label']}));
     head.append(new Gtk.Label({label: `Version ${read(GLib.build_filenamev([APP, 'version.txt'])) || 'local copy'}`,
         css_classes: ['aiw-small'], selectable: true, focusable: false}));
     top.add(head);
@@ -110,8 +111,12 @@ export function aboutPage(run, update) {
         update();
         row.subtitle = 'Updating in the background…';
     }));
-    more.add(link('Website', 'What it can do, and its source code', 'adw-external-link-symbolic',
+    more.add(link('Website', 'Pictures, what it can do, and how to install it', 'adw-external-link-symbolic',
         () => Gio.AppInfo.launch_default_for_uri(SITE, null)));
+    more.add(link('Source code', 'Everything it is made of, on GitHub', 'adw-external-link-symbolic',
+        () => Gio.AppInfo.launch_default_for_uri(CODE, null)));
+    more.add(link('Report a problem', 'Write what went wrong (needs a GitHub account)', 'adw-external-link-symbolic',
+        () => Gio.AppInfo.launch_default_for_uri(`${CODE}/issues`, null)));
     page.add(more);
     page.add(new Adw.PreferencesGroup({description: `${OS_NAME} is an independent project. It is not made or endorsed by Zorin, Ubuntu, ` +
         'GNOME or Anthropic; their names and signs belong to them.'}));

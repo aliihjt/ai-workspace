@@ -15,7 +15,7 @@ export const DEFAULTS = {
     maclook: 'on', macdock: 'on', maccc: 'on', clipboard: 'on', dictation: 'on', live: 'on', notifications: 'on',
     center: 'on', snap: 'on', switcher: 'on', osd: 'on', lock: 'on', preview: 'on', theme: 'own',
     shots: 'on', appvolume: 'on', sysmon: 'on', modes: 'on', autodark: 'off',
-    widgets: 'on', langpill: 'on', emoji: 'on', restore: 'on', floating: 'on',
+    widgets: 'on', langpill: 'on', emoji: 'on', restore: 'on', floating: 'on', splash: 'on',
     aiwriting: 'on', aishots: 'on', aisystem: 'on', aimodes: 'on', ainote: 'on', airestore: 'on',
     aibuttons: 'on', aicenter: 'on', aiwindows: 'on', aipreview: 'on', ailock: 'on',
     holdtime: 'normal', voice: 'auto', answers: 'short', iconshape: 'rounded', hearing: 'accurate', hearlang: 'auto',
@@ -107,7 +107,7 @@ export const PAGES = [
             ['center', 'Widgets and grouped notifications', 'Click the clock: weather, battery, the Persian date, and notifications by app'],
             ['widgets', 'Widgets on the desktop', 'Behind the windows: the time and both dates, the weather, a note and a timer. Drag the clock to move them.'],
             ['osd', 'Volume and brightness', 'Small pop-ups above the dock, with the percentage. You can also ask Claude: “volume 40”.'],
-            ['lock', 'Lock screen', 'A clear wallpaper, a big clock, the weather and the battery'],
+            ['lock', 'Lock screen', 'A clear wallpaper, a big clock, the weather, the battery and the sign of 4lii OS'],
         ]},
         {title: 'Typing and floating buttons', rows: [
             ['floating', 'Floating buttons', 'They come where you need them, in any app: emoji, voice and clipboard while you type, copy and Ask Claude on selected text, places after you move a window.'],
@@ -137,6 +137,7 @@ export const PAGES = [
         {title: 'Style', rows: [
             ['theme', 'Theme', 'Wallpaper, icons and one colour for everything. See them on the Themes page.'],
             ['autodark', 'Light by day, dark by night', 'Changes at sunrise and sunset of your city. The Mac look, which is dark, is then for the night.'],
+            ['splash', 'Start screen', 'The sign of 4lii OS after you log in, while the desktop gets ready'],
             ['maclook', 'Mac look', 'A dark macOS-style look for apps, and the Mac cursor'],
         ]},
         {title: 'Apps', rows: [

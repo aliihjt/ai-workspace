@@ -383,7 +383,7 @@ class DesktopTest(unittest.TestCase):
                                  "maccc", "clipboard", "dictation", "live", "notifications",
                                  "center", "snap", "switcher", "osd", "lock", "preview", "theme",
                                  "shots", "appvolume", "sysmon", "modes", "autodark",
-                                 "widgets", "langpill", "emoji", "restore", "floating",
+                                 "widgets", "langpill", "emoji", "restore", "floating", "splash",
                                  "aibuttons", "aicenter", "aiwindows", "aipreview", "ailock",
                                  "aiwriting", "aishots", "aisystem", "aimodes", "ainote", "airestore"})
         for name in names:
@@ -449,6 +449,14 @@ class DesktopTest(unittest.TestCase):
         self.assertIn("openHome('about')", ext)
         self.assertIn("'about', `About ${OS_NAME}`", read("app", "home", "home.js"))
         self.assertIn("aiworkspace{,-4lii}.svg", read("app", "common.sh"))  # `aiw undo`
+
+    def test_start_screen(self):
+        """It always goes away by itself, lets clicks through, and comes only at log-in."""
+        splash, ext = read("app", "shell", "claude@aiworkspace", "splash.js"), read("app", "shell", "claude@aiworkspace", "extension.js")
+        self.assertIn("this._later(GIVE_UP_MS, () => this._leave())", splash)
+        self.assertIn("reactive: false", splash)
+        self.assertIn("Main.layoutManager._startingUp && this.conf.splash === 'on'", ext)
+        self.assertIn("this._splash?.destroy()", ext)
 
     def test_website(self):
         """Every picture, font and link of the website is there, and nothing loads from another server."""

@@ -16,6 +16,7 @@ import {mix} from '../shell/claude@aiworkspace/colours.js';
 const SIZES = [48, 96, 256];
 const [NAME, BASE, COLOUR, SHAPE] = System.programArgs;
 const DATA_DIRS = [GLib.get_user_data_dir(), ...GLib.get_system_data_dirs()];
+const ASSETS = GLib.build_filenamev([GLib.get_user_data_dir(), 'aiworkspace', 'app', 'assets']);
 const OUT = GLib.build_filenamev([GLib.get_user_data_dir(), 'icons', NAME]);
 // apps whose own sign has another name
 const SIGNS = {
@@ -182,6 +183,20 @@ for (const name of ['user-trash', 'user-trash-full']) {
     const sign = best.get(`${name}-symbolic`) ?? best.get('user-trash-symbolic');
     if (!sign || GLib.file_test(GLib.build_filenamev([dirOf(256, 'places'), `${name}.png`]), GLib.FileTest.EXISTS)) continue;
     for (const s of SIZES) draw(sign.path, true, s, GLib.build_filenamev([dirOf(s, 'places'), `${name}.png`]));
+    made++;
+}
+// where the system shows its own logo: the sign of 4lii OS
+const CLASSIC = ['start-here', 'distributor-logo'], LOGO = GLib.get_os_info('LOGO');
+const logos = new Set([...CLASSIC, ...(LOGO ? [LOGO, `${LOGO}-text`, `${LOGO}-text-dark`, `${LOGO}-icon`] : []),
+    ...[...best.keys()].map(n => n.replace(/-symbolic$/, '')).filter(n => /^(start-here|distributor-logo|(ubuntu|zorin|zorin-os)-(logo|icon))(-|$)/.test(n))]);
+const SIGN = [GLib.build_filenamev([GLib.get_user_data_dir(), 'icons', 'hicolor', 'scalable', 'apps', 'aiworkspace-4lii.svg']),
+    GLib.build_filenamev([ASSETS, '4lii.svg'])].find(f => GLib.file_test(f, GLib.FileTest.EXISTS));
+for (const name of SIGN ? logos : []) {
+    if (GLib.file_test(GLib.build_filenamev([dirOf(256), `${name}-symbolic.svg`]), GLib.FileTest.EXISTS)) continue;
+    for (const s of SIZES) {
+        GdkPixbuf.Pixbuf.new_from_file_at_scale(SIGN, s, s, true).savev(GLib.build_filenamev([dirOf(s), `${name}.png`]), 'png', [], []);
+        GLib.file_set_contents(GLib.build_filenamev([dirOf(s), `${name}-symbolic.svg`]), text(GLib.build_filenamev([ASSETS, '4lii-symbolic.svg'])));
+    }
     made++;
 }
 const about = (s, kind) => `[${s}x${s}/${kind}]\nSize=${s}\nMinSize=${{48: 8, 96: 65, 256: 129}[s]}\nMaxSize=${{48: 64, 96: 128, 256: 1024}[s]}\nContext=${kind === 'apps' ? 'Applications' : 'Places'}\nType=Scalable\n`;
