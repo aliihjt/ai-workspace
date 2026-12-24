@@ -7,5 +7,9 @@ mkdir -p "$HOME/.config/aiworkspace"
 cp -rsn "$OPT/seed/." "$HOME/"
 cp -n "$OPT/settings" "$HOME/.config/aiworkspace/settings"
 [ -e "$HOME/.config/gnome-initial-setup-done" ] || echo yes >"$HOME/.config/gnome-initial-setup-done"  # our welcome tour does it
+if [ -d /cdrom/casper ]; then  # the live system: the installer is what it is for, so no welcome tour in front of it
+    mkdir -p "$HOME/.local/share/aiworkspace"
+    date +%F >"$HOME/.local/share/aiworkspace/welcome-done"
+fi
 AIW_FROM_ISO=1 bash "$OPT/app/setup.sh" </dev/null
 exit 0

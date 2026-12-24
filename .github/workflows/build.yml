@@ -202,7 +202,7 @@ jobs:
         run: python3 tools/iso-test.py $HOME/test.iso iso-shots
       - name: Pictures only, the ISO itself is not shared
         if: always()
-        run: cd iso-shots && mogrify -format jpg -quality 80 *.ppm && rm -f *.ppm *.mon *.fd *.qcow2 seed.img user-data vmlinuz initrd && ls
+        run: cd iso-shots && mogrify -format jpg -quality 80 *.ppm && rm -f *.ppm *.mon *.fd *.qcow2 seed.img user-data && ls
       - uses: actions/upload-artifact@v4
         if: always()
         with:

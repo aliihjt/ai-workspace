@@ -87,6 +87,26 @@ class PC:
         time.sleep(1)
         return self.proc.poll()
 
+    def keys(self, *names):
+        for name in names:
+            self.sock.send(f"sendkey {name}\n".encode())
+            time.sleep(0.12)
+
+    def type(self, text):
+        special = {" ": "spc", "-": "minus", "/": "slash", ".": "dot", "\n": "ret", "*": "shift-8", ">": "shift-dot", "=": "equal",
+                   '"': "shift-apostrophe", ";": "semicolon", "$": "shift-4", "|": "shift-backslash", "&": "shift-7"}
+        self.keys(*[special.get(c) or (f"shift-{c.lower()}" if c.isupper() else c) for c in text])
+
+    def logs(self):
+        """The logs of the live system, on the serial port (its person "ubuntu" has no password)."""
+        self.keys("ctrl-alt-f3")
+        time.sleep(5)
+        self.type("ubuntu\n")
+        time.sleep(6)
+        self.type('sudo sh -c "cat /proc/cmdline /var/log/installer/*log; journalctl -b --no-pager" > /tmp/l; sudo cp /tmp/l /dev/ttyS0\n')
+        time.sleep(40)
+        self.picture()
+
     def stop(self):
         if self.proc.poll() is None:
             self.proc.terminate()
@@ -101,6 +121,7 @@ def main():
     print("1) the live system", flush=True)
     pc = PC("live", *firmware, "-cdrom", ISO, "-boot", "d")
     pc.run(240, 8)
+    pc.logs()
     pc.stop()
 
     print("2) install", flush=True)
@@ -110,14 +131,17 @@ def main():
     with open(f"{OUT}/user-data", "w", encoding="utf-8") as f:
         f.write(USER_DATA % password)
     subprocess.run(["cloud-localds", f"{OUT}/seed.img", f"{OUT}/user-data"], check=True)
-    for name in ("vmlinuz", "initrd"):
-        subprocess.run(["xorriso", "-osirrox", "on", "-indev", ISO, "-extract", f"/casper/{name}", f"{OUT}/{name}"], check=True, capture_output=True)
     disk = ["-drive", f"file={DISK},if=virtio,format=qcow2,cache=unsafe"]
-    pc = PC("install", *firmware, *disk, "-cdrom", ISO, "-drive", f"file={OUT}/seed.img,if=virtio,format=raw",
-            "-kernel", f"{OUT}/vmlinuz", "-initrd", f"{OUT}/initrd", "-append", "autoinstall quiet splash console=ttyS0 console=tty0")
-    done = pc.run(2100, 20)
-    pc.stop()
+    pc = PC("install", *firmware, *disk, "-cdrom", ISO, "-drive", f"file={OUT}/seed.img,if=virtio,format=raw")
+    time.sleep(12)  # the start menu: "e", then "autoinstall" at the end of the kernel's line, so that the installer asks nothing
+    pc.keys("e", "down", "down", "down", "ctrl-e")
+    pc.type(" autoinstall")
+    pc.picture()
+    pc.keys("ctrl-x")
+    done = pc.run(1500, 20)
     if done != 0:
+        pc.logs()
+        pc.stop()
         sys.exit("The install did not finish.")
 
     print("3) the installed PC", flush=True)
@@ -133,7 +157,7 @@ def main():
     pc.stop()
     checks = re.findall(r"CHECK .*", said())
     print("\n".join(checks))
-    for f in (DISK, VARS, f"{OUT}/seed.img", f"{OUT}/user-data", f"{OUT}/vmlinuz", f"{OUT}/initrd"):
+    for f in (DISK, VARS, f"{OUT}/seed.img", f"{OUT}/user-data"):
         os.unlink(f)
     text = "\n".join(checks)
     good = "CHECK end" in text and "missing" not in text and "not hers: 0" in text and re.search(r"extension .*State: (ACTIVE|ENABLED)", text) \
