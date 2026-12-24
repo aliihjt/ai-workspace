@@ -75,6 +75,8 @@ write_desktop "$APPS/aiworkspace-ask.desktop" 'Ask Claude' \
     'Tell Claude what to do on this PC (or hold the Windows key)' "$LOCALBIN/aiw show" "$ask_icon" false "$hidden"
 write_desktop "$APPS/aiworkspace-claude.desktop" 'Claude' 'Chat with Claude' "$LOCALBIN/aiw claude" "$icon" false \
     "$hidden"$'\nStartupWMClass=AIWorkspaceClaude'
+write_desktop "$APPS/aiworkspace-shots.desktop" 'Screenshot' 'Draw on a screenshot' "$LOCALBIN/aiw shot %f" \
+    applets-screenshooter false "$hidden"$'\nStartupWMClass=org.aiworkspace.Shots'
 write_desktop "$APPS/aiworkspace-undo.desktop" 'Undo AI Workspace' 'Remove AI Workspace from this PC' \
     "$LOCALBIN/aiw undo --wait" "$icon" true "$hidden"
 # separate icons of older versions: all of it is in AI Home now

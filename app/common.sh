@@ -312,6 +312,24 @@ remove_theme() {  # puts back the wallpaper, colours and icons from before a the
     done <"$DATA/theme/previous"
     rm -rf "${DATA:?}/theme"
 }
+remove_daylight() {  # the light or dark look from before "Light by day, dark by night" (extension.js)
+    local key value
+    if [ -f "$DATA/daylight/previous" ]; then
+        while IFS='=' read -r key value; do
+            [ -n "$key" ] && gsettings set org.gnome.desktop.interface "$key" "$value" 2>/dev/null
+        done <"$DATA/daylight/previous"
+    fi
+    rm -rf "${DATA:?}/daylight"
+}
+remove_mode() {  # a mode was on (controls.js): notifications and the night light as before
+    [ -f "$DATA/mode.json" ] || return 0
+    python3 - "$DATA/mode.json" <<'EOF' | while read -r schema key value; do gsettings set "$schema" "$key" "$value" 2>/dev/null; done
+import json, sys
+for schema, key, before, _during in json.load(open(sys.argv[1], encoding="utf-8")).get("old", []):
+    print(schema, key, str(before).lower())
+EOF
+    rm -f "$DATA/mode.json"
+}
 remove_mac_look() {  # puts back the look from before, Zorin's taskbar too
     local line
     if [ -f "$DATA/mac/previous" ]; then

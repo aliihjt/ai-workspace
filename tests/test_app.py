@@ -342,6 +342,7 @@ class DesktopTest(unittest.TestCase):
                                  "macbar", "smartmenu", "maclook", "macdock", "wakeword", "wakesense",
                                  "maccc", "clipboard", "dictation", "live", "notifications",
                                  "center", "snap", "switcher", "osd", "lock", "preview", "theme",
+                                 "shots", "appvolume", "sysmon", "modes", "autodark",
                                  "aibuttons", "aicenter", "aiwindows", "aipreview", "ailock"})
         for name in names:
             self.assertIn(name, aiw)
@@ -386,7 +387,7 @@ class DesktopTest(unittest.TestCase):
         """One app in the app menu (AI Home); the other entries are hidden, those of older versions are removed."""
         setup = read("app", "setup.sh")
         entries = re.findall(r'write_desktop "\$APPS/aiworkspace-(\w+)\.desktop"((?:\\\n|[^\n])*)', setup)
-        self.assertEqual({name for name, _ in entries}, {"home", "ask", "claude", "undo"})
+        self.assertEqual({name for name, _ in entries}, {"home", "ask", "claude", "undo", "shots"})
         self.assertEqual([name for name, rest in entries if "$hidden" not in rest], ["home"])
         for old in ("taste", "health", "update"):
             self.assertIn(f'"$APPS/aiworkspace-{old}.desktop"', setup[setup.index("rm -f"):])
@@ -435,6 +436,26 @@ class DesktopTest(unittest.TestCase):
         self.assertNotRegex(read(ext, "extension.js"), r"\.tip\(")
         for name in ("center.js", "windows.js", "extension.js", "extras.js", "dictation.js", "dock.js"):
             self.assertRegex(read(ext, name), r"\bhint\(", name)
+
+    def test_os_options(self):
+        """What an OS needs, without Claude: modes give everything back, the live numbers are right."""
+        ext = os.path.join("app", "shell", "claude@aiworkspace")
+        for name in ("controls.js", "modes.js", "daylight.js", "shots.js"):
+            self.assertNotRegex(read(ext, name), r"from './ai\.js'", name)
+        self.assertNotIn("gi://St", read(ext, "modes.js") + read(ext, "daylight.js"))  # AI Home uses them too
+        modes = re.findall(r"\{id: '(\w+)', name", read(ext, "modes.js"))
+        self.assertEqual(modes, ["work", "movie", "game", "sleep"])
+        self.assertIn(f"^({'|'.join(modes)}|off)$", read("app", "aiw"))
+        for undo in ("remove_daylight", "remove_mode"):
+            self.assertIn(undo, read("app", "common.sh"))
+            self.assertIn(undo, read("app", "aiw"))
+        with subprocess.Popen([sys.executable, os.path.join(ROOT, "app", "system", "live.py")], stdout=subprocess.PIPE,
+                              text=True) as p:
+            now = json.loads(p.stdout.readline())
+            p.kill()
+        self.assertTrue(0 <= now["cpu"] <= 100)
+        self.assertTrue(0 < now["memory"][0] < now["memory"][1])
+        self.assertIn(str(os.getpid()), now["procs"])
 
     def test_one_light(self):
         """Every glow takes its colour from the one Light, and a menu that lays itself out again keeps its edge."""

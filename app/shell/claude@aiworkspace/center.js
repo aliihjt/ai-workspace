@@ -131,13 +131,15 @@ class Weather {
                 '&timezone=auto&forecast_days=1');
             const [words, icon] = wmo(d.current.weather_code, d.current.is_day !== 0);
             w = {city: place.name, temp: d.current.temperature_2m, words, icon,
-                high: d.daily.temperature_2m_max[0], low: d.daily.temperature_2m_min[0]};
+                high: d.daily.temperature_2m_max[0], low: d.daily.temperature_2m_min[0],
+                lat: place.latitude, lon: place.longitude};
         } catch (e) {
             if (e.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED)) throw e;
             const d = await this._get(`https://wttr.in/${name}?format=j1`);
             const c = d.current_condition[0], today = d.weather[0];
             const words = c.weatherDesc[0].value.trim();
-            w = {city, temp: Number(c.temp_C), words, icon: fromWords(words), high: Number(today.maxtempC), low: Number(today.mintempC)};
+            w = {city, temp: Number(c.temp_C), words, icon: fromWords(words), high: Number(today.maxtempC), low: Number(today.mintempC),
+                lat: Number(d.nearest_area?.[0]?.latitude), lon: Number(d.nearest_area?.[0]?.longitude)};
         }
         w.time = Math.round(Date.now() / 1000);
         w.asked = city;

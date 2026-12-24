@@ -19,6 +19,7 @@ import Pango from 'gi://Pango';
 import {CustomizePage} from '../shell/claude@aiworkspace/customize.js';
 import {TasteSettings} from '../shell/claude@aiworkspace/settings.js';
 import {SETTINGS_FILE, readSettings, writeSettings} from '../shell/claude@aiworkspace/taste.js';
+import {MODES} from '../shell/claude@aiworkspace/modes.js';
 import {THEMES, madeThemes, wallpaper} from '../shell/claude@aiworkspace/themes.js';
 
 const NAME = 'org.aiworkspace.Claude';
@@ -642,6 +643,23 @@ class HomeWindow {
             group.add(row);
         }
         page.add(group);
+
+        const system = new Adw.PreferencesGroup({title: 'Screen', description: 'After it, a small picture in the corner lets you draw on it.'});
+        const shot = new Adw.ActionRow({title: 'Take a screenshot', subtitle: 'The screen, a window or a part of it; it can record a video too', activatable: true});
+        shot.add_prefix(new Gtk.Image({icon_name: 'camera-photo-symbolic'}));
+        shot.add_suffix(new Gtk.Image({icon_name: 'go-next-symbolic'}));
+        shot.connect('activated', action('screenshot', true));
+        system.add(shot);
+        page.add(system);
+
+        const modes = new Adw.PreferencesGroup({title: 'Modes', description: 'Many things with one click; also in the Control Center, at the top right.'});
+        for (const mode of [...MODES, {id: 'off', name: 'Off', icon: 'edit-undo-symbolic', about: 'Everything goes back to how it was'}]) {
+            const row = new Adw.ActionRow({title: mode.name, subtitle: mode.about, activatable: true});
+            row.add_prefix(new Gtk.Image({icon_name: mode.icon}));
+            row.connect('activated', action(`mode-${mode.id}`, false));
+            modes.add(row);
+        }
+        page.add(modes);
         return page;
     }
 
