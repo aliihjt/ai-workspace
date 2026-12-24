@@ -478,9 +478,18 @@
 .aiw-desk-buttons { spacing: 8px; }
 .aiw-desk-button { border-radius: 999px; padding: 6px 12px; background-color: rgba(128, 128, 140, 0.3); }
 .aiw-desk-button:hover, .aiw-desk-button:focus { background-color: rgba(128, 128, 140, 0.5); }
+.aiw-desk-icon { border-radius: 999px; padding: 5px; color: inherit; }
+.aiw-desk-icon:hover, .aiw-desk-icon:focus { background-color: rgba(128, 128, 140, 0.4); }
 .aiw-note { width: 460px; }
 .aiw-note-page { height: 220px; }
 .aiw-note-entry, .aiw-note-entry:focus { background-color: transparent; border: none; box-shadow: none; padding: 0; color: #f3f3f5; }
+
+/* ---- Stage Manager */
+.aiw-stage { spacing: 14px; }
+.aiw-stage-window { border-radius: 16px; padding: 6px; background-color: rgba(128, 128, 140, 0.22); }
+.aiw-stage-window:hover, .aiw-stage-window:focus { background-color: rgba(128, 128, 140, 0.45); }
+.aiw-stage-add { border-radius: 999px; padding: 5px; color: #f3f3f5; background-color: rgba(30, 30, 36, 0.8); }
+.aiw-stage-add:hover, .aiw-stage-add:focus { background-color: rgba(80, 80, 92, 0.95); }
 
 /* ---- floating buttons */
 .aiw-float { spacing: 2px; padding: 4px; border-radius: 999px; color: #f3f3f5; background-color: rgba(30, 30, 36, 0.94); border: 1px solid rgba(255, 255, 255, 0.16); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3); }

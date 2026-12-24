@@ -385,6 +385,7 @@ class DesktopTest(unittest.TestCase):
                                  "center", "snap", "switcher", "osd", "lock", "preview", "theme",
                                  "shots", "appvolume", "sysmon", "modes", "autodark",
                                  "widgets", "langpill", "emoji", "restore", "floating", "splash",
+                                 "corners", "cornertl", "cornertr", "cornerbl", "cornerbr", "stage",
                                  "aibuttons", "aicenter", "aiwindows", "aipreview", "ailock",
                                  "aiwriting", "aishots", "aisystem", "aimodes", "ainote", "airestore"})
         for name in names:
@@ -635,6 +636,26 @@ class DesktopTest(unittest.TestCase):
             subprocess.run(storage + ["clean", "trash", "thumbnails", "tools"], env=env, check=True, capture_output=True)
             self.assertEqual([p for p in gone if os.path.exists(p)], [])
             self.assertEqual([p for p in stays if not os.path.exists(p)], [])
+
+    def test_menu_search(self):
+        """The menu finds files by name in the home folder (never hidden ones), every page of Settings, and units."""
+        with tempfile.TemporaryDirectory() as home:
+            for path in ("Documents/Trip plan 2026.odt", "Pictures/trip.png", ".hidden/trip.txt", "node_modules/trip.js", "Work/letter.txt"):
+                os.makedirs(os.path.dirname(os.path.join(home, path)), exist_ok=True)
+                with open(os.path.join(home, path), "w", encoding="utf-8") as f:
+                    f.write("x")
+            env = {"HOME": home, "PATH": "/nowhere"}
+            def find(words):
+                out = subprocess.run([sys.executable, os.path.join(ROOT, "app", "system", "find.py"), words], env=env,
+                                     capture_output=True, text=True, check=True).stdout
+                return [os.path.relpath(r["path"], home) for r in json.loads(out)]
+            self.assertEqual(sorted(find("trip")), ["Documents/Trip plan 2026.odt", "Pictures/trip.png"])
+            self.assertEqual(find("plan TRIP"), ["Documents/Trip plan 2026.odt"])
+            self.assertEqual(find("t"), [])
+        places = read("app", "shell", "claude@aiworkspace", "search.js").split("export const PLACES")[1].split("];")[0]
+        home_js = read("app", "home", "home.js") + read("app", "home", "system.js")
+        for page in re.findall(r"^    \['(\w+)', '", places, re.M):
+            self.assertRegex(home_js, rf"(id: |\[|', )'{page}', ", page)
 
     def test_emoji(self):
         with open(os.path.join(ROOT, "app", "assets", "emoji.json"), encoding="utf-8") as f:

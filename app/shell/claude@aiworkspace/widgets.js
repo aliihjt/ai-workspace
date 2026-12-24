@@ -19,9 +19,10 @@ import {hint} from './hint.js';
 const DATA = GLib.build_filenamev([GLib.get_user_data_dir(), 'aiworkspace']);
 const AIW = GLib.build_filenamev([GLib.get_home_dir(), '.local', 'bin', 'aiw']);
 const NOTE = GLib.build_filenamev([DATA, 'note.txt']);
+const NOTES = GLib.build_filenamev([DATA, 'notes.json']);  // the other notes: [{text, x, y: the middle of it, 0..1 of the screen}]
 const STATE = GLib.build_filenamev([DATA, 'widgets.json']);  // {x, y: the place, 0..1 of the free space; timer: {end, id}}
 const WIDTH = 250, EDGE = 24, NOTE_LENGTH = 220;
-const MINUTES = [5, 15, 25, 45];
+const MINUTES = [5, 15, 25, 45], MOST_NOTES = 12;
 
 const readText = path => {
     try {
@@ -31,6 +32,113 @@ const readText = path => {
     }
 };
 const now = () => Date.now() / 1000;
+
+const noteWords = text => (text.length > NOTE_LENGTH ? `${text.slice(0, NOTE_LENGTH)}…` : text || 'Click here and write something.');
+
+// one more note, anywhere on the desktop: drag it, click it to write, the bin deletes it (once more to be sure)
+class StickyNote {
+    constructor(desk, data) {
+        this._desk = desk;
+        this.data = data;
+        const box = new St.BoxLayout({vertical: true, style_class: 'aiw-desk-note', x_expand: true, x_align: Clutter.ActorAlign.FILL});
+        const head = new St.BoxLayout();
+        this._title = new St.Label({text: 'Note', style_class: 'aiw-desk-small', x_expand: true, y_align: Clutter.ActorAlign.CENTER});
+        head.add_child(this._title);
+        const drop = new St.Button({style_class: 'aiw-desk-icon', child: new St.Icon({icon_name: 'user-trash-symbolic', icon_size: 14}), can_focus: true, accessible_name: 'Delete this note'});
+        drop.connect('clicked', () => {
+            if (this.data.text.trim() && !this._sure) {
+                this._sure = true;
+                this._title.text = 'Click again to delete';
+                return;
+            }
+            GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {  // after this click is over
+                desk.dropNote(this);
+                return GLib.SOURCE_REMOVE;
+            });
+        });
+        head.add_child(hint(drop, 'Delete this note'));
+        this._label = new St.Label();
+        this._label.clutter_text.set({line_wrap: true, line_wrap_mode: Pango.WrapMode.WORD_CHAR, ellipsize: Pango.EllipsizeMode.NONE});
+        box.add_child(head);
+        box.add_child(this._label);
+        // the outer box is only for the light look, which the cards take from what is around them
+        this.actor = new St.Bin({style_class: 'aiw-desk', width: WIDTH});
+        this.card = new St.Widget({style_class: 'aiw-desk-card', reactive: true, track_hover: true, x_expand: true, layout_manager: new Clutter.BinLayout(), accessible_name: 'Note'});
+        this.card.add_child(box);
+        this.actor.set_child(this.card);
+        this.card.connect('button-press-event', (_a, event) => {
+            if (event.get_button() !== Clutter.BUTTON_PRIMARY) return Clutter.EVENT_PROPAGATE;
+            const [x, y] = event.get_coords();
+            this._from = {x, y, dx: x - this.actor.x, dy: y - this.actor.y, moved: false};
+            this._grab = global.stage.grab(this.card);
+            return Clutter.EVENT_STOP;
+        });
+        this.card.connect('motion-event', (_a, event) => {
+            if (!this._grab) return Clutter.EVENT_PROPAGATE;
+            const [x, y] = event.get_coords(), from = this._from;
+            if (Math.abs(x - from.x) + Math.abs(y - from.y) > 6) from.moved = true;
+            if (from.moved) this._moveTo(x - from.dx, y - from.dy);
+            return Clutter.EVENT_STOP;
+        });
+        this.card.connect('button-release-event', () => {
+            if (!this._grab) return Clutter.EVENT_PROPAGATE;
+            this.endDrag();
+            if (this._from.moved) desk.saveNotes();
+            else this.edit();
+            return Clutter.EVENT_STOP;
+        });
+        this.card.connect('notify::hover', () => {
+            if (this.card.hover || !this._sure) return;
+            this._sure = false;
+            this._title.text = 'Note';
+        });
+        this.show();
+    }
+
+    show() {
+        const text = this.data.text.trim();
+        this._label.text = noteWords(text);
+        this._label.opacity = text ? 255 : 150;
+        this.place();
+    }
+
+    edit() {
+        this._desk.editNote(() => this.data.text, text => {
+            this.data.text = text;
+            this._desk.saveNotes();
+            this.show();
+        });
+    }
+
+    _room() {
+        const area = Main.layoutManager.getWorkAreaForMonitor(Main.layoutManager.primaryIndex);
+        const [, h] = this.actor.get_preferred_height(WIDTH);
+        return {x: area.x + 8, y: area.y + 8, w: Math.max(1, area.width - WIDTH - 16), h: Math.max(1, area.height - h - 16)};
+    }
+
+    _moveTo(x, y) {
+        const r = this._room();
+        this.data.x = Math.max(0, Math.min(1, (x - r.x) / r.w));
+        this.data.y = Math.max(0, Math.min(1, (y - r.y) / r.h));
+        this.place();
+    }
+
+    place() {
+        if (Main.layoutManager.primaryIndex < 0 || !this.actor.get_stage()) return;
+        const r = this._room();
+        this.actor.set_position(Math.round(r.x + (this.data.x ?? 0.5) * r.w), Math.round(r.y + (this.data.y ?? 0.4) * r.h));
+    }
+
+    endDrag() {
+        this._grab?.dismiss();
+        this._grab = null;
+    }
+
+    destroy() {
+        this.endDrag();
+        this.actor.destroy();
+    }
+}
 
 export class DesktopWidgets {
     constructor(ext) {
@@ -46,6 +154,11 @@ export class DesktopWidgets {
         this._buildNote();
         this._buildTimer();
         global.window_group.add_child(this._column);
+        this._notes = [];
+        this._tracked = new Set();  // (Xorg) the ones that get clicks now
+        try {
+            for (const note of JSON.parse(readText(NOTES)).slice(0, MOST_NOTES)) if (typeof note?.text === 'string') this._addNote(note);
+        } catch {}
         this._ids = [
             [global.display, global.display.connect('restacked', () => this._stack())],
             [Main.layoutManager, Main.layoutManager.connect('monitors-changed', () => this._place())],
@@ -123,6 +236,7 @@ export class DesktopWidgets {
 
     _place() {
         if (Main.layoutManager.primaryIndex < 0) return;
+        for (const note of this._notes) note.place();
         const r = this._room();
         this._column.set_position(Math.round(r.x + (this._state.x ?? 1) * r.w), Math.round(r.y + (this._state.y ?? 0) * r.h));
     }
@@ -144,12 +258,19 @@ export class DesktopWidgets {
             if (win && actor.get_parent() === group && (win.get_window_type() === Meta.WindowType.DESKTOP ||
                 /^@!|Desktop Icons|^gjs-?ding|zorin-desktop-icons/i.test(`${win.get_title() ?? ''}`))) below = actor;
         }
-        if (below?.get_parent() !== group || this._column.get_previous_sibling() === below) return;
-        group.set_child_above_sibling(this._column, below);
+        if (below?.get_parent() !== group) return;
+        for (const actor of [this._column, ...this._notes.map(n => n.actor)]) {
+            if (actor.get_previous_sibling() !== below) group.set_child_above_sibling(actor, below);
+            below = actor;
+        }
     }
 
     _syncClicks() {
-        const [x, y] = this._column.get_transformed_position(), [w, h] = this._column.get_transformed_size();
+        for (const actor of [this._column, ...this._notes.map(n => n.actor)]) this._syncClick(actor);
+    }
+
+    _syncClick(part) {
+        const [x, y] = part.get_transformed_position(), [w, h] = part.get_transformed_size();
         const workspace = global.workspace_manager.get_active_workspace();
         const covered = Main.overview.visible || global.get_window_actors().some(({meta_window: win}) => {
             if (!win || win.minimized || win.get_window_type() === Meta.WindowType.DESKTOP || !win.located_on_workspace(workspace) ||
@@ -157,10 +278,14 @@ export class DesktopWidgets {
             const r = win.get_frame_rect();
             return r.x < x + w && r.x + r.width > x && r.y < y + h && r.y + r.height > y;
         });
-        if (covered === !this._tracked) return;
-        if (covered) Main.layoutManager.untrackChrome(this._column);
-        else Main.layoutManager.trackChrome(this._column, {affectsInputRegion: true});
-        this._tracked = !covered;
+        if (covered === !this._tracked.has(part)) return;
+        if (covered) {
+            Main.layoutManager.untrackChrome(part);
+            this._tracked.delete(part);
+        } else {
+            Main.layoutManager.trackChrome(part, {affectsInputRegion: true});
+            this._tracked.add(part);
+        }
     }
 
     // ---- the weather (from the clock menu's; the city is in 4lii's Taste › Desktop)
@@ -182,7 +307,12 @@ export class DesktopWidgets {
     // ---- the note: a click opens it
     _buildNote() {
         const box = new St.BoxLayout({vertical: true, style_class: 'aiw-desk-note', x_expand: true, x_align: Clutter.ActorAlign.FILL});
-        box.add_child(new St.Label({text: 'Note', style_class: 'aiw-desk-small'}));
+        const head = new St.BoxLayout();
+        head.add_child(new St.Label({text: 'Note', style_class: 'aiw-desk-small', x_expand: true, y_align: Clutter.ActorAlign.CENTER}));
+        const more = new St.Button({style_class: 'aiw-desk-icon', child: new St.Icon({icon_name: 'list-add-symbolic', icon_size: 14}), can_focus: true, accessible_name: 'New note'});
+        more.connect('clicked', () => this.newNote());
+        head.add_child(hint(more, 'One more note, anywhere on the desktop'));
+        box.add_child(head);
         this._note = new St.Label();
         this._note.clutter_text.set({line_wrap: true, line_wrap_mode: Pango.WrapMode.WORD_CHAR, ellipsize: Pango.EllipsizeMode.NONE});
         box.add_child(this._note);
@@ -194,20 +324,62 @@ export class DesktopWidgets {
 
     _showNote() {
         const text = readText(NOTE).trim();
-        this._note.text = text.length > NOTE_LENGTH ? `${text.slice(0, NOTE_LENGTH)}…` : text || 'Click here and write something.';
+        this._note.text = noteWords(text);
         this._note.opacity = text ? 255 : 150;
     }
 
     _editNote() {
-        const save = () => {
+        this.editNote(() => readText(NOTE), text => {
             try {
-                GLib.file_set_contents(NOTE, entry.get_text());
+                GLib.file_set_contents(NOTE, text);
             } catch (e) {
                 console.error(`AI Workspace: note: ${e.message}`);
             }
             this._showNote();
             this._place();
-        };
+        });
+    }
+
+    // ---- the other notes
+    _addNote(data) {
+        const note = new StickyNote(this, data);
+        this._notes.push(note);
+        global.window_group.add_child(note.actor);
+        note.place();
+        return note;
+    }
+
+    newNote() {
+        if (this._notes.length >= MOST_NOTES) {
+            Main.notify('Notes', `${MOST_NOTES} notes are on the desktop. Delete one first.`);
+            return;
+        }
+        const n = this._notes.length;
+        const note = this._addNote({text: '', x: 0.06 + (n % 4) * 0.21, y: 0.08 + Math.floor(n / 4) * 0.28});
+        this._look(note.actor);
+        this._stack();
+        this.saveNotes();
+        note.edit();
+    }
+
+    dropNote(note) {
+        this._notes = this._notes.filter(n => n !== note);
+        if (this._tracked.delete(note.actor)) Main.layoutManager.untrackChrome(note.actor);
+        note.destroy();
+        this.saveNotes();
+    }
+
+    saveNotes() {
+        try {
+            GLib.file_set_contents(NOTES, JSON.stringify(this._notes.map(n => n.data)));
+        } catch (e) {
+            console.error(`AI Workspace: notes: ${e.message}`);
+        }
+    }
+
+    editNote(read, write) {
+        this._popup?.close();
+        const save = () => write(entry.get_text());
         const popup = this._popup = new Popup('aiw-note', () => {
             this._popup = null;
             this._asking?.cancel();
@@ -276,7 +448,7 @@ export class DesktopWidgets {
         const done = new St.Button({label: 'Done', style_class: 'aiw-popup-link', can_focus: true});
         done.connect('clicked', () => popup.close());
         head.add_child(done);
-        const entry = new St.Entry({hint_text: 'Write here. It is saved by itself.', style_class: 'aiw-note-entry', x_expand: true, can_focus: true, text: readText(NOTE)});
+        const entry = new St.Entry({hint_text: 'Write here. It is saved by itself.', style_class: 'aiw-note-entry', x_expand: true, can_focus: true, text: read()});
         entry.clutter_text.set({single_line_mode: false, activatable: false, line_wrap: true, line_wrap_mode: Pango.WrapMode.WORD_CHAR});
         entry.clutter_text.connect('text-changed', save);
         popup.card.add_child(head);
@@ -387,9 +559,7 @@ export class DesktopWidgets {
                 set(this._words, `${w.words}, ${Math.round(w.low)}° to ${Math.round(w.high)}°`);
             }
         }
-        // (these two change nothing when nothing changed)
-        if (this._ext.isLight()) this._column.add_style_class_name('aiw-light');
-        else this._column.remove_style_class_name('aiw-light');
+        for (const actor of [this._column, ...this._notes.map(n => n.actor)]) this._look(actor);
         const timer = this._state.timer;
         const left = timer ? Math.ceil(timer.end - now()) : 0;
         if (timer && left <= 0) {
@@ -406,12 +576,20 @@ export class DesktopWidgets {
         if (on) set(this._left, `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`);
     }
 
+    // (changes nothing when nothing changed)
+    _look(actor) {
+        if (this._ext.isLight()) actor.add_style_class_name('aiw-light');
+        else actor.remove_style_class_name('aiw-light');
+    }
+
     destroy() {
         for (const id of [this._timerId, this._xorg]) if (id) GLib.source_remove(id);
         for (const [object, id] of this._ids) object.disconnect(id);
         this._endDrag();
         this._popup?.close();
-        if (this._tracked) Main.layoutManager.untrackChrome(this._column);
+        for (const actor of this._tracked) Main.layoutManager.untrackChrome(actor);
+        for (const note of this._notes) note.destroy();
+        this._notes = [];
         this._column.destroy();
     }
 }

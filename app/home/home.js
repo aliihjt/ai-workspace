@@ -686,6 +686,8 @@ class HomeWindow {
                 action('clipboard', true)],
             ['Voice typing', 'Speak, and your words are typed in the window behind this one', 'audio-input-microphone-symbolic',
                 action('dictate', true)],
+            ['New note', 'A note on the desktop, behind the windows; put it where you like', 'accessories-text-editor-symbolic', action('note', true)],
+            ['Stage Manager', 'On or off: one window in the middle, the others as small pictures at the left', 'view-dual-symbolic', action('stage', false)],
             ['Emoji', 'Pick one and it is typed in the window behind this one', 'face-smile-symbolic', action('emoji', true)],
             ['What did I miss?', 'Claude sums up the notifications waiting for you', 'preferences-system-notifications-symbolic',
                 () => this._ask('What did I miss?')],
