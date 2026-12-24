@@ -49,6 +49,12 @@ def main():
     grub = read("grub.cfg")
     write("grub.cfg", grub.replace("Try or Install Ubuntu", "Try or install 4lii OS").replace("Ubuntu (safe graphics)", "4lii OS (safe graphics)"))
 
+    # the name in the installer ("Install 4lii OS 24.04"); the build number at the end stays
+    info = re.sub(r'^\S+ (\d+\.\d+)[^"]*"', r'4lii OS \1 "', read("info"))
+    if not info.startswith("4lii OS "):
+        sys.exit("The name of this ISO looks different.")
+    write("info", info)
+
     moves = {}
     for name in names_in(iso):
         rest = name[len(UNDER) + 1:]
@@ -56,7 +62,7 @@ def main():
             moves[f"/casper/{name}"] = f"/casper/{layer}.{rest}"
     if f"/casper/{UNDER}.live.squashfs" not in moves:
         sys.exit("The live system was not found in this ISO.")
-    changed = ("/casper/install-sources.yaml", "/casper/initrd", "/boot/grub/grub.cfg")  # make-iso.sh adds their new checksums
+    changed = ("/casper/install-sources.yaml", "/casper/initrd", "/boot/grub/grub.cfg", "/.disk/info")  # make-iso.sh adds their new checksums
     lines = []
     for line in read("md5sum.txt").splitlines():
         md5, name = line.split(None, 1)
