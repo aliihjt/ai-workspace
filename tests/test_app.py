@@ -450,6 +450,22 @@ class DesktopTest(unittest.TestCase):
         self.assertIn("'about', `About ${OS_NAME}`", read("app", "home", "home.js"))
         self.assertIn("aiworkspace{,-4lii}.svg", read("app", "common.sh"))  # `aiw undo`
 
+    def test_website(self):
+        """Every picture, font and link of the website is there, and nothing loads from another server."""
+        page, css, js = (read("docs", f) for f in ("index.html", "style.css", "site.js"))
+        files = re.findall(r'(?:src|href)="([^"#:]+)"', page) + re.findall(r"url\(([^)]+)\)", css)
+        themes = re.findall(r"(\w+): '", re.search(r"THEMES = \{(.*?)\}", js)[1])
+        self.assertEqual(sorted(themes), sorted(f[:-4] for f in os.listdir(os.path.join(ROOT, "app", "assets", "wallpapers"))))
+        for t in themes:
+            files += [f"img/{t}.webp", f"img/{t}-800.webp", f"img/{t}-dot.webp"]
+            self.assertTrue(t == "sunset" or f"[data-theme={t}]" in css, t)
+        for f in files:
+            self.assertTrue(os.path.isfile(os.path.join(ROOT, "docs", *f.split("/"))), f)
+        for anchor in re.findall(r'href="#(\w+)"', page):
+            self.assertIn(f'id="{anchor}"', page)
+        self.assertNotRegex(page + css + js, r'src="https?:|url\(["\']?https?:|googleapis|gstatic')
+        self.assertIn(re.search(r"cd ~/Downloads.*?Setup\.sh", read("README.md"))[0], page.replace("&amp;", "&"))
+
     def test_one_place(self):
         """One app in the app menu (Settings); the other entries are hidden, those of older versions are removed."""
         setup = read("app", "setup.sh")

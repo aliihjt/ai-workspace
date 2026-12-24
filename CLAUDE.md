@@ -155,6 +155,9 @@
   the welcome tour; Claude keeps his sparkle. On the screen always write "4lii OS", never "AI Workspace". Inside, the old name stays:
   folders, file names, the repo, the download, the marks in people's files ("AI Workspace colours", "# AI Workspace"), or updates and undo break.
   Say it is built on Zorin OS and independent. An ISO comes later and needs a base that may be shared under our own name.
+- The website (docs/, plain HTML; GitHub Pages from main › /docs, https://aliihjt.github.io/ai-workspace/): nothing from other servers (no
+  Google fonts). Its theme picker changes the picture and the page's colours together (site.js, style.css data-theme). Pictures are
+  real screenshots; take them again when the desktop's look changes. Only claims that are true in the app: README and page say the same.
 - Fast mode for now (the owner's choice, 2026-12-24, while many options are added): each change the owner asks for is
   merged to main and published at once; the owner tests it on the PC. CI does only the quick check; the whole setup and
   desktop test (try-it) runs by hand (workflow_dispatch). Go back to testing first when the owner says so.
