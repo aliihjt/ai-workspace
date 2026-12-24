@@ -128,6 +128,11 @@
   app/system/cloud.py (rclone, pinned + sha256, one systemd user unit per cloud in ~/Cloud; sign-ins only through a pipe; never remove a
   cloud with unsent files unasked); safety.js (fprintd, Timeshift: only shows and opens the system's own windows; no face log-in: no
   program for it is made for 24.04, and a mistake locks people out). Tests that publishing needs run without GNOME: use Node, not gjs.
+- Claude in the features of the list of 40 (owner's wish, 2026-12-24), each behind its own setting: `aifind` = the smart menu's "Find this file with
+  Claude" (quick.py find: Claude turns the words into a plan, find.py by_plan searches here; no file name is sent); `ainames` = rename.js;
+  `aicaptions` = Sum up / In Persian on the captions bar (words only in memory); `aigames` = games.js (advice, buttons for the frame limit
+  and the numbers); `aisystem` also = safety.js "Something stopped working?" (reads /var/log/apt/history.log). In Settings' pages use
+  ClaudeLine (app/home/askline.js: a line, the answer, buttons). Claude never makes up addresses for websites as apps (fake sites).
 - Nobody has to remember features (owner's report, 2026-12-24: "too many features, I need to remember to use them"): suggest.js
   (`suggest`): a feature offers itself with one button when it helps (_offer: once a day each, 10 minutes apart, ignored 3 times or × = never;
   $DATA/suggestions.json); FEATURES in search.js finds features by plain words (menu section "You can"); PC_HELP in assistant.py tells Claude

@@ -261,6 +261,58 @@ class QuickTest(unittest.TestCase):
             got, asked = self.ask("file", {"path": d + "/c.bin", "type": "application/x", "kind": "summary"}, {})
             self.assertEqual((got["ok"], asked), (False, None))
 
+    def test_find_a_file(self):
+        """Claude makes only the plan: the search is here, and no file name is sent."""
+        def ask(plan, wish="the contract from last month"):
+            with tempfile.TemporaryDirectory() as home:
+                fake = os.path.join(home, ".claude-fake")
+                with open(fake, "w", encoding="utf-8") as f:
+                    f.write(f"#!/bin/sh\ncat > {home}/.asked\necho '{json.dumps({'structured_output': plan})}'\n")
+                os.chmod(fake, 0o755)
+                for name, days in (("Work/Gharardad ali.pdf", 30), ("Work/list.txt", 30), ("cat.jpg", 2), (".secret/contract.pdf", 1),
+                                   ("contract old.pdf", 400), ("contract/scan1.jpg", 30)):
+                    path = os.path.join(home, name)
+                    os.makedirs(os.path.dirname(path), exist_ok=True)
+                    open(path, "w", encoding="utf-8").close()
+                    os.utime(path, (time.time() - days * 86400,) * 2)
+                out = subprocess.run([sys.executable, os.path.join(ROOT, "app", "assistant", "quick.py"), "find"], input=json.dumps({"wish": wish}),
+                                     capture_output=True, text=True, timeout=30, env=dict(os.environ, AIW_CLAUDE=fake, HOME=home, XDG_DATA_HOME=home + "/.data"))
+                asked = read(home, ".asked") if os.path.exists(home + "/.asked") else ""
+                got = json.loads(out.stdout)
+                return [os.path.relpath(p, home) for p in got.get("files", [])], got, asked
+        day = lambda back: time.strftime("%Y-%m-%d", time.localtime(time.time() - back * 86400))  # noqa: E731
+        names, _, asked = ask({"words": [["contract", "gharardad"]], "types": ["pdf", "picture"], "after": day(60), "before": day(20)})
+        self.assertEqual(names, ["Work/Gharardad ali.pdf", "contract/scan1.jpg"])
+        self.assertIn("the contract from last month", asked)
+        self.assertNotIn("Gharardad", asked)
+        self.assertEqual(ask({"words": [], "types": ["picture"], "after": day(5), "before": "soon"})[0], ["cat.jpg"])
+        self.assertEqual(ask({"words": [["old"]], "types": ["video"], "after": day(9), "before": ""})[0], [])
+        self.assertEqual(ask({"words": [["old"]], "types": ["pdf"], "after": day(9), "before": ""})[0], ["contract old.pdf"])
+        self.assertFalse(ask({"words": [[""]], "types": [], "after": "", "before": ""})[1]["ok"])
+
+    def test_names_from_claude(self):
+        files = [{"name": "IMG_1.jpg", "date": "2026-12-01"}, {"name": "IMG_2.jpg", "date": "2026-12-02"}, {"name": "x"}]
+        answer = {"names": [{"id": 0, "name": " ../Shiraz\n01 "}, {"id": 1, "name": "."}, {"id": 9, "name": "no"}]}
+        got, (_, prompt, _) = self.ask("rename", {"wish": "trip", "files": files}, {"structured_output": answer})
+        self.assertEqual(got["names"], [{"id": 0, "name": "Shiraz 01"}])
+        self.assertIn("IMG_2.jpg", prompt)
+        self.assertFalse(self.ask("rename", {"wish": "x", "files": files * 60}, {})[0]["ok"])
+
+    def test_captions_games_and_what_changed(self):
+        self.assertFalse(self.ask("heard", {"text": " "}, {})[0]["ok"])
+        self.assertIn("Persian", " ".join(self.ask("heard", {"text": "hi", "do": "persian"}, {"result": "x"})[1][0]))
+        got, _ = self.ask("game", {"wish": "slow", "facts": "8 GB"}, {"structured_output": {"text": "Try 60.", "limit": 61, "numbers": True}})
+        self.assertEqual(got, {"ok": True, "text": "Try 60.", "limit": -1, "numbers": True})
+        import quick
+        with tempfile.TemporaryDirectory() as d:
+            day, old = (time.strftime("%Y-%m-%d", time.localtime(time.time() - n * 86400)) for n in (2, 90))
+            with open(d + "/history.log", "w", encoding="utf-8") as f:
+                for when in (old, day):
+                    f.write(f"\nStart-Date: {when}  10:00:00\nCommandline: apt upgrade\nUpgrade: zlib1g:amd64 (1, 2), linux-image-generic:amd64 (6.8, 6.9), "
+                            f"libx:amd64 (1, automatic)\nEnd-Date: {when}  10:01:00\n")
+            self.assertEqual(quick.system_changes(log=d + "/history.log"), [f"{day} 10:00 Upgrade: linux-image-generic 6.9, zlib1g 2"])
+            self.assertEqual(quick.system_changes(log=d + "/none.log"), [])
+
     def test_writing(self):
         got, (args, prompt, _) = self.ask("write", {"do": "fix", "text": "sghl"}, {"result": "سلام"})
         self.assertEqual(got["text"], "سلام")
@@ -391,7 +443,7 @@ class DesktopTest(unittest.TestCase):
                                  "corners", "cornertl", "cornertr", "cornerbl", "cornerbr", "stage", "captions", "filetools", "suggest", "gametile", "fpsshow",
                          "fpslimit",
                                  "aibuttons", "aicenter", "aiwindows", "aipreview", "ailock",
-                                 "aiwriting", "aishots", "aisystem", "aimodes", "ainote", "airestore"})
+                                 "aiwriting", "aishots", "aisystem", "aimodes", "ainote", "airestore", "aifind", "ainames", "aicaptions", "aigames"})
         for name in names:
             self.assertIn(name, aiw)
         # every setting has a row in the window (the Claude switch is the header)
@@ -603,6 +655,11 @@ class DesktopTest(unittest.TestCase):
             self.assertIn(key, read(ext, name), name)
         for name, key in ((("shots", "editor.js"), "aishots"), (("home", "pc.js"), "aisystem"), (("home", "home.js"), "aimodes")):
             self.assertRegex(read("app", *name), rf"conf\.enabled (=|!)== 'on' (&&|\|\|) conf\.{key} (=|!)== 'on'")
+        self.assertRegex(read("app", "home", "askline.js"), r"conf\.enabled !== 'on' \|\| conf\[key\] !== 'on'")
+        for name, key in ((("home", "games.js"), "aigames"), (("home", "safety.js"), "aisystem"), (("files", "rename.js"), "ainames")):
+            self.assertIn(f"new ClaudeLine({{key: '{key}'", read("app", *name))
+        for name, key in (("captions.js", "aicaptions"), ("extension.js", "aifind")):
+            self.assertIn(f"canAI('{key}')", read(ext, name))
         self.assertNotIn("gi://St", read(ext, "modes.js") + read(ext, "daylight.js"))  # AI Home uses them too
         modes = re.findall(r"\{id: '(\w+)', name", read(ext, "modes.js"))
         self.assertEqual(modes, ["work", "movie", "game", "sleep"])

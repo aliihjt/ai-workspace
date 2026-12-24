@@ -72,6 +72,8 @@ It updates itself every day; Settings › **Updates** shows what is new and can 
   many files renamed at once, websites as apps.
 - **Nothing to remember:** a feature offers itself with one small button when it would help, and the menu finds features by plain
   words (“my pc is slow”).
+- **Claude in all of these:** finds a file by what it is about, names many files the way you say, sums up captions or puts them in
+  Persian, says whether a game runs on your PC, and which update broke something. He only suggests; you click.
 - **Games:** Steam from Flathub (Windows games run through Proton), frame rate and heat on the game, a frame limit, pause and
   sleep, Remote Play, and the state of the graphics driver, all in Settings › Games.
 - **Cloud files and safety:** OneDrive, Google Drive, Dropbox, pCloud, MEGA and Nextcloud as folders in Files; fingerprint
@@ -142,8 +144,12 @@ Open **Settings › 4lii's Taste**. Start with **Simple**, **Balanced** or **Eve
 | Quick preview | Space on a file: a summary, a simple explanation, Persian, or your own question |
 | Writing | Where you type or select text: Claude writes, fixes, translates and explains. Also emoji that fit your words. |
 | Screenshots | Ask about one, take the words out of it, or hide the private parts by itself |
-| This PC | What makes it slow, which files can go, which startup apps you need. Claude only advises; you click. |
+| This PC | What makes it slow, which files can go, which startup apps you need, what an update broke. Claude only advises; you click. |
 | Modes and sound | New modes from your words, and “music quieter” for the volume of each app |
+| Find a file by what it is | In the menu’s search: “the contract from last month”. Only your words are sent; the search is on this PC. |
+| Names of files | Rename files: say how, and see the new names first. Claude gets the names and dates, never what is in the files. |
+| Captions | Sum up what was said, or the last minutes in Persian. The words are sent only when you click. |
+| Games | Settings › Games: whether a game runs well on this PC, and what makes it better |
 | Note on the desktop | Tidy it up, or make reminders from the times in it |
 | Where was I? | After a restart: what you were doing. For this, the titles of your windows are kept on this PC. |
 | Lock screen line | A line about the day’s weather. Written a few times a day while you use the PC; nothing personal. |

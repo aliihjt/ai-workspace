@@ -1,9 +1,9 @@
 2026-12-24
+- Forgot a file’s name? Type what it is in the menu, like “the contract from last month”, and click “Find this file with Claude”
+- Claude in the new parts: names for many files, a summary or Persian on the captions, advice for games, and what an update broke
 - Nothing to remember: when a feature would help, it offers itself with one small button (Settings › 4lii's Taste › Suggestions)
 - Type what you want in the menu, like “my pc is slow” or “send photo to phone”, and it shows how
 - Games in Settings: Steam with Windows games, full screen, speed and heat, frame limit, playing on your phone or TV
 - Pause a game, or pause it and put the PC to sleep: the Game tile in the Control Center while a game is open
 - Cloud files: OneDrive, Google Drive, Dropbox, Nextcloud and more as folders in Files
 - Sign-in and backup in Settings: fingerprint, and the system as it was on an earlier day
-- Live captions: what the PC plays, as text on the screen (Control Center, top right)
-- Send files to a phone or another PC over your Wi-Fi with LocalSend (right-click a file › Scripts, or Settings › Tools)

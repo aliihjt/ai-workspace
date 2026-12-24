@@ -5,9 +5,13 @@ import Adw from 'gi://Adw?version=1';
 import GLib from 'gi://GLib';
 import Gtk from 'gi://Gtk?version=4.0';
 
+import {ClaudeLine} from './askline.js';
+
 const APP = GLib.build_filenamev([GLib.get_user_data_dir(), 'aiworkspace', 'app']);
 const GAMES = ['python3', '-I', GLib.build_filenamev([APP, 'system', 'games.py'])];
 const HEALTH = ['python3', '-I', GLib.build_filenamev([APP, 'assistant', 'health.py']), '--json'];
+const AIW = GLib.build_filenamev([GLib.get_home_dir(), '.local', 'bin', 'aiw']);
+const GB = 1024 ** 3;
 const escape = text => GLib.markup_escape_text(text ?? '', -1);
 
 const read = out => {
@@ -53,6 +57,15 @@ export class GamesPage {
         link(steam, 'Does my game run?', 'Look it up on protondb.com', web('https://www.protondb.com/'));
         this.widget.add(steam);
 
+        const claude = new ClaudeLine({key: 'aigames', title: 'Ask about a game: “Is my PC good enough for GTA V?”', task: 'game',
+            data: wish => ({wish, facts: this._facts()}),
+            done: ({text, limit, numbers}) => {
+                const set = (key, value) => () => run([AIW, 'set', key, value], () => this._taste.sync());
+                return [text, [...limit >= 0 ? [[limit ? `Limit to ${limit} frames` : 'No frame limit', set('fpslimit', `${limit}`)]] : [],
+                    ...numbers ? [['Show speed and heat', set('fpsshow', 'on')]] : []]];
+            }});
+        if (claude.widget) this.widget.add(claude.widget);
+
         const inside = new Adw.PreferencesGroup({title: 'While you play'});
         this._numbers = taste.row('fpsshow', 'Speed and heat on the game', 'Frames a second, heat and use of the graphics card and processor');
         inside.add(this._numbers);
@@ -87,7 +100,10 @@ export class GamesPage {
     open() {
         this._taste.sync();  // its rows show the settings as they are now
         this._look();
-        this._run(HEALTH, out => this._showCard(read(out)?.graphics));
+        this._run(HEALTH, out => {
+            this._pc = read(out);
+            this._showCard(this._pc?.graphics);
+        });
         if (GLib.find_program_in_path('prime-select')) {
             this._run(['prime-select', 'query'], out => {
                 const now = {nvidia: 'Always the NVIDIA card: fastest, uses more power', 'on-demand': 'The small card; games use the NVIDIA card', intel: 'Only the small card: the NVIDIA card is off'}[out.trim()];
@@ -95,6 +111,21 @@ export class GamesPage {
                 this._prime.subtitle = `${now ?? ''}. Change it in NVIDIA’s own window › PRIME Profiles.`;
             });
         }
+    }
+
+    // what Claude gets to know about this PC
+    _facts() {
+        const pc = this._pc;
+        if (!pc) return '';
+        let processor = '';
+        try {
+            processor = /^model name\s*:\s*(.+)$/m.exec(new TextDecoder().decode(GLib.file_get_contents('/proc/cpuinfo')[1]))?.[1] ?? '';
+        } catch {}
+        const g = pc.graphics, nv = g?.nvidia;
+        return [`Processor: ${processor || 'not known'}, ${pc.cpus} cores`, `Memory: ${Math.round(pc.memory.total / GB)} GB, ${(pc.memory.available / GB).toFixed(1)} GB free`,
+            `Graphics: ${nv?.name ?? (g?.cards.join(' and ') || 'not known')}${g?.nvidia_card && !nv ? ', NVIDIA’s own driver is not working' : ''}`,
+            ...nv ? [`Card now: ${nv.celsius} °C, ${nv.busy_percent}% busy, driver ${nv.driver}`] : [], `Steam: ${this._steam.subtitle}`,
+            ...pc.verdicts.filter(([kind]) => kind !== 'ok').map(([, words]) => words)].join('\n');
     }
 
     _look() {

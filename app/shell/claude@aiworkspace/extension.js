@@ -773,7 +773,7 @@ class SmartMenu {
     // a link inside the menu: it changes what the menu shows, without closing it
     _link(text, icon, run) {
         const inside = new St.BoxLayout({style_class: 'aiw-smart-chip-box'});
-        inside.add_child(new St.Icon({icon_name: icon, icon_size: 16}));
+        inside.add_child(new St.Icon({...typeof icon === 'string' ? {icon_name: icon} : {gicon: icon}, icon_size: 16}));
         inside.add_child(new St.Label({text, y_align: Clutter.ActorAlign.CENTER}));
         const link = new St.Button({style_class: 'aiw-smart-chip', child: inside, can_focus: true, accessible_name: text,
             x_align: Clutter.ActorAlign.START});
@@ -785,6 +785,7 @@ class SmartMenu {
             });
         });
         this._body.add_child(link);
+        return link;
     }
 
     // every app on the PC, A to Z
@@ -862,6 +863,24 @@ class SmartMenu {
         } catch {}  // gone meanwhile
     }
 
+    _findWithClaude(q) {
+        this._clear();
+        this._link('Back', 'go-previous-symbolic', () => this._refresh());
+        this._section('Files that fit');
+        const say = new St.Label({style_class: 'aiw-smart-row-sub', text: 'Claude is thinking about where it can be…'});
+        this._body.add_child(say);
+        this._finding = ask('find', {wish: q}, (got, error) => {
+            this._finding = null;
+            if (!got) {
+                say.text = error;
+                return;
+            }
+            say.destroy();
+            for (const path of got.files) this._fileRow(path, false);
+            if (this._results.length) this._select(0);
+        });
+    }
+
     _stopFinding() {
         if (this._wait) GLib.source_remove(this._wait);
         this._wait = 0;
@@ -929,6 +948,11 @@ class SmartMenu {
                 });
                 return GLib.SOURCE_REMOVE;
             });
+        }
+        // a file whose name you forgot: only your words go to Claude, the search is on this PC
+        if (this._ext.canAI('aifind') && q.split(/\s+/).length > 1) {
+            const link = this._link('Find this file with Claude', this._ext.claudeIcon(), () => this._findWithClaude(q));
+            hint(link, 'When you don’t know its name: “the contract from last month”');
         }
         this._section('Web');
         this._row(new St.Icon({icon_name: 'web-browser-symbolic', icon_size: 24}), `Search the web: ${q}`, 'DuckDuckGo, in your browser',
