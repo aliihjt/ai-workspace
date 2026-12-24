@@ -55,7 +55,7 @@ def wait_ssh(seconds=240):
 
 
 def camera(picture):
-    ssh(f"ln -sf /root/{picture}.jpg /root/now.jpg; systemctl restart camera; sleep 3")
+    ssh(f"cp /home/sara/cam/{picture}.jpg /home/sara/cam/now.new; mv /home/sara/cam/now.new /home/sara/cam/now.jpg; systemctl start camera; sleep 2")
 
 
 def locked():
@@ -90,6 +90,10 @@ def main():
     run("convert", "me.png", "-crop", "256x192+100+0", "+repage", "-resize", "640x480!", "me.jpg")
     run("convert", "stranger.png", "-crop", "320x240+130+170", "+repage", "-resize", "640x480!", "stranger.jpg")
 
+    os.makedirs(f"{OUT}/cam", exist_ok=True)
+    run(sys.executable, f"{ROOT}/tools/face/poses.py", "me.jpg", "cam", "330", "245", "210")
+    run("cp", "me.jpg", "stranger.jpg", f"{ROOT}/tools/face/enroll.js", "cam/")
+
     tpm = subprocess.Popen(["swtpm", "socket", "--tpm2", "--tpmstate", f"dir={OUT}/tpm", "--ctrl", f"type=unixio,path={OUT}/tpm/sock"])
     pc = iso.PC("face", "-drive", f"file={OUT}/disk.qcow2,if=virtio,format=qcow2,cache=unsafe", "-drive", f"file={OUT}/seed.img,if=virtio,format=raw",
                 "-nic", "user,model=virtio-net-pci,hostfwd=tcp:127.0.0.1:2222-:22",
@@ -109,7 +113,7 @@ def steps(pc):
     wait_ssh()
     print("1) a desktop", flush=True)
     subprocess.run(["scp", "-q", "-r", "-i", f"{OUT}/key", "-P", "2222", "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null",
-                    f"{ROOT}/app", f"{OUT}/me.jpg", f"{OUT}/stranger.jpg", "root@127.0.0.1:/root/"], check=True)
+                    f"{ROOT}/app", f"{OUT}/cam", "root@127.0.0.1:/root/"], check=True)
     code, said = ssh("""cloud-init status --wait >/dev/null; export DEBIAN_FRONTEND=noninteractive; apt-get update -q >/dev/null
         apt-get install -y -q --no-install-recommends gdm3 gnome-shell ubuntu-session gnome-terminal gnome-control-center gnome-keyring libpam-gnome-keyring \
             pipewire wireplumber xdg-desktop-portal-gnome polkitd dconf-cli gjs gir1.2-gtk-4.0 gir1.2-adw-1 yaru-theme-icon ffmpeg v4l-utils pamtester sudo \
@@ -117,8 +121,9 @@ def steps(pc):
         useradd -m -s /bin/bash -u 1001 -c Sara sara && echo sara:test | chpasswd
         echo 'sara ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/sara
         echo 'options v4l2loopback devices=1 video_nr=0 card_label=Camera exclusive_caps=0' > /etc/modprobe.d/cam.conf; echo v4l2loopback > /etc/modules-load.d/cam.conf
-        printf '[Service]\\nExecStart=/usr/bin/ffmpeg -v error -re -loop 1 -i /root/now.jpg -r 15 -pix_fmt yuyv422 -f v4l2 /dev/video0\\nRestart=always\\n[Install]\\nWantedBy=multi-user.target\\n' > /etc/systemd/system/camera.service
-        ln -sf /root/me.jpg /root/now.jpg; systemctl enable -q camera; modprobe v4l2loopback
+        printf '[Service]\\nExecStart=/bin/bash /root/camera.sh\\nRestart=always\\n[Install]\\nWantedBy=multi-user.target\\n' > /etc/systemd/system/camera.service
+        echo 'while :; do cat /home/sara/cam/now.jpg; done | ffmpeg -v error -f mjpeg -framerate 15 -re -i - -pix_fmt yuyv422 -f v4l2 /dev/video0' > /root/camera.sh
+        mv /root/cam /home/sara/; cp /home/sara/cam/me.jpg /home/sara/cam/now.jpg; systemctl enable -q camera; modprobe v4l2loopback
         d=/home/sara/.local/share/aiworkspace; mkdir -p $d /home/sara/.local/bin; cp -r /root/app $d/; ln -s $d/app/aiw /home/sara/.local/bin/aiw; chown -R sara: /home/sara/.local
         printf 'yes' > /home/sara/.config-done; mkdir -p /home/sara/.config; echo yes > /home/sara/.config/gnome-initial-setup-done; chown -R sara: /home/sara
         systemctl set-default graphical.target; ls /dev/video0 /dev/tpmrm0""", 1500)
@@ -152,25 +157,29 @@ def steps(pc):
           ssh("pam-auth-update --package; grep -rl pam_gaze /etc/pam.d")[1] == "/etc/pam.d/gdm-face")
     print(ssh("systemctl is-active gazed; ls -la /var/cache/gaze; grep -n ^encrypt /etc/gaze/config.toml; journalctl -u gazed --no-pager | tail -5")[1])
     # only for this test: the pretend camera is allowed, and the pretend face may be a photo
-    ssh("""sed -i -e 's#^rgb = "primary"#rgb = "v4l2src device=/dev/video0 ! videoconvert"\\nallow_untrusted_rgb_writers = true#' /etc/gaze/config.toml
+    ssh("""sed -i -e 's#^rgb = "primary"#rgb = "/dev/video0"\\nallow_nonphysical_rgb = true\\nallow_untrusted_rgb_writers = true#' /etc/gaze/config.toml
         printf 'polkit.addRule(function(a, s) { if (a.id.indexOf("com.gundulabs") == 0) return polkit.Result.YES; });' > /etc/polkit-1/rules.d/00-test.rules
         systemctl restart polkit gazed""")
     ssh(". ~/.local/share/aiworkspace/app/common.sh; install_extension", 60, "sara")  # Claude in the desktop too, with its own lock screen
     ssh("mkdir -p ~/.config/aiworkspace; echo welcome=off > ~/.config/aiworkspace/settings; date > ~/.local/share/aiworkspace/welcome-done", 60, "sara")
 
     print("4) teach it the face", flush=True)
-    code, said = ssh("(sleep 1; yes '') | timeout 100 script -qec 'gaze add-face me' /dev/null | tail -c 1500", 130, "sara")
-    pc.picture()
-    print(said, flush=True)
-    check("it knows the face", "me" in ssh("gaze list-faces", 30, "sara")[1], ssh("gaze list-faces", 30, "sara")[1])
-    print("a photo, with the check against photos on:", ssh("timeout 30 gaze test -v 2>&1 | tail -15", 60, "sara")[1], flush=True)
     ssh("""python3 - <<'X'
 import re
 p = '/etc/gaze/config.toml'; t = open(p).read()
 i = t.index('[liveness]'); open(p, 'w').write(t[:i] + t[i:].replace('enabled = true', 'enabled = false', 1))
 X
-        systemctl restart gazed""")
-    print("the same without that check:", ssh("timeout 30 gaze test -v 2>&1 | tail -15", 60, "sara")[1], flush=True)
+        systemctl restart gazed; sleep 3""")
+    said = ssh("gjs -m ~/cam/enroll.js sara me ~/cam", 130, "sara")[1]
+    print(said, flush=True)
+    camera("me")
+    check("it knows the face", "me" in ssh("gaze list-faces", 30, "sara")[1], ssh("gaze list-faces", 30, "sara")[1])
+    print("my face:", ssh("timeout 30 gaze test -v 2>&1 | tail -15", 60, "sara")[1], flush=True)
+    ssh("sed -i '/^.liveness/,/^enabled/s/^enabled = false/enabled = true/' /etc/gaze/config.toml; systemctl restart gazed; sleep 3")
+    print("a photo of me, with the check against photos on:", ssh("timeout 30 gaze test -v 2>&1 | tail -15", 60, "sara")[1], flush=True)
+    ssh("sed -i '/^.liveness/,/^enabled/s/^enabled = true/enabled = false/' /etc/gaze/config.toml; systemctl restart gazed; sleep 3")
+    check("the face program has no internet", ssh("systemctl show gazed -p RestrictAddressFamilies --value")[1].split() in (["AF_NETLINK", "AF_UNIX"], ["AF_UNIX", "AF_NETLINK"]),
+          ssh("systemctl show gazed -p RestrictAddressFamilies -p IPAddressDeny; journalctl -u gazed --no-pager | grep -E 'ERROR|WARN' | tail -6")[1])
     ssh("(timeout 20 gaze-gui &) ; sleep 12", 40, "sara")
     pc.picture()
 

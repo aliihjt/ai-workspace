@@ -538,9 +538,12 @@ class DesktopTest(unittest.TestCase):
             self.assertNotRegex(text, r"aiw\"? face (on|off|login)", name)
         self.assertIn("Bash(aiw face:*)", read("app", "claude", ".claude", "settings.json"))
         face = read("app", "face", "face.sh")
-        self.assertNotRegex(face, r">+ *\"?/etc/pam\.d|sed -i[^\n]*pam\.d|common-auth|pam-auth-update")
+        self.assertNotRegex(face, r">+ *\"?/etc/pam\.d|sed -i[^\n]*pam\.d|common-auth")
+        self.assertIn("pam-configs", face[face.index("PROFILE="):face.index("ASIDE=")])
+        self.assertNotIn("ASIDE=/usr/share/pam-configs", face)  # everything in there is read, whatever its name
+        self.assertIn("RestrictAddressFamilies=AF_UNIX AF_NETLINK", face)  # no internet for the face program
         self.assertIn("touch /etc/gaze/pam.optout", face)
-        self.assertIn('dpkg-divert --add --rename --divert "$PROFILE.4lii-off" "$PROFILE"', face)
+        self.assertIn('dpkg-divert --add --rename --divert "$ASIDE/gaze.pam" "$PROFILE"', face)
         self.assertIn('signin_files | cmp -s - "$STATE/signin"', face)
         self.assertRegex(read("app", "aiw"), r"\n    face\)\n")  # a command of its own, not inside another one
         for args, said in ((["face", "status"], "Face: off"), (["face", "nonsense"], "Usage: aiw face")):

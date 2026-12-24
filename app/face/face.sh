@@ -12,7 +12,11 @@ export PATH=/usr/sbin:/usr/bin:/sbin:/bin LC_ALL=C DEBIAN_FRONTEND=noninteractiv
 HERE=$(dirname "$(readlink -f "$0")")
 STATE=/var/lib/4lii-os-face
 PACKAGES=(gaze gaze-gui gaze-gnome-extension)
-PROFILE=/usr/share/pam-configs/gaze  # with it, the next update of any sign-in package would put the face in front of every password
+# with this file in place, the next update of any sign-in package would put the face in front of every password. It is kept
+# in another folder: everything in pam-configs is read, whatever its name
+PROFILE=/usr/share/pam-configs/gaze
+ASIDE=/usr/share/4lii-os-face
+OFFLINE=/etc/systemd/system/gazed.service.d
 LOGIN=/etc/dconf/db/gdm.d/95-4lii-face
 GREETERS=(/etc/dconf/profile/gdm /etc/dconf/profile/Debian-gdm)
 
@@ -49,9 +53,12 @@ face_off() {
         fi
     fi
     dpkg-divert --remove --no-rename "$PROFILE" >/dev/null 2>&1
-    rm -f "$PROFILE.4lii-off"
+    rm -rf "$ASIDE" "$OFFLINE"
+    systemctl daemon-reload >/dev/null 2>&1
+    if grep -rqs pam_gaze /etc/pam.d; then pam-auth-update --package >>"$STATE/log" 2>&1; fi  # never leave a line without its program
     rm -rf /etc/gaze /var/lib/gaze /var/cache/gaze  # the faces too
     for f in "${GREETERS[@]}"; do [ -e "$STATE/had$(tr / - <<<"$f")" ] || rm -f "$f"; done
+    [ -e "$STATE/had-profiles" ] || rmdir /etc/dconf/profile 2>/dev/null
     dconf update 2>/dev/null
     if [ -f "$STATE/signin" ] && ! signin_files | cmp -s - "$STATE/signin"; then
         say 'Note: some sign-in files changed since the face was set up (an update can do that). Your password works as before.'
@@ -85,11 +92,16 @@ face_on() {  # FOLDER with the files of files.txt
     signin_files >"$STATE/signin"
     packages_now >"$STATE/packages"
     : >"$STATE/came"
+    [ -d /etc/dconf/profile ] && touch "$STATE/had-profiles"
     for f in "${GREETERS[@]}"; do [ -e "$f" ] && touch "$STATE/had$(tr / - <<<"$f")"; done
 
     install -d -m 755 /etc/gaze
     touch /etc/gaze/pam.optout  # Gaze: do not add yourself to the password's files
-    dpkg-divert --add --rename --divert "$PROFILE.4lii-off" "$PROFILE" >/dev/null 2>&1
+    install -d -m 755 "$ASIDE"
+    dpkg-divert --add --rename --divert "$ASIDE/gaze.pam" "$PROFILE" >/dev/null 2>&1
+    # the face program never gets to the internet: its models are here already, and nothing about a face can leave
+    install -d -m 755 "$OFFLINE"
+    printf '[Service]\nRestrictAddressFamilies=\nRestrictAddressFamilies=AF_UNIX AF_NETLINK\nIPAddressDeny=any\n' >"$OFFLINE/4lii-os.conf"
     dpkg-deb --fsys-tarfile "$work/gaze.deb" | tar -xO ./usr/share/gaze/config.toml >/etc/gaze/config.toml
     # the faces are locked with the security chip; a PC without one keeps them in a folder only the system can read
     [ -e /dev/tpmrm0 ] || sed -i 's/^encrypt_templates = true/encrypt_templates = false/' /etc/gaze/config.toml
@@ -108,7 +120,7 @@ with zipfile.ZipFile(sys.argv[1]) as z:
     f=$?
     rm -rf "$work"
     comm -13 "$STATE/packages" <(packages_now) >"$STATE/came"
-    if [ $f = 0 ] && signin_files | cmp -s - "$STATE/signin" && [ -s /etc/pam.d/gdm-face ] && [ ! -e "$PROFILE" ]; then
+    if [ $f = 0 ] && signin_files | cmp -s - "$STATE/signin" && [ -s /etc/pam.d/gdm-face ] && [ ! -e "$PROFILE" ] && [ -e "$ASIDE/gaze.pam" ]; then
         dconf update
         systemctl enable gazed >/dev/null 2>&1
         systemctl restart gazed >/dev/null 2>&1

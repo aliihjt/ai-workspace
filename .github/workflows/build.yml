@@ -223,10 +223,10 @@ jobs:
       - name: A virtual PC
         run: |
           sudo apt-get update -q
-          sudo apt-get install -y -q qemu-system-x86 qemu-utils cloud-image-utils imagemagick swtpm
+          sudo apt-get install -y -q qemu-system-x86 qemu-utils cloud-image-utils imagemagick swtpm python3-numpy python3-pil
           sudo chmod 666 /dev/kvm
       - name: Set the face up, unlock, log in, take it off
-        run: python3 tools/face-test.py face-shots
+        run: /usr/bin/python3 tools/face-test.py face-shots
       - name: Pictures
         if: always()
         run: cd face-shots && { mogrify -format jpg -quality 80 *.ppm || true; } && rm -rf *.ppm *.mon* *.qcow2 *.img key* seed* tpm && ls

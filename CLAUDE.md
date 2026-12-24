@@ -130,8 +130,10 @@
 - Sign in with the face (the owner said yes to sudo for it, 2026-12-24): `aiw face on|off|login on|off` = app/face/face.sh, with Gaze (pinned debs and
   models in app/face/files.txt, sha256; a newer Gaze only after tools/face-test.py passed). The password's files (/etc/pam.d/common-*, sudo) must never
   change: the face has only /etc/pam.d/gdm-face, used by Gaze's shell extension for the lock screen (the person's gsettings) and, as a second
-  switch, the log-in screen (/etc/dconf/db/gdm.d/95-4lii-face). Gaze's pam-configs file is diverted, or any later pam-auth-update would add the
+  switch, the log-in screen (/etc/dconf/db/gdm.d/95-4lii-face). Gaze's pam-configs file is diverted out of that folder (all files there are read), or any later pam-auth-update would add the
   face to every password. Started only by the person (Claude: deny list). Test: build.yml with input face=true (a virtual PC, a pretend camera).
+  Its service has no internet (a systemd drop-in): its AI library has Microsoft usage statistics in it; so a model that is not in files.txt
+  (another security level in Gaze's window) can't be fetched.
   InsightFace gives its models for non-commercial research only: they are downloaded on the PC, never put in our release or ISO.
 - Claude in the features of the list of 40 (owner's wish, 2026-12-24), each behind its own setting: `aifind` = the smart menu's "Find this file with
   Claude" (quick.py find: Claude turns the words into a plan, find.py by_plan searches here; no file name is sent); `ainames` = rename.js;
