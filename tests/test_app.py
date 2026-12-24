@@ -472,6 +472,19 @@ class DesktopTest(unittest.TestCase):
         self.assertNotRegex(boot, r"grub|/dev/(?!null)|systemctl|/etc/gdm")
         self.assertIn('[ -n "${CLAUDECODE:-}" ]', read("app", "aiw"))
 
+    def test_iso(self):
+        """The ISO is made without sudo, never touches a disk, and its first log-in is the same Setup."""
+        make = read("app", "iso", "make-iso.sh")
+        for line in make.splitlines():
+            if "sudo" in line:
+                self.assertIn("sudo apt install ${missing[*]}\"", line)  # only said, not done
+        self.assertNotRegex(make, r"/dev/(?!null)|\bdd |mkfs|mount ")
+        self.assertIn("setup.sh", read("app", "iso", "first-login.sh"))
+        self.assertIn("ExecStart=/opt/4lii-os/app/iso/first-login.sh", read("app", "iso", "first-login.service"))
+        build = read(".github", "workflows", "build.yml")
+        self.assertNotIn("path: test.iso", build)  # the ISO itself is not shared
+        self.assertNotRegex(build, r"upload[^\n]*\.iso")
+
     def test_updates(self):
         """Settings › Updates: the published latest.txt is the version and then the news, and "off" stays off after an update."""
         news = read("app", "news.txt")

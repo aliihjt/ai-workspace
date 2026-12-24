@@ -117,7 +117,7 @@ const MAC_GTK4 = GLib.build_filenamev([MAC_DIR, 'gtk4', 'gtk-dark.css']);
 const MAC_MARK = "/* AI Workspace Mac look, 4lii's Taste */";
 const MAC_THEME = 'WhiteSur-Dark';
 const MAC_CURSORS = 'WhiteSur-cursors';
-const TASKBAR = 'zorin-taskbar@zorinos.com';                          // steps aside while the Mac dock is on
+const TASKBARS = ['zorin-taskbar@zorinos.com', 'ubuntu-dock@ubuntu.com'];  // step aside while the Mac dock is on
 const TASKBAR_FLAG = GLib.build_filenamev([MAC_DIR, 'taskbar-was-on']);
 // Windows+V is GNOME's second key for the notification list; it's clipboard history while that's on
 const SUPER_V_FLAG = GLib.build_filenamev([DATA, 'super-v-was-notifications']);
@@ -2223,20 +2223,23 @@ export default class ClaudeExtension extends Extension {
         const manager = Main.extensionManager;
         try {
             if (!on) {
-                const enabled = global.settings.get_strv('enabled-extensions').includes(TASKBAR) &&
-                    !global.settings.get_strv('disabled-extensions').includes(TASKBAR);
-                if (!manager.lookup(TASKBAR) || !enabled) return;
+                // Ubuntu's dock is not in the list of the person: the session turns it on
+                const on = [...global.settings.get_strv('enabled-extensions'), ...Main.sessionMode.enabledExtensions];
+                const off = global.settings.get_strv('disabled-extensions');
+                const bar = TASKBARS.find(id => manager.lookup(id) && on.includes(id) && !off.includes(id));
+                if (!bar) return;
                 GLib.mkdir_with_parents(MAC_DIR, 0o755);
-                GLib.file_set_contents(TASKBAR_FLAG, 'on\n');
-                manager.disableExtension(TASKBAR);
+                GLib.file_set_contents(TASKBAR_FLAG, `${bar}\n`);
+                manager.disableExtension(bar);
             } else if (GLib.file_test(TASKBAR_FLAG, GLib.FileTest.EXISTS)) {
+                const bar = new TextDecoder().decode(GLib.file_get_contents(TASKBAR_FLAG)[1]).trim();
                 GLib.unlink(TASKBAR_FLAG);
-                manager.enableExtension(TASKBAR);
+                manager.enableExtension(TASKBARS.includes(bar) ? bar : TASKBARS[0]);  // older versions wrote "on"
             } else {
                 return;
             }
         } catch (e) {
-            console.error(`Claude (AI Workspace): Zorin taskbar: ${e.message}`);
+            console.error(`Claude (AI Workspace): taskbar: ${e.message}`);
             return;
         }
         // GNOME's own top bar comes back (or goes): put the Mac top bar in the right place again
