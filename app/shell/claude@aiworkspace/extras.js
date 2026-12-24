@@ -11,6 +11,8 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as QuickSettings from 'resource:///org/gnome/shell/ui/quickSettings.js';
 
+import {hint} from './hint.js';
+
 // ---- a centred card that closes on Esc or a click outside it
 class Popup {
     constructor(styleClass, onClose) {
@@ -114,7 +116,7 @@ export class ClipboardHistory {
         scroll.set_child(list);
         card.add_child(scroll);
         card.add_child(new St.Label({style_class: 'aiw-popup-help',
-            text: 'Enter or click pastes  ·  ✦ asks Claude about it  ·  kept until you lock or log out'}));
+            text: 'Click one to paste it. Forgotten when you lock or log out.'}));
 
         const fill = query => {
             list.destroy_all_children();
@@ -134,6 +136,7 @@ export class ClipboardHistory {
                 paste.connect('clicked', () => this._paste(text));
                 const ask = new St.Button({style_class: 'aiw-clip-ask', label: '✦', can_focus: true,
                     accessible_name: 'Ask Claude about it'});
+                hint(ask, 'Ask Claude about this text');
                 ask.connect('clicked', () => {
                     popup.close();
                     this._ext.askAbout('clip', text);
@@ -356,15 +359,16 @@ export class ControlCenter {
         if (!menu || this._menu) return;
         this._menu = menu;
         menu.box.add_style_class_name('aiw-cc');
-        for (const [title, icon, run] of [
-            ['Ask Claude', this._ext.claudeIcon(), () => this._ext.show(this._ext.voiceFirst())],
-            ['AI Home', new Gio.ThemedIcon({name: 'user-home-symbolic'}), () => this._ext.openHome()],
+        for (const [title, words, icon, run] of [
+            ['Ask Claude', 'Opens Claude: talk or type', this._ext.claudeIcon(), () => this._ext.show(this._ext.voiceFirst())],
+            ['AI Home', 'Your chats, tools, themes and all the settings', new Gio.ThemedIcon({name: 'user-home-symbolic'}), () => this._ext.openHome()],
         ]) {
             const tile = new QuickSettings.QuickToggle({title, gicon: icon, toggleMode: false});
             tile.connect('clicked', () => {
                 menu.close();
                 run();
             });
+            hint(tile, words);
             menu.addItem(tile);
             this._tiles.push(tile);
         }

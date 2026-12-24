@@ -237,8 +237,11 @@
 .aiw-light .aiw-examples-title { color: rgba(30, 30, 34, 0.6); }
 .aiw-light .aiw-example { color: rgba(30, 30, 34, 0.9); background-color: rgba(0, 0, 0, 0.05); border-color: rgba(0, 0, 0, 0.06); }
 .aiw-light .aiw-example:hover, .aiw-light .aiw-example:focus { background-color: rgba(0, 0, 0, 0.11); }
-.aiw-help { font-size: 9.5pt; color: rgba(243, 243, 245, 0.5); padding-top: 8px; }
-.aiw-light .aiw-help { color: rgba(30, 30, 34, 0.5); }
+.aiw-snap-row { spacing: 10px; }
+.aiw-close { font-size: 9.5pt; border-radius: 999px; padding: 4px 16px; margin-top: 8px; color: rgba(243, 243, 245, 0.75); background-color: rgba(255, 255, 255, 0.08); }
+.aiw-close:hover, .aiw-close:focus { background-color: rgba(255, 255, 255, 0.18); }
+.aiw-light .aiw-close { color: rgba(30, 30, 34, 0.75); background-color: rgba(0, 0, 0, 0.05); }
+.aiw-light .aiw-close:hover, .aiw-light .aiw-close:focus { background-color: rgba(0, 0, 0, 0.11); }
 .aiw-approval-hint { font-size: 10pt; color: rgba(243, 243, 245, 0.7); padding-top: 6px; }
 .aiw-light .aiw-approval-hint { color: rgba(30, 30, 34, 0.7); }
 
@@ -402,7 +405,7 @@
 .aiw-brief-icon { icon-size: 18px; }
 .aiw-brief-title { font-size: 11pt; font-weight: bold; }
 .aiw-brief-text { font-size: 11pt; padding: 0 2px 2px 2px; }
-.aiw-snap-ask { padding: 9px 12px; spacing: 10px; border-radius: 20px; }
+.aiw-snap-ask { padding: 9px 12px; spacing: 4px; border-radius: 20px; }
 .aiw-snap-pill { padding: 9px 14px; spacing: 10px; border-radius: 999px; font-size: 11pt; }
 .aiw-snap-ask, .aiw-snap-pill { color: #f3f3f5; }
 .aiw-snap-ask.aiw-light, .aiw-snap-pill.aiw-light { color: #1d1d1f; }
@@ -412,6 +415,14 @@
 .aiw-light .aiw-snap-entry StLabel.hint-text { color: rgba(29, 29, 31, 0.62); }
 .aiw-snap-button { border-radius: 12px; padding: 7px 14px; font-size: 10.5pt; font-weight: bold; background-color: rgba(140, 140, 160, 0.26); }
 .aiw-snap-button:hover, .aiw-snap-button:focus { background-color: rgba(140, 140, 160, 0.44); }
+.aiw-switcher-buttons { spacing: 8px; }
+.aiw-switcher-hint:hover { background-color: rgba(70, 70, 90, 0.92); }
 .aiw-switcher-hint { font-size: 10pt; padding: 6px 14px; border-radius: 999px; background-color: rgba(30, 30, 40, 0.80); color: #f3f3f5; }
 .aiw-osd .aiw-osd-claude { icon-size: 14px; }
 .aiw-lock-line { font-size: 14pt; font-weight: 500; color: rgba(255, 255, 255, 0.92); padding: 0 0 10px 0; }
+.aiw-tooltip { font-size: 10pt; padding: 7px 13px; border-radius: 12px; color: #f3f3f5; background-color: rgba(30, 30, 40, 0.94); border: 1px solid rgba(255, 255, 255, 0.14); }
+.aiw-dock-tools { spacing: 5px; margin: 0 6px 6px 4px; }
+.aiw-dock-tool { width: 34px; height: 34px; border-radius: 17px; padding: 0; color: #f3f3f5; background-color: rgba(255, 255, 255, 0.12); }
+.aiw-dock-tool:hover, .aiw-dock-tool:focus { background-color: rgba(255, 255, 255, 0.26); }
+.aiw-dock.aiw-light .aiw-dock-tool { color: rgba(0, 0, 0, 0.75); background-color: rgba(0, 0, 0, 0.07); }
+.aiw-dock.aiw-light .aiw-dock-tool:hover, .aiw-dock.aiw-light .aiw-dock-tool:focus { background-color: rgba(0, 0, 0, 0.15); }

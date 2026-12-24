@@ -14,7 +14,7 @@ export const DEFAULTS = {
     rainbowmenus: 'on', rainbowwork: 'on', rainbowaccent: 'on', rainbowapps: 'on', macbar: 'on', smartmenu: 'on',
     maclook: 'on', macdock: 'on', maccc: 'on', clipboard: 'on', dictation: 'on', live: 'on', notifications: 'on',
     center: 'on', snap: 'on', switcher: 'on', osd: 'on', lock: 'on', preview: 'on', theme: 'own',
-    aicenter: 'on', aiwindows: 'on', aipreview: 'on', ailock: 'on',
+    aibuttons: 'on', aicenter: 'on', aiwindows: 'on', aipreview: 'on', ailock: 'on',
     holdtime: 'normal', voice: 'auto', answers: 'short', hearing: 'accurate', hearlang: 'auto', rainbowmotion: 'gentle',
     access: 'smart', wakeword: 'hey', wakesense: 'normal',
 };
@@ -37,18 +37,19 @@ export const PAGES = [
     {id: 'claude', title: 'Claude', about: 'How you call it, how it answers', icon: 'starred-symbolic', color: 'purple', groups: [
         {title: 'Windows key', rows: [
             ['hold', 'Hold to talk', 'Hold it and talk; let go and Claude answers. A tap opens the menu; Windows+E and other shortcuts never open Claude.'],
-            ['holdtime', 'Hold time'],
+            ['holdtime', 'Hold time', 'How long you hold the key before Claude starts to listen'],
         ]},
         {title: 'Wake word', rows: [
             ['wake', 'Listen for the wake word', 'Call Claude without touching anything. Heard on this PC only, nothing is sent.'],
-            ['wakeword', 'Say'],
+            ['wakeword', 'Say', 'The words that call Claude'],
             ['wakesense', 'Sensitivity', 'Easy: wakes even when you say it quietly, sometimes by mistake. Strict: only when it’s clear.'],
         ]},
         {title: 'Answers', rows: [
-            ['answers', 'Length'],
+            ['answers', 'Length', 'Short: a sentence or two. Detailed: with the reasons and steps.'],
             ['history', 'Keep history', 'The last 30 questions and answers, between log-ins'],
         ]},
         {title: 'Inside the desktop', rows: [
+            ['aibuttons', 'Buttons in the dock', 'One click: arrange windows, ask about the screen, voice typing, clipboard, brief me'],
             ['aicenter', 'Notifications', 'Click the clock: “Brief me”, and “Sum up” for each app. They are sent to Claude only when you click.'],
             ['aiwindows', 'Windows', 'Windows+Z: tell Claude how to place your windows. Alt+Tab: C asks about the chosen window.'],
             ['aipreview', 'Quick preview', 'Space on a file: a summary, a simple explanation, Persian, or your own question'],
@@ -63,13 +64,13 @@ export const PAGES = [
     ]},
     {id: 'voice', title: 'Voice', about: 'Hearing, talking back, voice typing', icon: 'audio-input-microphone-symbolic', color: 'pink', groups: [
         {title: 'Hearing', rows: [
-            ['autolisten', 'Listen when it opens'],
-            ['hearlang', 'I speak'],
+            ['autolisten', 'Listen when it opens', 'Off: Claude opens with the keyboard instead'],
+            ['hearlang', 'I speak', 'Pick one if Claude often hears the wrong language'],
             ['hearing', 'Hearing', 'Accurate understands Persian better'],
         ]},
         {title: 'Talking', rows: [
             ['speak', 'Talk back', 'Claude says its answers out loud'],
-            ['voice', 'Claude’s voice'],
+            ['voice', 'Claude’s voice', 'Automatic: the same language as the answer'],
             ['live', 'Live conversation', 'After a spoken answer Claude listens again. Silence or “thanks” ends it.'],
         ]},
         {title: 'Typing', rows: [
@@ -95,7 +96,7 @@ export const PAGES = [
     {id: 'desktop', title: 'Desktop', about: 'Notifications, windows, shortcuts, lock screen', icon: 'video-display-symbolic', color: 'blue', weather: true, groups: [
         {title: 'Notifications and widgets', rows: [
             ['center', 'Widgets and grouped notifications', 'Click the clock: weather, battery, the Persian date, and notifications by app'],
-            ['osd', 'Volume and brightness', 'Small pop-ups above the dock, with the percentage'],
+            ['osd', 'Volume and brightness', 'Small pop-ups above the dock, with the percentage. You can also ask Claude: “volume 40”.'],
             ['lock', 'Lock screen', 'A clear wallpaper, a big clock, the weather and the battery'],
         ]},
         {title: 'Windows and files', rows: [
@@ -106,7 +107,7 @@ export const PAGES = [
         ]},
         {title: 'Dock, bar and menu', rows: [
             ['macdock', 'Dock at the bottom', 'Right-click an app in the dock to keep it there or remove it. Zorin’s taskbar steps aside while it’s on.'],
-            ['macbar', 'Top bar like macOS'],
+            ['macbar', 'Top bar like macOS', 'The 4lii menu and the name of the app you are using, at the top left'],
             ['smartmenu', 'Smart menu', 'Tap the Windows key. Off: the tap opens Zorin’s menu'],
         ]},
     ]},
@@ -116,12 +117,12 @@ export const PAGES = [
             ['maclook', 'Mac look', 'A dark macOS-style look for apps, and the Mac cursor'],
         ]},
         {title: 'Moving colours', rows: [
-            ['rainbowmenus', 'Menus and notifications'],
-            ['rainbowaccent', 'Buttons, switches and sliders'],
-            ['glow', 'Edges of Claude’s panel'],
-            ['rainbowwork', 'Screen edges while Claude works'],
+            ['rainbowmenus', 'Menus and notifications', 'A glowing edge around them'],
+            ['rainbowaccent', 'Buttons, switches and sliders', 'The chosen ones glow, in the desktop’s menus'],
+            ['glow', 'Edges of Claude’s panel', 'The screen’s edges glow while Claude is open'],
+            ['rainbowwork', 'Screen edges while Claude works', 'So you can see it is busy after you close it'],
             ['rainbowapps', 'In apps too', 'Still, not moving; apps pick it up the next time they open'],
-            ['rainbowmotion', 'Motion'],
+            ['rainbowmotion', 'Motion', 'How fast the colours move'],
         ]},
     ]},
 ];

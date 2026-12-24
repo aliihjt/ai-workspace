@@ -71,7 +71,9 @@
   the server name Claude Code uses is learned from the init message ($DATA/bridge-server) and its tools are allowed
   on the fly; off = --disallowedTools. claude.ai chats and claude.ai memory can't be reached from Claude Code.
   Friendlier (owner's wish): presets Simple/Balanced/Everything (taste.js PRESETS, D-Bus Preset), example
-  questions + help line in the panel, one-time tips ($DATA/tips-seen).
+  questions + help line in the panel. Hints (owner's wish): never a shortcut to
+  learn or a pop-up tip, but a button that does it, always there (claudeTools(): in the dock, `aibuttons`, and the smart
+  menu), with a short hint while the pointer is on it (hint.js in the shell, tooltip_text in the apps).
   extras.js (owner's wish): ControlCenter (adds Ask Claude + AI Home tiles and rounder style to GNOME's own quickSettings.menu; maccc), ClipboardHistory (Windows+V, memory only; frees <Super>v from
   toggle-message-tray, flag $DATA/super-v-was-notifications), AreaPicker (Windows+Shift+S › ~/AI/.screen/area.png ›
   assistant 'area' context). Shortcuts live in the extension's schema (schemas/, compiled by install_extension).
