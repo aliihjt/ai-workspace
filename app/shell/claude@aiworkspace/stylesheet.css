@@ -392,6 +392,9 @@
 .aiw-lock .unlock-dialog-clock-time { font-size: 104pt; font-weight: 700; }
 .aiw-lock .unlock-dialog-clock-date { font-size: 19pt; font-weight: 600; }
 .aiw-lock-persian { font-size: 13pt; color: rgba(255, 255, 255, 0.85); }
+.aiw-lock-sign { color: #ffffff; margin-bottom: 14px; }
+.aiw-start-box { spacing: 22px; }
+.aiw-start-name { font-size: 26pt; font-weight: 600; }
 .aiw-lock-info { spacing: 10px; padding: 6px 0 14px 0; }
 .aiw-lock-pill { spacing: 8px; padding: 8px 16px; border-radius: 999px; font-size: 12pt; background-color: rgba(20, 20, 30, 0.45); border: 1px solid rgba(255, 255, 255, 0.18); }
 .aiw-lock .notification, .aiw-lock .unlock-dialog-notification-source { border-radius: 20px; }

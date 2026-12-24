@@ -4,12 +4,16 @@
 // weather was written by Claude earlier (extension.js _writeLockLine); here it is only read from its file.
 
 import Clutter from 'gi://Clutter';
+import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
 import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {lockLine} from './ai.js';
 import {Battery, lastWeather, persianDate} from './center.js';
+
+const SIGN = GLib.build_filenamev([GLib.get_user_data_dir(), 'aiworkspace', 'app', 'assets', '4lii-symbolic.svg']);
 
 export class LockLook {
     constructor(dialog = Main.screenShield?._dialog) {
@@ -32,6 +36,9 @@ export class LockLook {
         this._info.add_child(this._weather);
         this._info.add_child(this._power);
         clock.insert_child_above(this._persian, this._date);
+        this._sign = new St.Icon({gicon: new Gio.FileIcon({file: Gio.File.new_for_path(SIGN)}), icon_size: 40,
+            style_class: 'aiw-lock-sign', x_align: Clutter.ActorAlign.CENTER});
+        clock.insert_child_at_index(this._sign, 0);
         clock.insert_child_above(this._info, clock._time);
         this._line = new St.Label({style_class: 'aiw-lock-line', x_align: Clutter.ActorAlign.CENTER, visible: false});
         clock.insert_child_above(this._line, this._info);

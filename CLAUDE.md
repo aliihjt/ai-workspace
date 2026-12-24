@@ -152,7 +152,8 @@
 - The brand (owner's choice, 2026-12-24): the project is an OS called "4lii OS", free for everyone. Its sign is an open "4"
   (tools/make-logo.py draws assets/4lii*.svg and docs/4lii-os.svg; filled shapes only, as icon loaders colour only fills), in the
   theme's one colour (icon name `aiworkspace-4lii`, _syncLogo). It is on the top bar's first menu, Settings › About 4lii OS (about.js) and
-  the welcome tour; Claude keeps his sparkle. On the screen always write "4lii OS", never "AI Workspace". Inside, the old name stays:
+  the welcome tour, the lock screen, the start screen after log-in (splash.js, `splash`: only while GNOME starts, gives up by itself) and, by icons.js,
+  in the system's own logo icons; Claude keeps his sparkle. On the screen always write "4lii OS", never "AI Workspace". Inside, the old name stays:
   folders, file names, the repo, the download, the marks in people's files ("AI Workspace colours", "# AI Workspace"), or updates and undo break.
   Say it is built on Zorin OS and independent. An ISO comes later and needs a base that may be shared under our own name.
 - The website (docs/, plain HTML; GitHub Pages from main › /docs, https://aliihjt.github.io/ai-workspace/): nothing from other servers (no

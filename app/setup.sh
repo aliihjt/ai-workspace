@@ -82,7 +82,7 @@ write_desktop "$APPS/aiworkspace-claude.desktop" 'Claude' 'Chat with Claude' "$L
 write_desktop "$APPS/aiworkspace-shots.desktop" 'Screenshot' 'Draw on a screenshot' "$LOCALBIN/aiw shot %f" \
     applets-screenshooter false "$hidden"$'\nStartupWMClass=org.aiworkspace.Shots'
 write_desktop "$APPS/aiworkspace-undo.desktop" 'Undo 4lii OS' 'Remove 4lii OS from this PC' \
-    "$LOCALBIN/aiw undo --wait" "$icon" true "$hidden"
+    "$LOCALBIN/aiw undo --wait" "$APP/assets/4lii.svg" true "$hidden"
 # GNOME's own Settings leaves the app menu; its button in the top-right menu opens ours too (aiw undo brings it back)
 if command -v gnome-control-center >/dev/null; then
     write_desktop "$APPS/org.gnome.Settings.desktop" 'Settings' 'Settings of this computer and Claude' \

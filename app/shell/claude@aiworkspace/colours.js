@@ -78,6 +78,8 @@ ${fill('.quick-toggle:checked', '.quick-toggle-arrow:checked', '.quick-menu-togg
 .aiw-snap-preview { background-color: ${rgba(accent, 0.26)}; border-color: ${rgba(bright, 0.85)}; }
 .aiw-bar-fill, .aiw-float-part, .aiw-dictation-level, .aiw-dock-dot-focus, .aiw-dock.aiw-light .aiw-dock-dot-focus { background-color: ${bright}; }
 .aiw-wave-bar { background-color: ${bright}; }
+.aiw-start { background-color: ${mix(accent, '#101015', 0.24)}; color: #ffffff; }
+.aiw-start.aiw-light { background-color: ${mix(accent, '#ffffff', 0.12)}; color: ${deep}; }
 #overviewGroup { background-color: ${mix(accent, '#17171c', 0.12)}; }
 .aiw-light .aiw-wave-bar { background-color: ${accent}; }
 .aiw-dictation-mic, .aiw-popup-link, .aiw-choice-value { color: ${bright}; }
