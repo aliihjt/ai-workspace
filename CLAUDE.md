@@ -122,6 +122,12 @@
   pauses, offline Whisper; "To English" = Whisper's translate task); LocalSend (`aiw send`, install_localsend in common.sh: pinned release +
   sha256 from GitHub, in $DATA/localsend) and app/files/rename.js (`aiw rename`, rules in renamer.js) are right-click scripts (`filetools`);
   websites as apps = app/system/webapps.py (`aiw webapp`, aiweb-*.desktop, only http(s) addresses; Settings › Tools).
+  Groups 3 and 4 (pages in app/home): games.js + app/system/games.py (`aiw games`: Steam from Flathub with --user, installed in a
+  systemd-run unit; MangoHud.conf from `fpsshow`/`fpslimit`, the person's own file kept in $DATA/MangoHud.before; pause = SIGSTOP of the
+  processes with the same SteamGameId, $DATA/paused-game.json) + gametile.js (`gametile`, only while a game is open); cloud.js +
+  app/system/cloud.py (rclone, pinned + sha256, one systemd user unit per cloud in ~/Cloud; sign-ins only through a pipe; never remove a
+  cloud with unsent files unasked); safety.js (fprintd, Timeshift: only shows and opens the system's own windows; no face log-in: no
+  program for it is made for 24.04, and a mistake locks people out). Tests that publishing needs run without GNOME: use Node, not gjs.
 - Floating buttons (owner's wish, 2026-12-24: "no shortcut method; floating buttons that appear when needed, in the whole
   system"): floating.js (`floating`), one pill (FloatingButtons._show(kind, buttons, place)) for typing (caret from
   Main.inputMethod and IBusManager), selected text (PRIMARY) and a moved window. New features get a button there, where they

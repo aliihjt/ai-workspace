@@ -18,6 +18,9 @@ import Pango from 'gi://Pango';
 
 import {StartupPage, StoragePage} from './pc.js';
 import {OS_NAME, aboutPage} from './about.js';
+import {CloudPage} from './cloud.js';
+import {GamesPage} from './games.js';
+import {SafetyPage} from './safety.js';
 import {UpdatesPage} from './updates.js';
 import {SYSTEM, systemPage, wordsOf} from './system.js';
 import {CustomizePage} from '../shell/claude@aiworkspace/customize.js';
@@ -214,14 +217,18 @@ class HomeWindow {
             ['tools', 'Tools', 'applications-utilities-symbolic', 'Windows, screen, clipboard', () => this._toolsPage()],
             ['customize', 'Customize', 'document-edit-symbolic', 'Tell Claude what to change', () => this._customizePage()],
             ['themes', 'Themes', 'applications-graphics-symbolic', 'Pick one, or describe one', () => this._themesPage()],
+            ['games', 'Games', 'applications-games-symbolic', 'Steam, frame rate, graphics driver',
+                () => (this._games = new GamesPage(run, this.taste, name => () => call('Action', new GLib.Variant('(s)', [name])))).widget],
             ['health', 'This PC', 'computer-symbolic', 'Health, storage, startup apps', () => this._pcPage()],
             ['account', 'Claude account', 'avatar-default-symbolic', 'Sign-in and the Claude app', () => this._accountPage()],
             ['taste', "4lii's Taste", 'emblem-system-symbolic', 'Dock, menus, voice, privacy, look', () => this._tastePage()],
         ];
-        const desktop = ['themes', 'taste', 'health'];
+        const desktop = ['themes', 'taste', 'games', 'health'];
         const order = [...pages.filter(([id]) => !desktop.includes(id)).map(p => ['Claude', ...p]),
             ...desktop.map(id => ['This desktop', ...pages.find(p => p[0] === id)]),
             ...SYSTEM.map(p => ['System', p.id, p.title, p.icon, p.about, null]),
+            ['System', 'cloud', 'Cloud files', 'folder-remote-symbolic', 'OneDrive, Google Drive, Dropbox, Nextcloud', () => (this._cloud = new CloudPage(run)).widget],
+            ['System', 'safety', 'Sign-in and backup', 'dialog-password-symbolic', 'Fingerprint, go back in time, snapshots', () => (this._safety = new SafetyPage(run)).widget],
             ['System', 'updates', 'Updates', 'software-update-available-symbolic', 'New version of 4lii OS, automatic update, what is new',
                 () => (this._updates = new UpdatesPage(run, AIW)).widget],
             ['System', 'about', `About ${OS_NAME}`, 'help-about-symbolic', 'Version, processor, memory',
@@ -305,6 +312,7 @@ class HomeWindow {
         if (id === 'taste') this.taste.open(tab);
         if (id === 'health') this._openPc(tab);
         if (id === 'updates') this._updates.open();
+        ({games: this._games, cloud: this._cloud, safety: this._safety})[id]?.open();
         if (id === 'chats') this._fillChats();
         if (id === 'memory') this._fillMemory();
     }
