@@ -367,6 +367,7 @@ export class SystemMonitor {
         if (!this._menu) return;
         this._menu.disconnect(this._openId);
         this._stop();
+        this._tile.menu.destroy();  // GNOME leaves it behind with the tile gone
         this._tile.destroy();
         this._menu = null;
     }
@@ -588,6 +589,7 @@ export class Modes {
         }
         this._keepAwake(false);
         this._levels++;
+        this._tile?.menu.destroy();
         this._tile?.destroy();
         this._indicator?.destroy();
         this._tile = null;

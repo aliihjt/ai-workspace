@@ -98,11 +98,14 @@ function label(text, classes = [], extra = {}) {
 }
 
 // ------------------------------------------------------------------ the orb: listens, thinks, talks
+const REST = 0.73;  // the orb's size when nothing happens
+
 class Orb {
     constructor(onClick) {
-        this.mode = 'idle';
+        this._mode = 'idle';
         this.level = 0;
         this._t = 0;
+        this._tick = 0;
         this._shown = 0;
         this.widget = new Gtk.DrawingArea({content_width: 240, content_height: 240, halign: Gtk.Align.CENTER,
             cursor: Gdk.Cursor.new_from_name('pointer', null), focusable: true, accessible_role: Gtk.AccessibleRole.BUTTON,
@@ -120,16 +123,35 @@ class Orb {
             return false;
         });
         this.widget.add_controller(keys);
-        this.widget.add_tick_callback(() => {
-            this._t += 1 / 60;
-            this.level *= 0.93;
+        this._move();
+    }
+
+    get mode() { return this._mode; }
+    set mode(mode) {
+        this._mode = mode;
+        this._move();
+    }
+
+    // it moves while it listens, thinks or talks, 30 times a second; with nothing to do it comes to rest and costs nothing
+    _move() {
+        if (this._tick) return;
+        let last = 0;
+        this._tick = this.widget.add_tick_callback((_w, clock) => {
+            const now = clock.get_frame_time() / 1e6;
+            if (last && now - last < 0.03) return GLib.SOURCE_CONTINUE;
+            this._t += last ? Math.min(0.1, now - last) : 0;
+            last = now;
+            this.level *= 0.87;
             this.widget.queue_draw();
-            return GLib.SOURCE_CONTINUE;
+            if (this._mode !== 'idle' || this.level > 0.01 || Math.abs(this._shown - REST) > 0.002) return GLib.SOURCE_CONTINUE;
+            this._tick = 0;
+            return GLib.SOURCE_REMOVE;
         });
     }
 
     setLevel(v) {
         this.level = Math.max(this.level * 0.6, v);
+        this._move();
     }
 
     _draw(cr, w, h) {
@@ -137,8 +159,8 @@ class Orb {
         const cx = w / 2, cy = h / 2;
         const target = this.mode === 'listening' ? 0.80 + this.level * 0.35
             : this.mode === 'speaking' ? 0.82 + 0.10 * Math.abs(Math.sin(t * 7))
-                : this.mode === 'thinking' ? 0.74 + 0.04 * Math.sin(t * 5) : 0.72 + 0.03 * Math.sin(t * 1.6);
-        this._shown += (target - this._shown) * 0.2;
+                : this.mode === 'thinking' ? 0.74 + 0.04 * Math.sin(t * 5) : REST;
+        this._shown += (target - this._shown) * 0.36;
         const r = Math.min(w, h) / 2 * Math.min(0.98, this._shown);
         const spin = this.mode === 'thinking' ? t * 2.4 : t * 0.5;
         // the glow behind
@@ -982,7 +1004,11 @@ app.connect('startup', () => {
     const paint = () => file.query_exists(null) && readSettings().rainbowapps === 'on' && colours.load_from_file(file);
     paint();
     app._colours = file.monitor_file(Gio.FileMonitorFlags.WATCH_MOVES, null);
-    app._colours.connect('changed', (_m, _f, _o, event) => event !== Gio.FileMonitorEvent.DELETED && paint());
+    app._colours.connect('changed', (_m, _f, _o, event) => {
+        if (event === Gio.FileMonitorEvent.DELETED) return;
+        paint();
+        app._home?.orb.widget.queue_draw();  // at rest it draws only when asked
+    });
     Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), colours, Gtk.STYLE_PROVIDER_PRIORITY_USER + 1);
 });
 app.connect('command-line', (_a, cmd) => {

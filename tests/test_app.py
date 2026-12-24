@@ -439,6 +439,8 @@ class DesktopTest(unittest.TestCase):
         self.assertEqual([name for name, rest in entries if "$hidden" not in rest], ["home"])
         for old in ("taste", "health", "update"):
             self.assertIn(f'"$APPS/aiworkspace-{old}.desktop"', setup[setup.index("rm -f"):])
+        # GNOME leaves a tile's menu behind when only the tile is destroyed: every off/on would leave one more
+        self.assertEqual(len(re.findall(r"_tile\??\.menu\.destroy\(\)", read("app", "shell", "claude@aiworkspace", "controls.js"))), 2)
         # one Control Center: GNOME's own
         self.assertIn("menu.addItem(tile)", read("app", "shell", "claude@aiworkspace", "extras.js"))
 
@@ -560,6 +562,12 @@ class DesktopTest(unittest.TestCase):
         self.assertIn("if (!actor.has_allocation()) return;", ext)  # a menu that lays itself out again keeps its edge
         self.assertIn("accentOf(findTheme(this.conf.theme)", ext)
         self.assertNotIn("gi://St", colours)
+        # a repeating "later" asks GNOME for a new frame all the time: a whole processor core while a menu was open
+        for f in os.listdir(os.path.join(ROOT, "app", "shell", "claude@aiworkspace")):
+            if f.endswith(".js"):
+                for later in re.findall(r"get_laters\(\)\.add\(.*?\n        \}\);", read("app", "shell", "claude@aiworkspace", f), re.S):
+                    self.assertNotIn("SOURCE_CONTINUE", later, f)
+        self.assertIn("if (look === this._look) return;", ext)  # a glow that stands still is not drawn again
         for name in re.findall(r"svg\.replace\('(#\w+)'|\.replace\('(#\w+)', mix", colours):
             self.assertIn(name[0] or name[1], read("app", "assets", "ai-workspace.svg"))
         # `aiw undo` gives the icons and the apps their own look back

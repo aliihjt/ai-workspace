@@ -106,6 +106,7 @@ export class ClipboardHistory {
     }
 
     show() {
+        if (this._popup) return;
         const popup = new Popup('aiw-clip', () => {
             this._popup = null;
         });
