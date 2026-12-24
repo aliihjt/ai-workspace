@@ -388,7 +388,7 @@ class DesktopTest(unittest.TestCase):
                                  "center", "snap", "switcher", "osd", "lock", "preview", "theme",
                                  "shots", "appvolume", "sysmon", "modes", "autodark",
                                  "widgets", "langpill", "emoji", "restore", "floating", "splash",
-                                 "corners", "cornertl", "cornertr", "cornerbl", "cornerbr", "stage", "captions", "filetools", "gametile", "fpsshow",
+                                 "corners", "cornertl", "cornertr", "cornerbl", "cornerbr", "stage", "captions", "filetools", "suggest", "gametile", "fpsshow",
                          "fpslimit",
                                  "aibuttons", "aicenter", "aiwindows", "aipreview", "ailock",
                                  "aiwriting", "aishots", "aisystem", "aimodes", "ainote", "airestore"})
@@ -660,6 +660,28 @@ class DesktopTest(unittest.TestCase):
         home_js = read("app", "home", "home.js") + read("app", "home", "system.js")
         for page in re.findall(r"^    \['(\w+)', '", places, re.M):
             self.assertRegex(home_js, rf"(id: |\[|', )'{page}', ", page)
+
+    def test_find_what_i_want(self):
+        """Nobody has to know a feature's name: plain words find it, and what is turned off is not offered."""
+        source = read("app", "shell", "claude@aiworkspace", "search.js")
+        part = source[source.index("export const FEATURES"):source.index("export function findSettings(")]
+        code = part + """const on = new Proxy({}, {get: () => 'on'}), off = new Proxy({}, {get: () => 'off'});
+const first = q => findFeatures(q, on)[0]?.title ?? '';
+console.log(JSON.stringify({got: ['rename', 'send photo to my phone', 'my pc is slow', 'subtitles', 'disk is full', 'how to split screen', 'firefox', 'fi', 'trip plan'].map(first),
+    off: findFeatures('rename', off).length, features: FEATURES.map(([run, setting]) => [run, setting])}));"""
+        with tempfile.TemporaryDirectory() as d:
+            with open(os.path.join(d, "t.mjs"), "w", encoding="utf-8") as f:
+                f.write(code)
+            out = json.loads(subprocess.run(["node", os.path.join(d, "t.mjs")], capture_output=True, text=True, check=True).stdout)
+        self.assertEqual(out["got"], ["Rename many files at once", "Send files to a phone or PC", "Why is my PC slow?", "Live captions", "Free some space",
+                                      "Windows side by side", "", "", ""])
+        self.assertEqual(out["off"], 0)
+        ext, taste = read("app", "shell", "claude@aiworkspace", "extension.js"), read("app", "shell", "claude@aiworkspace", "taste.js")
+        for run, setting in out["features"]:
+            if isinstance(run, str) and not run.startswith("mode-"):
+                self.assertRegex(ext, rf"\n            {run}: \(\) =>", run)
+            if setting:
+                self.assertRegex(taste, rf"\b{setting}: '", setting)
 
     def test_rename_many(self):
         # no screen in renamer.js, so Node can run it too (the machine that publishes has no GNOME)

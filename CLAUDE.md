@@ -128,6 +128,11 @@
   app/system/cloud.py (rclone, pinned + sha256, one systemd user unit per cloud in ~/Cloud; sign-ins only through a pipe; never remove a
   cloud with unsent files unasked); safety.js (fprintd, Timeshift: only shows and opens the system's own windows; no face log-in: no
   program for it is made for 24.04, and a mistake locks people out). Tests that publishing needs run without GNOME: use Node, not gjs.
+- Nobody has to remember features (owner's report, 2026-12-24: "too many features, I need to remember to use them"): suggest.js
+  (`suggest`): a feature offers itself with one button when it helps (_offer: once a day each, 10 minutes apart, ignored 3 times or × = never;
+  $DATA/suggestions.json); FEATURES in search.js finds features by plain words (menu section "You can"); PC_HELP in assistant.py tells Claude
+  what the desktop can do (`aiw do NAME`). A new feature gets a line in FEATURES and PC_HELP, and a suggestion when the desktop can see its
+  moment. Never St.Clipboard.get_content (it crashed the shell): Meta.Selection.transfer_async.
 - Floating buttons (owner's wish, 2026-12-24: "no shortcut method; floating buttons that appear when needed, in the whole
   system"): floating.js (`floating`), one pill (FloatingButtons._show(kind, buttons, place)) for typing (caret from
   Main.inputMethod and IBusManager), selected text (PRIMARY) and a moved window. New features get a button there, where they

@@ -1,9 +1,9 @@
 2026-12-24
+- Nothing to remember: when a feature would help, it offers itself with one small button (Settings › 4lii's Taste › Suggestions)
+- Type what you want in the menu, like “my pc is slow” or “send photo to phone”, and it shows how
 - Games in Settings: Steam with Windows games, full screen, speed and heat, frame limit, playing on your phone or TV
 - Pause a game, or pause it and put the PC to sleep: the Game tile in the Control Center while a game is open
 - Cloud files: OneDrive, Google Drive, Dropbox, Nextcloud and more as folders in Files
 - Sign-in and backup in Settings: fingerprint, and the system as it was on an earlier day
 - Live captions: what the PC plays, as text on the screen (Control Center, top right)
 - Send files to a phone or another PC over your Wi-Fi with LocalSend (right-click a file › Scripts, or Settings › Tools)
-- Rename many files at once, with a preview and Undo (select them, right-click › Scripts)
-- Websites as apps: their own window and icon (Settings › Tools)

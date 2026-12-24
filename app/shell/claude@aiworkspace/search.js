@@ -32,6 +32,40 @@ export const PLACES = [
     ['about', 'About 4lii OS', 'help-about-symbolic', 'version processor memory boot logo'],
 ];
 
+// What the desktop can do, found by what the person wants (all the words are there, or most of a sentence): [run, setting it
+// needs, title, about, icon, words]. run: an action, or an `aiw` command
+export const FEATURES = [
+    [['rename'], 'filetools', 'Rename many files at once', 'Select them in Files, right-click › Scripts', 'document-edit-symbolic', 'rename files names many batch photos number together change name'],
+    [['send'], 'filetools', 'Send files to a phone or PC', 'Over your Wi-Fi, with LocalSend', 'send-to-symbolic', 'send share transfer copy move photo file phone iphone android mobile airdrop localsend'],
+    ['captions', 'captions', 'Live captions', 'What the PC plays, as text', 'media-view-subtitles-symbolic', 'subtitle subtitles caption captions text of video sound film movie translate cannot hear'],
+    ['note', 'widgets', 'New note', 'On the desktop', 'accessories-text-editor-symbolic', 'sticky note notes write down memo reminder paper'],
+    ['stage', '', 'Stage Manager', 'One window at a time', 'view-dual-symbolic', 'stage manager focus one window too many windows tidy messy'],
+    ['snap', 'snap', 'Windows side by side', 'Pick a place for a window', 'view-dual-symbolic', 'split screen two windows side by side half layout snap'],
+    ['clipboard', 'clipboard', 'Things you copied', 'Paste one again', 'edit-paste-symbolic', 'copied copy paste clipboard history before old'],
+    ['dictate', 'dictation', 'Speak instead of typing', 'Your words are typed', 'audio-input-microphone-symbolic', 'voice typing speak dictate dictation write talk microphone'],
+    ['emoji', 'emoji', 'Emoji', 'Pick one, and it is typed', 'face-smile-symbolic', 'emoji smiley sticker face heart'],
+    ['screenshot', '', 'Take a screenshot', 'Or record the screen', 'applets-screenshooter-symbolic', 'screenshot picture photo of screen record video capture'],
+    [['home', 'tools'], '', 'A website as an app', 'Its own window and icon', 'web-browser-symbolic', 'website site web app shortcut open like app instagram youtube whatsapp'],
+    [['home', 'cloud'], '', 'Cloud files in Files', 'OneDrive, Dropbox, Google Drive…', 'folder-remote-symbolic', 'cloud onedrive dropbox google drive nextcloud mega sync online files'],
+    [['home', 'games'], '', 'Play Windows games', 'With Steam', 'applications-games-symbolic', 'play windows games game steam fps exe console gamepad'],
+    [['home', 'safety'], '', 'Go back to an earlier day', 'If an update broke something', 'document-open-recent-symbolic', 'go back undo update broke broken restore snapshot backup earlier yesterday'],
+    [['home', 'health', 'storage'], '', 'Free some space', 'What fills the disk, and what can go', 'drive-harddisk-symbolic', 'disk full space free clean storage delete junk cache'],
+    [['home', 'health', 'health'], '', 'Why is my PC slow?', 'A quick check', 'computer-symbolic', 'slow hot loud noise fan freeze freezing lag check problem health'],
+    ['mode-sleep', 'modes', 'Easier on the eyes at night', 'Warm colours, a dim screen', 'weather-clear-night-symbolic', 'night eyes dark warm sleep late bright tired'],
+    ['mode-work', 'modes', 'No pop-ups', 'While you work or call', 'notifications-disabled-symbolic', 'quiet silent no notifications popups pop-ups meeting call focus disturb'],
+];
+const SMALL = new Set(['how', 'to', 'do', 'i', 'a', 'an', 'the', 'my', 'can', 'is', 'in', 'on', 'of', 'from', 'with', 'want', 'and', 'for', 'me', 'it', 'this', 'at', 'as', 'why', 'all']);
+
+export function findFeatures(query, conf, most = 3) {
+    const words = query.toLowerCase().split(/[^\p{L}\p{N}-]+/u).filter(w => w && !SMALL.has(w));
+    if (!words.length || query.trim().length < 3) return [];
+    return FEATURES.filter(([, setting]) => !setting || conf[setting] === 'on').map(([run, , title, about, icon, more]) => {
+        const all = `${title} ${more}`.toLowerCase().split(/[^\p{L}\p{N}-]+/u);
+        const hits = words.filter(w => w.length > 1 && all.some(x => x.startsWith(w))).length;
+        return {run, title, about, icon, hits, good: hits / words.length};
+    }).filter(f => (words.length === 1 ? f.good === 1 : f.hits >= 2 && f.good >= 0.5)).sort((a, b) => b.hits - a.hits).slice(0, most);
+}
+
 export function findSettings(query, most = 4) {
     const words = query.toLowerCase().split(/\s+/).filter(Boolean);
     const all = [...PLACES.map(([id, title, icon, more]) => ({title, about: 'Settings', icon, open: [id], text: `${title} ${more}`})),

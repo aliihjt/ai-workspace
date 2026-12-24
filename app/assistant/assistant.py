@@ -154,12 +154,17 @@ PC_HELP = (
     "(takes about 15 seconds), `aiw theme list` and `aiw set theme ID` choose one (own: their look from before); "
     "`aiw mode work|movie|game|sleep|off` puts on a mode, `aiw mode make \"for studying at night\"` makes and puts on a new "
     "one; `aiw set autodark on` makes the desktop light by day and dark by night; `aiw storage --json` tells what fills the "
-    "disk (only looks; clearing is theirs to click, in Settings › This PC › Storage)."
+    "disk (only looks; clearing is theirs to click, in Settings › This PC › Storage).\n"
+    "They do not have to know what this desktop can do: when they say what they want, use the right part for them, or name it "
+    "in one short sentence. `aiw do captions` (what the PC plays as text), note, stage (one window at a time), snap, clipboard "
+    "(things copied before), dictate, emoji, screenshot; `aiw rename FILES` (many names, a window with a preview); `aiw send FILES` "
+    "(to a phone or PC on the Wi-Fi); `aiw webapp add ADDRESS` (a website as an app); `aiw games open big`, `aiw set fpslimit 60`; "
+    "`aiw home PAGE` opens Settings: games, cloud (OneDrive, Dropbox, …), safety (fingerprint, snapshots), health, updates, tools."
 )
 # "Claude's freedom: Smart" in 4lii's Taste: everyday things that are easy to undo, without asking
 QUICK_ACTIONS = [
     "Bash(aiw level:*)", "Bash(aiw arrange:*)", "Bash(aiw theme make:*)", "Bash(aiw theme list:*)", "Bash(aiw set theme:*)",
-    "Bash(aiw mode:*)", "Bash(aiw set autodark:*)",
+    "Bash(aiw mode:*)", "Bash(aiw set autodark:*)", "Bash(aiw do:*)", "Bash(aiw home:*)", "Bash(aiw rename:*)", "Bash(aiw set fpslimit:*)",
     "Bash(xdg-open:*)", "Bash(gtk-launch:*)", "Bash(gnome-control-center:*)", "Bash(zorin-appearance:*)",
     "Bash(wpctl set-volume:*)", "Bash(wpctl set-mute:*)", "Bash(wpctl get-volume:*)",
     "Bash(gsettings set org.gnome.desktop.interface color-scheme:*)",

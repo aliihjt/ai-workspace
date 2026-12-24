@@ -17,7 +17,7 @@ export const DEFAULTS = {
     shots: 'on', appvolume: 'on', sysmon: 'on', modes: 'on', autodark: 'off',
     widgets: 'on', langpill: 'on', emoji: 'on', restore: 'on', floating: 'on', splash: 'on',
     corners: 'on', cornertl: 'windows', cornertr: 'none', cornerbl: 'none', cornerbr: 'desktop', stage: 'off', captions: 'on', filetools: 'on',
-    gametile: 'on', fpsshow: 'off', fpslimit: '0',
+    suggest: 'on', gametile: 'on', fpsshow: 'off', fpslimit: '0',
     aiwriting: 'on', aishots: 'on', aisystem: 'on', aimodes: 'on', ainote: 'on', airestore: 'on',
     aibuttons: 'on', aicenter: 'on', aiwindows: 'on', aipreview: 'on', ailock: 'on',
     holdtime: 'normal', voice: 'auto', answers: 'short', iconshape: 'rounded', hearing: 'accurate', hearlang: 'auto',
@@ -116,6 +116,7 @@ export const PAGES = [
             ['lock', 'Lock screen', 'A clear wallpaper, a big clock, the weather, the battery and the sign of 4lii OS'],
         ]},
         {title: 'Typing and floating buttons', rows: [
+            ['suggest', 'Suggestions', 'A feature offers itself when it helps, with one small button. At most one in 10 minutes; one you ignore three times stays away. Off and on again brings them all back.'],
             ['floating', 'Floating buttons', 'They come where you need them, in any app: emoji, voice and clipboard while you type, copy and Ask Claude on selected text, places after you move a window.'],
             ['emoji', 'Emoji picker', 'The smiley next to the cursor and in the dock: search in English or Persian, click one and it is typed'],
             ['langpill', 'Show the language', 'A quick sign in the middle of the screen when the keyboard changes, like EN'],
