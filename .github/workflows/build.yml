@@ -23,10 +23,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: ShellCheck
-        run: shellcheck -x Setup.sh app/setup.sh app/aiw app/common.sh tools/desktop-test.sh
+        run: shellcheck -x Setup.sh app/setup.sh app/aiw app/common.sh app/boot/boot.sh tools/desktop-test.sh
       - name: The JavaScript of the desktop and its apps parses
         run: |
-          for f in app/shell/claude@aiworkspace/*.js app/home/*.js app/theme/*.js app/preview/*.js app/shots/*.js; do
+          for f in app/shell/claude@aiworkspace/*.js app/home/*.js app/theme/*.js app/preview/*.js app/shots/*.js app/boot/*.js; do
             cp "$f" /tmp/check.mjs && node --check /tmp/check.mjs || { echo "does not parse: $f"; exit 1; }
           done
       - name: Tests
@@ -154,6 +154,18 @@ jobs:
           name: screenshots
           path: shots/
           if-no-files-found: ignore
+
+      - name: The boot logo and the log-in screen, on and off again (the part that needs the password)
+        run: |
+          sudo apt-get install -y -q plymouth plymouth-label plymouth-theme-spinner initramfs-tools gdm3 dconf-cli
+          before=$(update-alternatives --query default.plymouth | grep Value:)
+          mkdir -p ~/.local/share/aiworkspace && cp -r app ~/.local/share/aiworkspace/
+          bash ~/.local/share/aiworkspace/app/aiw boot on
+          bash ~/.local/share/aiworkspace/app/aiw boot status | grep -q ': on'
+          update-alternatives --query default.plymouth | grep -q 'Value: /usr/share/plymouth/themes/4lii/'
+          bash ~/.local/share/aiworkspace/app/aiw boot off
+          test "$(update-alternatives --query default.plymouth | grep Value:)" = "$before"
+          test ! -e /usr/share/plymouth/themes/4lii && test ! -e /usr/share/gdm/dconf/95-4lii-os && test ! -e /var/lib/4lii-os
 
       - name: The wget way works too (Zorin may have no curl)
         run: |

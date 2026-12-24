@@ -8,6 +8,7 @@ import Pango from 'gi://Pango';
 
 export const OS_NAME = '4lii OS';
 const SITE = 'https://aliihjt.github.io/ai-workspace/', CODE = 'https://github.com/aliihjt/ai-workspace';
+const AIW = GLib.build_filenamev([GLib.get_home_dir(), '.local', 'bin', 'aiw']);
 const APP = GLib.build_filenamev([GLib.get_user_data_dir(), 'aiworkspace', 'app']);
 
 function read(path) {
@@ -18,6 +19,7 @@ function read(path) {
     }
 }
 
+const bootOn = () => ['/usr/share/plymouth/themes/4lii', '/usr/share/gdm/dconf/95-4lii-os'].some(f => GLib.file_test(f, GLib.FileTest.EXISTS));
 const gb = bytes => `${Math.round(bytes / 1024 ** 3)} GB`;
 
 function computer() {
@@ -118,6 +120,17 @@ export function aboutPage(run, update) {
     more.add(link('Report a problem', 'Write what went wrong (needs a GitHub account)', 'adw-external-link-symbolic',
         () => Gio.AppInfo.launch_default_for_uri(`${CODE}/issues`, null)));
     page.add(more);
+
+    // needs the password: a terminal opens, says what happens and asks (aiw boot)
+    const start = new Adw.PreferencesGroup({title: 'When the PC starts'});
+    const boot = link('Boot logo and log-in screen', '', 'go-next-symbolic', () => run([AIW, 'boot', 'window', bootOn() ? 'off' : 'on']));
+    const tell = () => (boot.subtitle = bootOn() ? `The sign of ${OS_NAME} is on. Click to put the old ones back.`
+        : `Show the sign of ${OS_NAME} there too. Asks for your password; you can undo it.`);
+    page.connect('map', tell);
+    boot.connect('state-flags-changed', tell);  // back from the terminal
+    tell();
+    start.add(boot);
+    page.add(start);
     page.add(new Adw.PreferencesGroup({description: `${OS_NAME} is an independent project. It is not made or endorsed by Zorin, Ubuntu, ` +
         'GNOME or Anthropic; their names and signs belong to them.'}));
     return page;

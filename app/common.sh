@@ -338,6 +338,8 @@ for schema, key, before, _during in json.load(open(sys.argv[1], encoding="utf-8"
 EOF
     rm -f "$DATA/mode.json"
 }
+boot_logo_on() { [ -d /usr/share/plymouth/themes/4lii ] || [ -e /usr/share/gdm/dconf/95-4lii-os ]; }
+
 remove_mac_look() {  # puts back the look from before, Zorin's taskbar too
     local line
     if [ -f "$DATA/mac/previous" ]; then

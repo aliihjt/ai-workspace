@@ -7,6 +7,9 @@
 - Google servers are blocked for the owner; GitHub works. Nothing may depend on Google
   (Claude Code comes from the npm registry, fonts from GitHub).
 - Scripts are bash with LF line ends and must pass ShellCheck. Per-user installs only: no sudo in the scripts.
+  The one exception (the owner said yes, 2026-12-24): `aiw boot on|off`, app/boot/boot.sh, the boot logo (Plymouth theme by draw.js, chosen with
+  update-alternatives) and the log-in screen's logo (one more file in /usr/share/gdm/dconf). Only the person starts it (Settings › About, or the
+  command); never from Setup, an update or Claude (deny list); it puts everything back when a step fails. Nothing else may use sudo.
   Never change the firewall; never touch disks/partitions.
 - Fedora Pad is not part of the Zorin version (the owner's choice).
 - Everything on screen (menus, hints, tour, settings, notifications) is English only (the owner's choice);
@@ -164,6 +167,6 @@
   desktop test (try-it) runs by hand (workflow_dispatch). Go back to testing first when the owner says so.
 - CI can run the whole setup on ubuntu-24.04; only `main` publishes
   releases/download/linux-latest/AI-Workspace.tar.gz, which installed PCs update from daily.
-- Checks: `python3 -m unittest discover -s tests`, `shellcheck -x Setup.sh app/setup.sh app/aiw app/common.sh`,
+- Checks: `python3 -m unittest discover -s tests`, `shellcheck -x Setup.sh app/setup.sh app/aiw app/common.sh app/boot/boot.sh`,
   `dbus-run-session -- bash tools/desktop-test.sh shots` (needs gnome-shell).
 - Earlier versions are in git history: Fedora Silverblue image (before 2026-12-04), Windows app (before 2026-12-14).
