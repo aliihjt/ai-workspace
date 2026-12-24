@@ -1,0 +1,11 @@
+# On a PC installed from our ISO (/usr/lib/systemd/user): sets 4lii OS up for a person, once, before GNOME starts
+[Unit]
+Description=4lii OS: the first log-in
+ConditionUser=!@system
+ConditionPathExists=!%h/.local/share/aiworkspace/app
+Before=gnome-session-pre.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/4lii-os/app/iso/first-login.sh
+TimeoutStartSec=120

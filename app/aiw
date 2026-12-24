@@ -375,6 +375,10 @@ json.dump(modes, open(sys.argv[1], "w"), ensure_ascii=False)' "$DATA/modes.json"
                 --method org.aiworkspace.Claude.Restart >/dev/null 2>&1
         echo "$key: $value"
         ;;
+    iso)
+        # an ISO with 4lii OS in it, for trying it out in a virtual PC; changes nothing on this PC
+        bash "$APP/iso/make-iso.sh" "$@"
+        ;;
     boot)
         # the boot logo and the log-in screen: the only part that needs the password, so it runs only when you start it
         case "${1:-status}" in
@@ -483,6 +487,7 @@ aiw taste       open Settings at 4lii's Taste (all settings)
 aiw wake-test   check that "Hey Claude" works: shows the microphone level and what it hears
 aiw tweak list  the changes Claude made in "Customize your OS how you want"; aiw tweak undo ID|all  undoes them
 aiw missed      "What did I miss?": Claude sums up the notifications waiting for you
+aiw iso         make a test ISO with 4lii OS in it (about 20 GB of free space; for a virtual PC)
 aiw health      a quick check of this PC: memory, disk, heat, the NVIDIA driver (only looks, changes nothing)
 aiw mode work|movie|game|sleep|off   many things at once, and back again      aiw shot PICTURE   draw on a picture
 aiw storage     what fills the disk; aiw storage clean trash|thumbnails|browsers|downloads|tools  clears it

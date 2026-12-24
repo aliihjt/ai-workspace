@@ -9,12 +9,18 @@ on:
   push:
     branches: ["**"]
   workflow_dispatch:
+    inputs:
+      iso:
+        description: Only build the test ISO, install it in a virtual PC and take pictures
+        type: boolean
+        default: false
 
 permissions:
   contents: write
 
 concurrency:
-  group: build-${{ github.ref }}
+  # a run started by hand is long: a push must not stop it
+  group: build-${{ github.ref }}${{ github.event_name == 'workflow_dispatch' && github.run_id || '' }}
   cancel-in-progress: true
 
 jobs:
@@ -23,7 +29,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: ShellCheck
-        run: shellcheck -x Setup.sh app/setup.sh app/aiw app/common.sh app/boot/boot.sh tools/desktop-test.sh
+        run: shellcheck -x Setup.sh app/setup.sh app/aiw app/common.sh app/boot/boot.sh app/iso/make-iso.sh app/iso/first-login.sh tools/desktop-test.sh
       - name: The JavaScript of the desktop and its apps parses
         run: |
           for f in app/shell/claude@aiworkspace/*.js app/home/*.js app/theme/*.js app/preview/*.js app/shots/*.js app/boot/*.js; do
@@ -34,7 +40,7 @@ jobs:
 
   try-it:
     needs: check
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' && !inputs.iso
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -171,6 +177,37 @@ jobs:
         run: |
           AIW_NO_CURL=1 bash -c '. app/common.sh; DATA=$(mktemp -d); t=$(latest_tag rastikerdar/vazirmatn); echo "tag $t"; test -n "$t"
             download "https://github.com/rastikerdar/vazirmatn/releases/download/$t/vazirmatn-$t.zip" $DATA/v.zip; test -s $DATA/v.zip'
+
+  iso:
+    needs: check
+    if: github.event_name == 'workflow_dispatch' && inputs.iso
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tools and space
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup
+          sudo apt-get update -q
+          sudo apt-get install -y -q xorriso squashfs-tools cpio gjs gir1.2-gtk-4.0 libglib2.0-bin fontconfig \
+            qemu-system-x86 qemu-utils ovmf cloud-image-utils imagemagick
+          sudo chmod 666 /dev/kvm
+          df -h /
+      - name: Make the ISO
+        run: |
+          echo "$(date -u +%Y-%m-%d) ($(git rev-parse --short HEAD))" > app/version.txt
+          WORK=$HOME/work-iso OUT=$HOME/test.iso bash app/iso/make-iso.sh || { tail -20 $HOME/work-iso/log; exit 1; }
+          rm -rf $HOME/work-iso
+      - name: Try it, install it, start it
+        run: python3 tools/iso-test.py $HOME/test.iso iso-shots
+      - name: Pictures only, the ISO itself is not shared
+        if: always()
+        run: cd iso-shots && mogrify -format jpg -quality 80 *.ppm && rm -f *.ppm *.mon *.fd *.qcow2 seed.img user-data && ls
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: iso-pictures
+          path: iso-shots/
 
   publish:
     needs: check

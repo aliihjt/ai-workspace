@@ -91,6 +91,8 @@ install_app_from() {  # folder that holds the new app/
 install_claude_code() {
     local exe="$BIN/claude" v arch tgz tmp have
     mkdir -p "$BIN"
+    # the first log-in on a PC installed from our ISO: it is there already, and the internet may not be
+    if [ -n "${AIW_FROM_ISO:-}" ] && [ -x "$exe" ]; then ok 'Claude Code'; return 0; fi
     v=$(get 'https://registry.npmjs.org/@anthropic-ai/claude-code/latest' |
         python3 -c 'import json, sys; print(json.load(sys.stdin)["version"])' 2>/dev/null)
     if [ -z "$v" ]; then
@@ -246,7 +248,14 @@ add_persian_keyboard() {
     local src
     src=$(gsettings get org.gnome.desktop.input-sources sources 2>/dev/null) || return 1
     if [[ $src == *"'ir'"* ]]; then return 0; fi
-    if [[ $src == *'[]'* ]]; then src="[('xkb', 'us'), ('xkb', 'ir')]"; else src="${src%]}, ('xkb', 'ir')]"; fi
+    if [[ $src == *'[]'* ]]; then  # nothing chosen yet: the keyboard the system was installed with, then Persian
+        local first
+        first=$(sed -nE 's/^XKBLAYOUT="?([a-z]+).*/\1/p' /etc/default/keyboard 2>/dev/null)
+        if [ "$first" = ir ]; then first=us; fi
+        src="[('xkb', '${first:-us}'), ('xkb', 'ir')]"
+    else
+        src="${src%]}, ('xkb', 'ir')]"
+    fi
     gsettings set org.gnome.desktop.input-sources sources "$src"
 }
 
@@ -351,7 +360,8 @@ remove_mac_look() {  # puts back the look from before, Zorin's taskbar too
         rm -f "$DATA/mac/previous"
     fi
     if [ -f "$DATA/mac/taskbar-was-on" ]; then
-        gnome-extensions enable zorin-taskbar@zorinos.com 2>/dev/null
+        line=$(cat "$DATA/mac/taskbar-was-on")
+        gnome-extensions enable "${line/#on/zorin-taskbar@zorinos.com}" 2>/dev/null
         rm -f "$DATA/mac/taskbar-was-on"
     fi
     for line in gtk-3.0 gtk-4.0; do
@@ -433,6 +443,7 @@ install_extension() {
         gsettings set org.gnome.shell enabled-extensions "$list" || return 1
     fi
     gsettings set org.gnome.shell disable-user-extensions false 2>/dev/null
+    [ -n "${AIW_FROM_ISO:-}" ] && return 0  # GNOME starts after this
     gnome-extensions enable "$EXT_UUID" >/dev/null 2>&1   # works right away only if the desktop already knows it
     return 0
 }
@@ -502,9 +513,9 @@ install_voice() {
         if fetch_sherpa "$SHERPA_VERSION/sherpa-onnx-$SHERPA_VERSION-linux-x64-shared.tar.bz2" "$tmp"; then
             mkdir -p "$VOICE/sherpa/bin" "$VOICE/sherpa/lib"
             rm -f "$VOICE"/sherpa/lib/*
-            cp "$tmp"/lib/* "$VOICE/sherpa/lib/"
+            cp --remove-destination "$tmp"/lib/* "$VOICE/sherpa/lib/"
             for b in sherpa-onnx-offline sherpa-onnx-offline-tts sherpa-onnx-keyword-spotter; do
-                cp "$tmp/bin/$b" "$VOICE/sherpa/bin/"
+                cp --remove-destination "$tmp/bin/$b" "$VOICE/sherpa/bin/"
             done
             echo "$SHERPA_VERSION" >"$VOICE/sherpa/VERSION"
         else
@@ -516,7 +527,7 @@ install_voice() {
         echo '    Downloading the hearing model (about 200 MB, once)...'
         if fetch_sherpa asr-models/sherpa-onnx-whisper-base.tar.bz2 "$tmp"; then
             mkdir -p "$VOICE/whisper"
-            cp "$tmp"/base-encoder.int8.onnx "$tmp"/base-decoder.int8.onnx "$tmp"/base-tokens.txt "$VOICE/whisper/"
+            cp --remove-destination "$tmp"/base-encoder.int8.onnx "$tmp"/base-decoder.int8.onnx "$tmp"/base-tokens.txt "$VOICE/whisper/"
         else
             failed=1
         fi
@@ -525,7 +536,7 @@ install_voice() {
         echo '    Downloading the accurate hearing model for Persian (about 640 MB, once)...'
         if fetch_sherpa asr-models/sherpa-onnx-whisper-small.tar.bz2 "$tmp"; then
             mkdir -p "$VOICE/whisper-small"
-            cp "$tmp"/small-encoder.int8.onnx "$tmp"/small-decoder.int8.onnx "$tmp"/small-tokens.txt "$VOICE/whisper-small/"
+            cp --remove-destination "$tmp"/small-encoder.int8.onnx "$tmp"/small-decoder.int8.onnx "$tmp"/small-tokens.txt "$VOICE/whisper-small/"
         else
             failed=1
         fi
@@ -534,16 +545,16 @@ install_voice() {
         echo '    Downloading the Persian and English voices (about 135 MB, once)...'
         mkdir -p "$VOICE/tts"
         if fetch_sherpa tts-models/vits-piper-fa_IR-amir-medium.tar.bz2 "$tmp"; then
-            cp "$tmp/fa_IR-amir-medium.onnx" "$VOICE/tts/fa.onnx"
-            cp "$tmp/tokens.txt" "$VOICE/tts/fa-tokens.txt"
+            cp --remove-destination "$tmp/fa_IR-amir-medium.onnx" "$VOICE/tts/fa.onnx"
+            cp --remove-destination "$tmp/tokens.txt" "$VOICE/tts/fa-tokens.txt"
             rm -rf "$VOICE/tts/espeak-ng-data"
             cp -r "$tmp/espeak-ng-data" "$VOICE/tts/"
         else
             failed=1
         fi
         if fetch_sherpa tts-models/vits-piper-en_US-amy-medium.tar.bz2 "$tmp"; then
-            cp "$tmp/en_US-amy-medium.onnx" "$VOICE/tts/en.onnx"
-            cp "$tmp/tokens.txt" "$VOICE/tts/en-tokens.txt"
+            cp --remove-destination "$tmp/en_US-amy-medium.onnx" "$VOICE/tts/en.onnx"
+            cp --remove-destination "$tmp/tokens.txt" "$VOICE/tts/en-tokens.txt"
         else
             failed=1
         fi
@@ -553,9 +564,9 @@ install_voice() {
         if fetch_sherpa kws-models/sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01.tar.bz2 "$tmp"; then
             mkdir -p "$VOICE/kws"
             for part in encoder decoder joiner; do
-                cp "$tmp/$part-epoch-12-avg-2-chunk-16-left-64.int8.onnx" "$VOICE/kws/$part.int8.onnx"
+                cp --remove-destination "$tmp/$part-epoch-12-avg-2-chunk-16-left-64.int8.onnx" "$VOICE/kws/$part.int8.onnx"
             done
-            cp "$tmp/tokens.txt" "$VOICE/kws/tokens.txt"
+            cp --remove-destination "$tmp/tokens.txt" "$VOICE/kws/tokens.txt"
         else
             failed=1
         fi
