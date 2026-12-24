@@ -9,7 +9,7 @@
 - Scripts are bash with LF line ends and must pass ShellCheck. Per-user installs only: no sudo in the scripts.
   The one exception (the owner said yes, 2026-12-24): `aiw boot on|off`, app/boot/boot.sh, the boot logo (Plymouth theme by draw.js, chosen with
   update-alternatives) and the log-in screen's logo (one more file in /usr/share/gdm/dconf). Only the person starts it (Settings › About, or the
-  command); never from Setup, an update or Claude (deny list); it puts everything back when a step fails. Nothing else may use sudo.
+  command); never from Setup, an update or Claude (deny list); it puts everything back when a step fails. The second one (yes on 2026-12-24): `aiw face`, below. Nothing else may use sudo.
   Never change the firewall; never touch disks/partitions.
 - Fedora Pad is not part of the Zorin version (the owner's choice).
 - Everything on screen (menus, hints, tour, settings, notifications) is English only (the owner's choice);
@@ -126,8 +126,13 @@
   systemd-run unit; MangoHud.conf from `fpsshow`/`fpslimit`, the person's own file kept in $DATA/MangoHud.before; pause = SIGSTOP of the
   processes with the same SteamGameId, $DATA/paused-game.json) + gametile.js (`gametile`, only while a game is open); cloud.js +
   app/system/cloud.py (rclone, pinned + sha256, one systemd user unit per cloud in ~/Cloud; sign-ins only through a pipe; never remove a
-  cloud with unsent files unasked); safety.js (fprintd, Timeshift: only shows and opens the system's own windows; no face log-in: no
-  program for it is made for 24.04, and a mistake locks people out). Tests that publishing needs run without GNOME: use Node, not gjs.
+  cloud with unsent files unasked); safety.js (fprintd, Timeshift: only shows and opens the system's own windows, and the face). Tests that publishing needs run without GNOME: use Node, not gjs.
+- Sign in with the face (the owner said yes to sudo for it, 2026-12-24): `aiw face on|off|login on|off` = app/face/face.sh, with Gaze (pinned debs and
+  models in app/face/files.txt, sha256; a newer Gaze only after tools/face-test.py passed). The password's files (/etc/pam.d/common-*, sudo) must never
+  change: the face has only /etc/pam.d/gdm-face, used by Gaze's shell extension for the lock screen (the person's gsettings) and, as a second
+  switch, the log-in screen (/etc/dconf/db/gdm.d/95-4lii-face). Gaze's pam-configs file is diverted, or any later pam-auth-update would add the
+  face to every password. Started only by the person (Claude: deny list). Test: build.yml with input face=true (a virtual PC, a pretend camera).
+  InsightFace gives its models for non-commercial research only: they are downloaded on the PC, never put in our release or ISO.
 - Claude in the features of the list of 40 (owner's wish, 2026-12-24), each behind its own setting: `aifind` = the smart menu's "Find this file with
   Claude" (quick.py find: Claude turns the words into a plan, find.py by_plan searches here; no file name is sent); `ainames` = rename.js;
   `aicaptions` = Sum up / In Persian on the captions bar (words only in memory); `aigames` = games.js (advice, buttons for the frame limit
@@ -205,6 +210,6 @@
   desktop test (try-it) runs by hand (workflow_dispatch). Go back to testing first when the owner says so.
 - CI can run the whole setup on ubuntu-24.04; only `main` publishes
   releases/download/linux-latest/AI-Workspace.tar.gz, which installed PCs update from daily.
-- Checks: `python3 -m unittest discover -s tests`, `shellcheck -x Setup.sh app/setup.sh app/aiw app/common.sh app/boot/boot.sh app/iso/make-iso.sh app/iso/first-login.sh`,
+- Checks: `python3 -m unittest discover -s tests`, `shellcheck -x Setup.sh app/setup.sh app/aiw app/common.sh app/boot/boot.sh app/face/face.sh app/iso/make-iso.sh app/iso/first-login.sh`,
   `dbus-run-session -- bash tools/desktop-test.sh shots` (needs gnome-shell).
 - Earlier versions are in git history: Fedora Silverblue image (before 2026-12-04), Windows app (before 2026-12-14).
