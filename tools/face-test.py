@@ -145,6 +145,8 @@ def steps(pc):
     print("3) aiw face on", flush=True)
     code, said = ssh("aiw face on 2>&1 | tr '\\r' '\\n' | grep -v '#'", 900, "sara")
     check("aiw face on", "Your password works everywhere" in said, said[-1800:])
+    if problems:
+        return  # the rest would only repeat it
     check("no sign-in file changed", ssh("cd /etc/pam.d && sha256sum $(ls | grep -v gdm-face)")[1] == before)
     check("an update of another package does not add the face to the password",
           ssh("pam-auth-update --package; grep -rl pam_gaze /etc/pam.d")[1] == "/etc/pam.d/gdm-face")
@@ -199,6 +201,7 @@ X
     pc.run(3, 1)
     check("my face opens it", until(lambda: not locked(), 25))
     pc.picture()
+    ssh("loginctl unlock-sessions; sleep 2")  # so that the next steps say something of their own
     ssh("systemctl stop camera")
     ssh("loginctl lock-sessions; sleep 3")
     pc.keys("spc")
