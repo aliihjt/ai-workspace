@@ -12,6 +12,8 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import * as AppFavorites from 'resource:///org/gnome/shell/ui/appFavorites.js';
 
+import {hint} from './hint.js';
+
 const SIZE = 48;          // icon size, px
 const ZOOM = 0.55;        // how much bigger the icon under the pointer gets
 const REACH = 2.4;        // how many icons around the pointer grow too
@@ -63,6 +65,7 @@ export class MacDock {
     }
 
     disable() {
+        this._items = [];  // first, as in _rebuild: the pointer may be on an icon
         if (this._rebuildId) GLib.source_remove(this._rebuildId);
         this._rebuildId = 0;
         if (this._placeId) GLib.source_remove(this._placeId);
@@ -98,8 +101,9 @@ export class MacDock {
 
     _rebuild() {
         if (!this._box) return;
+        this._items = [];  // first: removing an icon under the pointer sends leave-event, and _zoom must not touch it
+        this._showLabel(null);
         this._box.destroy_all_children();
-        this._items = [];
         const favorites = AppFavorites.getAppFavorites().getFavorites();
         const running = Shell.AppSystem.get_default().get_running()
             .filter(app => !favorites.some(f => f.get_id() === app.get_id()));
@@ -118,10 +122,32 @@ export class MacDock {
             this._add(this._special('Claude', logo.query_exists(null) ? new Gio.FileIcon({file: logo})
                 : new Gio.ThemedIcon({name: 'starred-symbolic'}), () => this._ext.show(false)));
         }
+        this._addTools();
         this._add(this._special('Trash', new Gio.ThemedIcon({name: 'user-trash'}),
             () => Gio.AppInfo.launch_default_for_uri('trash:///', null)));
         this._syncDots();
         this._queuePlace();
+    }
+
+    // Claude's buttons: always there, one click does it (the hint on hover says what)
+    _addTools() {
+        const tools = this._ext.conf.aibuttons === 'on' ? this._ext.claudeTools() : [];
+        this._shown = tools.map(([id]) => id).join();
+        this._tools = null;
+        if (!tools.length) return;
+        this._tools = new St.BoxLayout({style_class: 'aiw-dock-tools', y_align: Clutter.ActorAlign.CENTER});
+        for (const [, name, icon, run, words] of tools) {
+            const button = new St.Button({style_class: 'aiw-dock-tool', can_focus: true, accessible_name: name,
+                child: new St.Icon({icon_name: icon, icon_size: 18})});
+            button.connect('clicked', () => run());
+            this._tools.add_child(hint(button, `${name}: ${words}`));
+        }
+        this._box.add_child(this._tools);
+    }
+
+    syncTools() {
+        const now = this._ext.conf.aibuttons === 'on' ? this._ext.claudeTools().map(([id]) => id).join() : '';
+        if (now !== this._shown) this._queueRebuild();
     }
 
     _add(item) {
@@ -271,7 +297,12 @@ export class MacDock {
     _place() {
         const m = Main.layoutManager.primaryMonitor;
         if (!m || !this._outer) return;
-        const [, w] = this._box.get_preferred_width(-1);
+        this._tools?.show();
+        let [, w] = this._box.get_preferred_width(-1);
+        if (w > m.width - 16 && this._tools) {  // many apps: the apps come first (the buttons are in the smart menu too)
+            this._tools.hide();
+            [, w] = this._box.get_preferred_width(-1);
+        }
         const [, h] = this._box.get_preferred_height(w);
         this._outer.set_size(Math.min(w, m.width - 16), h + GAP);
         this._outer.set_position(Math.round(m.x + (m.width - this._outer.width) / 2),

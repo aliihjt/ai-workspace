@@ -22,6 +22,7 @@ import {Extension, InjectionManager} from 'resource:///org/gnome/shell/extension
 
 import {CHOICES, PRESETS, readSettings, validValue, writeSettings} from './taste.js';
 import {MacDock} from './dock.js';
+import {dropHints, hint} from './hint.js';
 import {LINE_FILE, LINE_NEW_S, ask, lockLine} from './ai.js';
 import {AreaPicker, ClipboardHistory, ControlCenter, forgetKeyboard, pictureOf} from './extras.js';
 import {Dictation} from './dictation.js';
@@ -91,7 +92,6 @@ const CREDENTIALS = GLib.build_filenamev([GLib.get_home_dir(), '.claude', '.cred
 const HOME_DESKTOP = GLib.build_filenamev([GLib.get_user_data_dir(), 'applications', 'aiworkspace-home.desktop']);
 const NAUTILUS_SCRIPT = GLib.build_filenamev([GLib.get_user_data_dir(), 'nautilus', 'scripts', 'Ask Claude']);
 const NAUTILUS_SOURCE = GLib.build_filenamev([DATA, 'app', 'nautilus', 'Ask Claude']);
-const TIPS_SEEN = GLib.build_filenamev([DATA, 'tips-seen']);
 
 // the Mac look: a dark macOS-style theme for apps and the Mac cursor (files from Setup, step "Mac look")
 const MAC_DIR = GLib.build_filenamev([DATA, 'mac']);
@@ -485,6 +485,7 @@ class RainbowLayer {
     }
 
     _stop() {
+        dropHints();
         if (this._timer) GLib.source_remove(this._timer);
         this._timer = 0;
         if (this._later) global.compositor.get_laters().remove(this._later);
@@ -645,6 +646,7 @@ class SmartMenu {
                 this.close();
                 cb();
             });
+            hint(b, tip);
             bottom.add_child(b);
             return b;
         };
@@ -805,7 +807,7 @@ class SmartMenu {
 
     _chips(chips) {
         const box = new St.BoxLayout({style_class: 'aiw-smart-chips'});
-        for (const [text, icon, run] of chips) {
+        for (const [text, icon, run, words] of chips) {
             const inside = new St.BoxLayout({style_class: 'aiw-smart-chip-box'});
             inside.add_child(new St.Icon({icon_size: 16, ...typeof icon === 'string' ? {icon_name: icon} : {gicon: icon}}));
             inside.add_child(new St.Label({text, y_align: Clutter.ActorAlign.CENTER}));
@@ -814,6 +816,7 @@ class SmartMenu {
                 this.close();
                 run();
             });
+            if (words) hint(chip, words);
             box.add_child(chip);
         }
         this._body.add_child(box);
@@ -880,13 +883,13 @@ class SmartMenu {
         this._link('All apps', 'view-app-grid-symbolic', () => this.showAllApps());
         this._section('Claude');
         // two ways in, and what is waiting for you; everything else about Claude is in AI Home
-        const chips = [['Ask Claude', this._ext.claudeIcon(), () => this._ext.show(this._ext.voiceFirst())]];
+        const chips = [['Ask Claude', this._ext.claudeIcon(), () => this._ext.show(this._ext.voiceFirst()), 'Talk or type']];
         if (!AppFavorites.getAppFavorites().isFavorite('aiworkspace-home.desktop'))  // else it is in Pinned above
-            chips.push(['AI Home', 'user-home-symbolic', () => this._ext.openHome()]);
+            chips.push(['AI Home', 'user-home-symbolic', () => this._ext.openHome(), 'Your chats, tools, themes and all the settings']);
         const missed = this._ext.missedCount();
         if (missed) {
             chips.push([`What did I miss? (${missed})`, 'preferences-system-notifications-symbolic',
-                () => this._ext.whatDidIMiss()]);
+                () => this._ext.whatDidIMiss(), 'Claude sums up the notifications waiting for you']);
         }
         const reminders = this._ext.reminderCount();
         if (reminders) {
@@ -894,6 +897,7 @@ class SmartMenu {
                 () => this._ext.Ask('What reminders do I have?')]);
         }
         this._chips(chips);
+        this._chips(this._ext.claudeTools().filter(([id]) => id !== 'brief' || !missed).map(([, ...chip]) => chip));
         const files = recentFiles(5);
         if (files.length) {
             this._section('Recent files');
@@ -1304,6 +1308,26 @@ export default class ClaudeExtension extends Extension {
     }
 
     get flags() { return this._flags; }
+
+    // what Claude can do right now, each with its button (the dock, the smart menu): [id, name, icon, run, hint]
+    claudeTools() {
+        const on = this.conf.enabled === 'on';
+        return [
+            [on && this._part_snap && this.conf.aiwindows === 'on', 'arrange', 'Arrange windows', 'view-dual-symbolic',
+                () => this._part_snap?.arrange(), 'Claude places your open windows side by side'],
+            [on, 'area', 'Ask about the screen', 'zoom-fit-best-symbolic',
+                () => this.askAboutArea(), 'Draw a box around anything and ask Claude about it'],
+            [on && this._dictation && this._hasVoice(), 'dictate', 'Voice typing', 'audio-input-microphone-symbolic',
+                () => this.toggleDictation(), 'Speak, and your words are typed where the cursor is'],
+            [this._clip, 'clipboard', 'Clipboard', 'edit-paste-symbolic',
+                () => this.showClipboard(), 'What you copied: click one to paste it, or ask Claude about it'],
+            [this._part_center && this.canAI('aicenter') && this.canAI('notifications'), 'brief', 'Brief me', 'preferences-system-notifications-symbolic',
+                () => {
+                    Main.panel.statusArea.dateMenu.menu.open();
+                    this._part_center?.brief();
+                }, 'Claude sums up your notifications, the weather and reminders'],
+        ].filter(([can]) => can).map(([, ...tool]) => tool);
+    }
 
     // may this part of the desktop ask Claude? (4lii's Taste › Claude › Inside the desktop)
     canAI(key) {
@@ -1904,6 +1928,7 @@ export default class ClaudeExtension extends Extension {
             missed: () => this.whatDidIMiss(),
             area: () => this.askAboutArea(),
             clipboard: () => this.showClipboard(),
+            dictate: () => this.toggleDictation(),
             snap: () => this._part_snap?.pick(),
             arrange: () => this._part_snap?.arrange(),
             weather: () => this._part_center?.refreshWeather(),
@@ -1949,8 +1974,6 @@ export default class ClaudeExtension extends Extension {
         if (this.visible) this.hide();
         this._smart?.close?.();
         this._clip.toggle();
-        this.tip('clipboard', 'Clipboard history', 'Windows+V shows what you copied. Enter pastes it; ✦ asks Claude ' +
-            'about it. It forgets everything when you lock the screen or log out.');
     }
 
     // ---- voice typing (Windows+H): speak, and the words are typed where the cursor is
@@ -1999,8 +2022,6 @@ export default class ClaudeExtension extends Extension {
         this._smart?.close?.();
         Main.panel.statusArea.quickSettings?.menu.close();
         this._dictation.toggle();
-        this.tip('dictation', 'Voice typing', 'Press Windows+H anywhere and speak, in Persian or English: your words ' +
-            'are typed where the cursor is. It stops when you stop talking, or press Windows+H again.');
     }
 
     VoiceTyping() {
@@ -2110,22 +2131,6 @@ export default class ClaudeExtension extends Extension {
         if (Object.keys(changes).length) this.setSettings(changes);
     }
 
-    // ---- a short tip the first time something is used (never again after that)
-    tip(id, title, body) {
-        let seen = '';
-        try {
-            const [ok, bytes] = GLib.file_get_contents(TIPS_SEEN);
-            if (ok) seen = new TextDecoder().decode(bytes);
-        } catch {}
-        if (seen.split('\n').includes(id)) return false;
-        try {
-            GLib.mkdir_with_parents(DATA, 0o755);
-            GLib.file_set_contents(TIPS_SEEN, `${seen}${id}\n`);
-        } catch {}
-        if (title) Main.notify(`💡 ${title}`, body);
-        return true;
-    }
-
     // ---- the Mac look: theme for apps, Mac cursor, dark; the look before is saved and put back when it's off
     _syncMacLook() {
         const iface = this._interface;
@@ -2166,12 +2171,6 @@ export default class ClaudeExtension extends Extension {
             this._dock = new MacDock(this, LOGO);
             this._dock.enable();
             this._dock.setLight(this._card?.has_style_class_name('aiw-light'));
-            this._tipTimer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 8, () => {
-                this._tipTimer = 0;
-                this.tip('dock', 'Your dock', 'Click an app to open it. Right-click it to keep it in the dock or ' +
-                    'remove it. Move the pointer over the dock to zoom.');
-                return GLib.SOURCE_REMOVE;
-            });
         } else if (!want && this._dock) {
             this._dock.disable();
             this._dock = null;
@@ -2282,6 +2281,7 @@ export default class ClaudeExtension extends Extension {
         if (['enabled', 'notifications', 'aicenter', 'aiwindows', 'ailock'].includes(key)) this._syncAI();
         if (key === 'preview') this._syncPreview();
         if (key === 'macdock') this._syncDock();
+        this._dock?.syncTools();
         if (key === 'search') this._syncSearch();
         if (key === 'macbar' || key === 'enabled') this._syncMacBar();
         if (key === 'aiindicator' || key === 'enabled') this._syncAiIndicator();
@@ -2432,7 +2432,7 @@ export default class ClaudeExtension extends Extension {
         // the dock goes with the lock screen; Zorin's taskbar stays aside (the dock is back after unlocking)
         this._dock?.disable();
         this._dock = null;
-        for (const id of ['_tipTimer', '_barTimer']) {
+        for (const id of ['_barTimer']) {
             if (this[id]) GLib.source_remove(this[id]);
             this[id] = 0;
         }
@@ -2691,8 +2691,6 @@ export default class ClaudeExtension extends Extension {
         }
         if (this._smart && this.conf.smartmenu === 'on' && this.conf.enabled === 'on') {
             this._smart.toggle();
-            this.tip('smartmenu', 'The smart menu', 'Type to find apps and files. Type a question and press Enter ' +
-                'to ask Claude, or a sum like 12*3 to calculate. Hold the Windows key instead to talk to Claude.');
             return;
         }
         // not ours: Zorin's menu (or GNOME's overview) gets the tap, exactly once
@@ -2885,9 +2883,9 @@ export default class ClaudeExtension extends Extension {
         const buttons = new St.BoxLayout({style_class: 'aiw-approval-buttons'});
         this._allow = new St.Button({style_class: 'aiw-pill aiw-accent', label: '✓  Allow', can_focus: true});
         this._deny = new St.Button({style_class: 'aiw-pill', label: "✕  Don't allow", can_focus: true});
-        this._approvalHint = new St.Label({style_class: 'aiw-approval-hint', visible: false,
+        this._approvalHint = new St.Label({style_class: 'aiw-approval-hint',
             text: 'Claude asks before changing things on your PC. You decide how much it may do on its own in ' +
-                '4lii’s Taste › Claude’s freedom.'});
+                '4lii’s Taste › Privacy.'});
         this._wrap(this._approvalHint);
         this._allow.connect('clicked', () => this._decide(true));
         this._deny.connect('clicked', () => this._decide(false));
@@ -2968,8 +2966,14 @@ export default class ClaudeExtension extends Extension {
         this._mic.connect('clicked', () => this._micClicked());
         row.add_child(this._mic);
         this._card.add_child(row);
-        this._help = new St.Label({style_class: 'aiw-help', x_align: Clutter.ActorAlign.CENTER,
-            text: 'Enter to send   ·   🎙 to talk   ·   Esc to close'});
+        this._help = new St.Button({style_class: 'aiw-close', x_align: Clutter.ActorAlign.CENTER, can_focus: true, label: 'Close'});
+        this._help.connect('clicked', () => this.hide());
+        hint(this._help, 'Close Claude. The conversation stays in AI Home.');
+        hint(this._mic, () => (this._entry.get_text().trim() ? 'Send' : 'Talk to Claude'));
+        hint(this._keyboardButton, 'Type instead of talking');
+        hint(this._wave.actor, 'Tap and talk');
+        hint(this._allow, 'Claude makes this change now');
+        hint(this._deny, 'Nothing is changed');
         this._card.add_child(this._help);
 
         Main.uiGroup.add_child(this._root);
@@ -3048,8 +3052,6 @@ export default class ClaudeExtension extends Extension {
         if (!this._tourOn) {
             this._inputRow.visible = on;
             this._voice.visible = !on;
-            this._help.text = on ? 'Enter to send   ·   🎙 to talk   ·   Esc to close'
-                : 'Tap the wave to talk   ·   ⌨ or just start typing   ·   Esc to close';
         }
         if (on) this._entry.grab_key_focus();
         else this._root.grab_key_focus();
@@ -3340,7 +3342,6 @@ export default class ClaudeExtension extends Extension {
         this._approvalTitle.text = req.title || 'Claude wants to make a change';
         this._approvalDetail.text = req.detail || '';
         this._approvalDetail.visible = !!req.detail;
-        this._approvalHint.visible = this.tip('approval');
         this._approval.show();
         this._syncExamples();
         this._setActivity('');
@@ -3399,6 +3400,7 @@ export default class ClaudeExtension extends Extension {
         switch (msg.type) {
         case 'ready':
             this._flags = msg;
+            this._dock?.syncTools();
             this._updateMic();
                 break;
         case 'wake':

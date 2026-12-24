@@ -13,6 +13,7 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {ask} from './ai.js';
+import {hint} from './hint.js';
 
 const DATA = GLib.build_filenamev([GLib.get_user_data_dir(), 'aiworkspace']);
 const CITY_FILE = GLib.build_filenamev([DATA, 'weather-city']);       // the city typed in AI Home; else the time zone's
@@ -251,6 +252,9 @@ export class NotificationCenter {
         this._claude.add_child(row);
         this._claude.add_child(this._claudeText);
         box.insert_child_at_index(this._claude, 0);
+        hint(this._claudeMain, 'Claude sums up everything waiting for you');
+        hint(this._claudeMore, 'Ask Claude something about this');
+        hint(this._claudeClose, 'Close the answer');
         this._claudeMain.connect('clicked', () => this.brief());
         this._claudeClose.connect('clicked', () => this._forgetAnswer());
         this._claudeMore.connect('clicked', () => {
@@ -406,6 +410,7 @@ export class NotificationCenter {
             row = new St.BoxLayout({style_class: 'aiw-group', x_expand: true});
             row._more = new St.Button({style_class: 'aiw-group-button', x_expand: true, can_focus: true});
             row._sum = new St.Button({style_class: 'aiw-group-button', label: 'Sum up', can_focus: true, visible: this._ai});
+            hint(row._sum, 'Claude sums up this app’s notifications');
             row._sum.connect('clicked', () => this.brief(row._key));
             row._clear = new St.Button({style_class: 'aiw-group-button', label: 'Clear group', can_focus: true});
             row._more.connect('clicked', () => {

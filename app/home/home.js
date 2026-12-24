@@ -180,26 +180,26 @@ class HomeWindow {
         this.stack = new Gtk.Stack({transition_type: Gtk.StackTransitionType.CROSSFADE});
 
         const pages = [
-            ['talk', 'Talk', 'audio-input-microphone-symbolic', () => this._talkPage()],
-            ['chats', 'Chats', 'document-open-recent-symbolic', () => this._chatsPage()],
-            ['memory', 'Memory', 'user-bookmarks-symbolic', () => this._memoryPage()],
-            ['tools', 'Tools', 'applications-utilities-symbolic', () => this._toolsPage()],
-            ['customize', 'Customize', 'document-edit-symbolic', () => this._customizePage()],
-            ['themes', 'Themes', 'applications-graphics-symbolic', () => this._themesPage()],
-            ['health', 'PC Health', 'computer-symbolic', () => this._healthPage()],
-            ['account', 'Claude account', 'avatar-default-symbolic', () => this._accountPage()],
-            ['taste', "4lii's Taste", 'emblem-system-symbolic', () => this._tastePage()],
+            ['talk', 'Talk', 'audio-input-microphone-symbolic', 'Speak or type', () => this._talkPage()],
+            ['chats', 'Chats', 'document-open-recent-symbolic', 'What you asked before', () => this._chatsPage()],
+            ['memory', 'Memory', 'user-bookmarks-symbolic', 'What Claude knows about you', () => this._memoryPage()],
+            ['tools', 'Tools', 'applications-utilities-symbolic', 'Windows, screen, clipboard', () => this._toolsPage()],
+            ['customize', 'Customize', 'document-edit-symbolic', 'Tell Claude what to change', () => this._customizePage()],
+            ['themes', 'Themes', 'applications-graphics-symbolic', 'Pick one, or describe one', () => this._themesPage()],
+            ['health', 'PC Health', 'computer-symbolic', 'Is this PC all right?', () => this._healthPage()],
+            ['account', 'Claude account', 'avatar-default-symbolic', 'Sign-in and the Claude app', () => this._accountPage()],
+            ['taste', "4lii's Taste", 'emblem-system-symbolic', 'All the settings', () => this._tastePage()],
         ];
         this._titles = Object.fromEntries(pages.map(([id, title]) => [id, title]));
         this.taste = new TasteSettings(call);
         const list = new Gtk.ListBox({css_classes: ['navigation-sidebar']});
         this._rows = {};
-        for (const [id, title, icon, build] of pages) {
+        for (const [id, title, icon, hint, build] of pages) {
             this.stack.add_named(build(), id);
             const box = new Gtk.Box({spacing: 12});
             box.append(new Gtk.Image({icon_name: icon}));
             box.append(new Gtk.Label({label: title, xalign: 0}));
-            const row = new Gtk.ListBoxRow({child: box});
+            const row = new Gtk.ListBoxRow({child: box, tooltip_text: hint});
             row._id = id;
             list.append(row);
             this._rows[id] = row;
@@ -609,7 +609,7 @@ class HomeWindow {
     // ---- Tools: what Claude can do anywhere on the desktop, each with its shortcut
     _toolsPage() {
         const page = new Adw.PreferencesPage();
-        const group = new Adw.PreferencesGroup({title: 'Tools', description: 'They work anywhere, with their shortcut.'});
+        const group = new Adw.PreferencesGroup({title: 'Tools', description: 'Click one to use it. The buttons in the dock do the same.'});
         const action = (name, away) => () => {
             if (away) this.window.minimize();  // out of the way: the tool is about what is behind this window
             if (!call('Action', new GLib.Variant('(s)', [name]))) {
@@ -625,8 +625,8 @@ class HomeWindow {
                 'Windows + Shift + S', action('area', true)],
             ['Clipboard history', 'The last things you copied; pick one to paste it', 'edit-paste-symbolic',
                 'Windows + V', action('clipboard', true)],
-            ['Voice typing', 'Click where you want to write in any app, press the keys and speak', 'audio-input-microphone-symbolic',
-                'Windows + H', null],
+            ['Voice typing', 'Speak, and your words are typed in the window behind this one', 'audio-input-microphone-symbolic',
+                'Windows + H', action('dictate', true)],
             ['What did I miss?', 'Claude sums up the notifications waiting for you', 'preferences-system-notifications-symbolic',
                 '', () => this._ask('What did I miss?')],
             ['Reminders', 'See the reminders you set, or ask for a new one', 'alarm-symbolic', '',
@@ -739,7 +739,7 @@ class HomeWindow {
         const box = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, spacing: 8});
         const row = new Gtk.Box({spacing: 10});
         const entry = new Gtk.Entry({placeholder_text: 'Describe a theme, and Claude makes it…', hexpand: true, css_classes: ['aiw-entry']});
-        const button = new Gtk.Button({label: 'Make it', css_classes: ['pill', 'suggested-action']});
+        const button = new Gtk.Button({label: 'Make it', tooltip_text: 'Claude picks the colours and paints a wallpaper: about 15 seconds. You can remove it later.', css_classes: ['pill', 'suggested-action']});
         const said = label('', ['aiw-small'], {visible: false});
         const make = () => {
             const wish = entry.text.trim();

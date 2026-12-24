@@ -10,6 +10,7 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {pasteText} from './extras.js';
+import {hint} from './hint.js';
 
 export class Dictation {
     constructor(ext) {
@@ -108,7 +109,7 @@ export class Dictation {
         const words = new St.BoxLayout({vertical: true, y_align: Clutter.ActorAlign.CENTER});
         this._label = new St.Label({style_class: 'aiw-dictation-text'});
         words.add_child(this._label);
-        this._hint = new St.Label({style_class: 'aiw-dictation-hint', text: 'Windows+H to finish'});
+        this._hint = new St.Label({style_class: 'aiw-dictation-hint', text: 'Persian or English. Stops when you stop talking.'});
         words.add_child(this._hint);
         const meter = new St.Widget({style_class: 'aiw-dictation-meter', y_align: Clutter.ActorAlign.CENTER});
         this._level = new St.Widget({style_class: 'aiw-dictation-level', width: 4, height: 6});
@@ -116,9 +117,15 @@ export class Dictation {
         const close = new St.Button({style_class: 'aiw-dictation-close', can_focus: false, accessible_name: 'Cancel',
             child: new St.Icon({icon_name: 'window-close-symbolic', icon_size: 14}), y_align: Clutter.ActorAlign.CENTER});
         close.connect('clicked', () => this.cancel());
+        hint(close, 'Cancel: nothing is typed');
+        const done = new St.Button({style_class: 'aiw-dictation-close', can_focus: false, accessible_name: 'Done',
+            child: new St.Icon({icon_name: 'object-select-symbolic', icon_size: 14}), y_align: Clutter.ActorAlign.CENTER});
+        done.connect('clicked', () => this.toggle());
+        hint(done, 'Done: type what I said');
         pill.add_child(mic);
         pill.add_child(words);
         pill.add_child(meter);
+        pill.add_child(done);
         pill.add_child(close);
         Main.layoutManager.addTopChrome(pill);
         this._pill = pill;

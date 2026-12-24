@@ -13,6 +13,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as SwitcherPopup from 'resource:///org/gnome/shell/ui/switcherPopup.js';
 
 import {ask} from './ai.js';
+import {hint} from './hint.js';
 
 // each layout: places as [x, y, width, height], parts of the screen
 const LAYOUTS = [
@@ -218,9 +219,10 @@ export class Snap {
     // ---- Claude places the windows: under the layouts, a line to say how (or nothing: it decides)
     _buildAsk() {
         const monitor = this._monitor;
-        this._askBox = new St.BoxLayout({style_class: 'aiw-snap aiw-snap-ask', reactive: true});
+        this._askBox = new St.BoxLayout({style_class: 'aiw-snap aiw-snap-ask', reactive: true, vertical: true});
+        const row = new St.BoxLayout({style_class: 'aiw-snap-row'});
         if (this._ext.isLight()) this._askBox.add_style_class_name('aiw-light');
-        this._askBox.add_child(new St.Icon({gicon: this._ext.claudeIcon(), icon_size: 18, y_align: Clutter.ActorAlign.CENTER}));
+        row.add_child(new St.Icon({gicon: this._ext.claudeIcon(), icon_size: 18, y_align: Clutter.ActorAlign.CENTER}));
         this._entry = new St.Entry({hint_text: 'Tell Claude how to place your windows…', style_class: 'aiw-snap-entry', can_focus: true, x_expand: true});
         const go = () => {
             const wish = this._entry.text.trim();
@@ -230,16 +232,19 @@ export class Snap {
         this._entry.clutter_text.connect('activate', go);
         const button = new St.Button({label: 'Arrange for me', style_class: 'aiw-snap-button', can_focus: true});
         button.connect('clicked', go);
-        this._askBox.add_child(this._entry);
-        this._askBox.add_child(button);
+        hint(button, 'Claude places your open windows side by side');
+        row.add_child(this._entry);
+        row.add_child(button);
         if (this._before) {
             const back = new St.Button({label: 'Put them back', style_class: 'aiw-snap-button', can_focus: true});
+            hint(back, 'Every window goes back to where it was');
             back.connect('clicked', () => {
                 this._closePicker();
                 this.putBack();
             });
-            this._askBox.add_child(back);
+            row.add_child(back);
         }
+        this._askBox.add_child(row);
         // Esc closes; typing on a layout goes to the line
         const keys = (_a, event) => {
             if (event.get_key_symbol() !== Clutter.KEY_Escape) return Clutter.EVENT_PROPAGATE;
@@ -423,7 +428,15 @@ class WindowPopup extends SwitcherPopup.SwitcherPopup {
     _init(windows, light, askAbout) {
         super._init(windows);
         this._askAbout = askAbout;
-        this._hint = new St.Label({style_class: 'aiw-switcher-hint', text: askAbout ? 'W  close   ·   C  ask Claude about it' : 'W  close'});
+        // buttons for the chosen window (W and C do the same)
+        this._hint = new St.BoxLayout({style_class: 'aiw-switcher-buttons'});
+        const K = Clutter;
+        for (const [label, key, words] of [['Close window', K.KEY_w, 'Closes the chosen window'],
+            ...askAbout ? [['Ask Claude', K.KEY_c, 'Claude looks at the chosen window and answers about it']] : []]) {
+            const button = new St.Button({label, style_class: 'aiw-switcher-hint', reactive: true});
+            button.connect('clicked', () => this._keyPressHandler(key, 0));
+            this._hint.add_child(hint(button, words));
+        }
         this.add_child(this._hint);
         this._switcherList = new WindowCards(windows);
         if (light) this._switcherList.add_style_class_name('aiw-light');

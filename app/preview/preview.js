@@ -147,18 +147,26 @@ class Preview {
         this._answerBox = new Gtk.ScrolledWindow({child: this._answer, propagate_natural_height: true, max_content_height: 240,
             hscrollbar_policy: Gtk.PolicyType.NEVER, visible: false});
         const row = new Gtk.Box({spacing: 8});
-        this._askButtons = [['summary', 'Summarize'], ['simple', 'Explain simply'], ['persian', 'In Persian']].map(([kind, words]) => {
-            const button = new Gtk.Button({label: words, focusable: false});
+        this._askButtons = [['summary', 'Summarize', 'What this file is, and its main points'],
+            ['simple', 'Explain simply', 'The same in very simple words'],
+            ['persian', 'In Persian', 'What this file says, in Persian']].map(([kind, words, about]) => {
+            const button = new Gtk.Button({label: words, tooltip_text: about, focusable: false});
             button.connect('clicked', () => this._ask({kind}));
             row.append(button);
             return button;
         });
-        this._entry = new Gtk.Entry({placeholder_text: 'Ask Claude about it (A)', hexpand: true});
-        this._entry.connect('activate', () => {
+        this._entry = new Gtk.Entry({placeholder_text: 'Ask Claude about it…', hexpand: true});
+        const go = () => {
             const question = this._entry.text.trim();
             if (question) this._ask({question});
-        });
+            else this._entry.grab_focus();
+        };
+        this._entry.connect('activate', go);
         row.append(this._entry);
+        const send = new Gtk.Button({label: 'Ask', focusable: false, tooltip_text: 'Send your question about this file to Claude'});
+        send.connect('clicked', go);
+        row.append(send);
+        this._askButtons.push(send);
         this._claude = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, spacing: 4, css_classes: ['aiw-claude']});
         this._claude.append(this._answerBox);
         this._claude.append(row);

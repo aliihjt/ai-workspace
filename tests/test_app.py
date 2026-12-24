@@ -342,7 +342,7 @@ class DesktopTest(unittest.TestCase):
                                  "macbar", "smartmenu", "maclook", "macdock", "wakeword", "wakesense",
                                  "maccc", "clipboard", "dictation", "live", "notifications",
                                  "center", "snap", "switcher", "osd", "lock", "preview", "theme",
-                                 "aicenter", "aiwindows", "aipreview", "ailock"})
+                                 "aibuttons", "aicenter", "aiwindows", "aipreview", "ailock"})
         for name in names:
             self.assertIn(name, aiw)
         # every setting has a row in the window (the Claude switch is the header)
@@ -424,6 +424,17 @@ class DesktopTest(unittest.TestCase):
         self.assertIn('exec gjs -m "$APP/preview/preview.js"', aiw)
         self.assertIn("dbus-1/services/org.gnome.NautilusPreviewer.service", aiw)
         self.assertIn("org.gnome.NautilusPreviewer2", read("app", "preview", "preview.js"))
+
+    def test_hints_are_on_hover(self):
+        """Owner's wish: a button that does it, a hint when the pointer is on it; no pop-up tips, no shortcuts to learn."""
+        ext = os.path.join("app", "shell", "claude@aiworkspace")
+        pages = read(ext, "taste.js").split("export const PAGES")[1].split("export const PRESETS")[0]
+        rows = re.findall(r"^            \['(\w+)', '[^']*'(,?)", pages, re.M)
+        self.assertGreater(len(rows), 40)
+        self.assertEqual([key for key, more in rows if not more], [])
+        self.assertNotRegex(read(ext, "extension.js"), r"\.tip\(")
+        for name in ("center.js", "windows.js", "extension.js", "extras.js", "dictation.js", "dock.js"):
+            self.assertRegex(read(ext, name), r"\bhint\(", name)
 
     def test_one_light(self):
         """Every glow takes its colour from the one Light, and a menu that lays itself out again keeps its edge."""
