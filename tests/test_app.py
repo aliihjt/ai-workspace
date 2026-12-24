@@ -3,6 +3,8 @@ import json
 import os
 import re
 import subprocess
+import sys
+import tempfile
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -200,6 +202,67 @@ def read_abs(path):
         return f.read()
 
 
+class QuickTest(unittest.TestCase):
+    """quick.py with a pretend Claude: what goes in, and that a strange answer never reaches the desktop."""
+
+    def ask(self, task, data, answer):
+        with tempfile.TemporaryDirectory() as tmp:
+            fake = os.path.join(tmp, "claude")
+            with open(fake, "w", encoding="utf-8") as f:
+                f.write("#!/usr/bin/env python3\nimport json, os, sys\n"
+                        f"json.dump([sys.argv[1:], sys.stdin.read(), os.listdir()], open({tmp + '/asked'!r}, 'w'))\n"
+                        f"print({json.dumps(answer)!r})\n")
+            os.chmod(fake, 0o755)
+            out = subprocess.run([sys.executable, os.path.join(ROOT, "app", "assistant", "quick.py"), task],
+                                 input=json.dumps(data), capture_output=True, text=True, timeout=30,
+                                 env=dict(os.environ, AIW_CLAUDE=fake, HOME=tmp, XDG_DATA_HOME=tmp))
+            asked = None
+            if os.path.exists(tmp + "/asked"):
+                with open(tmp + "/asked", encoding="utf-8") as f:
+                    asked = json.load(f)
+            return json.loads(out.stdout), asked
+
+    def test_no_tools_and_nothing_kept(self):
+        got, (args, prompt, _) = self.ask("brief", {"items": [{"app": "Mail", "title": "Ali", "text": "at 6?"}]}, {"result": "Ali asks."})
+        self.assertEqual(got, {"ok": True, "text": "Ali asks."})
+        self.assertEqual(args[args.index("--tools") + 1], "")
+        self.assertIn("--no-session-persistence", args)
+        self.assertIn("Mail · Ali · at 6?", prompt)
+
+    def test_arrange_is_checked(self):
+        windows = [{"id": 1, "app": "A"}, {"id": 2, "app": "B"}]
+        answer = {"places": [{"id": 1, "x": 0.5, "y": -3, "w": 9, "h": 1}, {"id": 7, "x": 0, "y": 0, "w": 1, "h": 1},
+                             {"id": 1, "x": 0, "y": 0, "w": 1, "h": 1}], "hide": [1, 2, 9]}
+        got, _ = self.ask("arrange", {"windows": windows}, {"structured_output": answer})
+        self.assertEqual(got, {"ok": True, "places": [{"id": 1, "zone": [0.5, 0.0, 0.5, 1]}], "hide": [2]})
+        self.assertFalse(self.ask("arrange", {"windows": []}, {})[0]["ok"])
+
+    def test_theme_colours_are_checked(self):
+        spec = {"name": " Tea ", "about": "x", "scheme": "light", "accent": "Green", "colors": ["#AABBCC", "red", "#112233"],
+                "top": "#ffffff", "bottom": "#eeeeee", "lights": [], "waves": [], "extra": "none"}
+        self.assertFalse(self.ask("theme", {"wish": "tea"}, {"structured_output": spec})[0]["ok"])
+        spec["colors"].append("#445566")
+        got, _ = self.ask("theme", {"wish": "tea"}, {"structured_output": spec})
+        self.assertEqual((got["name"], got["colors"]), ("Tea", ["#aabbcc", "#112233", "#445566"]))
+
+    def test_files(self):
+        with tempfile.TemporaryDirectory() as d:
+            for name, data in (("a.txt", b"hello words"), ("b.png", b"png"), ("c.bin", b"\0\1\2")):
+                with open(os.path.join(d, name), "wb") as f:
+                    f.write(data)
+            _, asked = self.ask("file", {"path": d + "/a.txt", "type": "text/plain", "kind": "summary"}, {"result": "x"})
+            self.assertIn("hello words", asked[1])
+            _, asked = self.ask("file", {"path": d + "/b.png", "type": "image/png", "question": "what?"}, {"result": "x"})
+            self.assertEqual(asked[2], ["file.png"])  # only a copy of that one file is there
+            got, asked = self.ask("file", {"path": d + "/c.bin", "type": "application/x", "kind": "summary"}, {})
+            self.assertEqual((got["ok"], asked), (False, None))
+
+    def test_errors_are_words(self):
+        got, _ = self.ask("app", {"items": []}, {"is_error": True, "result": "Invalid API key · Please run /login"})
+        self.assertFalse(got["ok"])
+        self.assertIn("Sign in to Claude", got["error"])
+
+
 class DesktopTest(unittest.TestCase):
     """Claude in the desktop: the GNOME Shell extension and what it relies on."""
 
@@ -278,7 +341,8 @@ class DesktopTest(unittest.TestCase):
                                  "rainbowmenus", "rainbowwork", "rainbowmotion", "rainbowaccent", "rainbowapps",
                                  "macbar", "smartmenu", "maclook", "macdock", "wakeword", "wakesense",
                                  "maccc", "clipboard", "dictation", "live", "notifications",
-                                 "center", "snap", "switcher", "osd", "lock", "preview", "theme"})
+                                 "center", "snap", "switcher", "osd", "lock", "preview", "theme",
+                                 "aicenter", "aiwindows", "aipreview", "ailock"})
         for name in names:
             self.assertIn(name, aiw)
         # every setting has a row in the window (the Claude switch is the header)
@@ -349,7 +413,8 @@ class DesktopTest(unittest.TestCase):
             self.assertEqual(json.load(f)["session-modes"], ["user", "unlock-dialog"])
         self.assertIn("if (locked && this._enabled) this._stop();", ext)
         imports = re.findall(r"from '\./([\w.]+)'", read("app", "shell", "claude@aiworkspace", "lock.js"))
-        self.assertEqual(imports, ["center.js"])
+        self.assertEqual(imports, ["ai.js", "center.js"])
+        self.assertNotRegex(read("app", "shell", "claude@aiworkspace", "lock.js"), r"\bask\(")
 
     def test_quick_preview(self):
         """Space in Files: the user's D-Bus service starts `aiw preview-service`; undo removes it."""

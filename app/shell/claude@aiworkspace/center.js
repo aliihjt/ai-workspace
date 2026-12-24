@@ -6,10 +6,13 @@ import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Meta from 'gi://Meta';
+import Pango from 'gi://Pango';
 import Soup from 'gi://Soup?version=3.0';
 import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+
+import {ask} from './ai.js';
 
 const DATA = GLib.build_filenamev([GLib.get_user_data_dir(), 'aiworkspace']);
 const CITY_FILE = GLib.build_filenamev([DATA, 'weather-city']);       // the city typed in AI Home; else the time zone's
@@ -220,8 +223,81 @@ export class NotificationCenter {
             this._weather.refresh();
             return GLib.SOURCE_REMOVE;
         });
+        this._buildClaude();
         this._syncWidgets();
         this._regroup();
+    }
+
+    // ---- Claude: "Brief me" above the notifications, "Sum up" for one app; asked only by a click
+    get _ai() { return this._ext.canAI('aicenter') && this._ext.canAI('notifications'); }
+
+    _buildClaude() {
+        const list = this._dm._messageList;
+        const box = list?._scrollView?.get_parent();
+        if (!box) return;
+        this._claude = new St.BoxLayout({style_class: 'aiw-brief', vertical: true, x_expand: true});
+        const row = new St.BoxLayout({style_class: 'aiw-brief-row'});
+        row.add_child(new St.Icon({gicon: this._ext.claudeIcon(), style_class: 'aiw-brief-icon', y_align: Clutter.ActorAlign.CENTER}));
+        this._claudeTitle = new St.Label({text: 'Claude', style_class: 'aiw-brief-title', x_expand: true, y_align: Clutter.ActorAlign.CENTER});
+        this._claudeMain = new St.Button({label: 'Brief me', style_class: 'aiw-group-button', can_focus: true});
+        this._claudeMore = new St.Button({label: 'Ask more', style_class: 'aiw-group-button', can_focus: true, visible: false});
+        this._claudeClose = new St.Button({style_class: 'aiw-group-button', can_focus: true, visible: false, accessible_name: 'Close',
+            child: new St.Icon({icon_name: 'window-close-symbolic', icon_size: 12})});
+        for (const part of [this._claudeTitle, this._claudeMore, this._claudeMain, this._claudeClose]) row.add_child(part);
+        this._claudeText = new St.Label({style_class: 'aiw-brief-text', visible: false, x_expand: true});
+        this._claudeText.clutter_text.line_wrap = true;
+        this._claudeText.clutter_text.line_wrap_mode = Pango.WrapMode.WORD_CHAR;
+        this._claudeText.clutter_text.ellipsize = Pango.EllipsizeMode.NONE;
+        this._claude.add_child(row);
+        this._claude.add_child(this._claudeText);
+        box.insert_child_at_index(this._claude, 0);
+        this._claudeMain.connect('clicked', () => this.brief());
+        this._claudeClose.connect('clicked', () => this._forgetAnswer());
+        this._claudeMore.connect('clicked', () => {
+            this._dm.menu.close();
+            this._ext.askAbout('clip', this._claudeText.text);
+        });
+        this.syncAI();
+    }
+
+    syncAI() {
+        if (!this._claude) return;
+        this._claude.visible = this._ai;
+        if (!this._ai) this._forgetAnswer();
+        for (const row of this._groups.values()) row._sum.visible = this._ai;
+    }
+
+    _forgetAnswer() {
+        this._asking?.cancel();
+        this._asking = null;
+        this._say('Claude', '', false);
+    }
+
+    _say(title, text, answered) {
+        if (!this._claude) return;
+        this._claudeTitle.text = title;
+        this._claudeText.text = text;
+        this._claudeText.visible = !!text;
+        this._claudeClose.visible = !!text;
+        this._claudeMore.visible = answered;
+        this._claudeMain.reactive = !this._asking;
+        this._claudeMain.opacity = this._asking ? 120 : 255;
+    }
+
+    brief(app = null) {
+        if (!this._ai || this._asking) return;
+        const items = this._ext.waitingNotifications().filter(n => !app || n.app === app);
+        const w = lastWeather(), b = this._battery?.state;
+        const title = app ?? 'Your briefing';
+        this._asking = ask(app ? 'app' : 'brief', {
+            items, now: GLib.DateTime.new_now_local().format('%A %-d %B, %H:%M'),
+            weather: w && `${w.city} ${Math.round(w.temp)}°, ${w.words}, ${Math.round(w.low)}° to ${Math.round(w.high)}° today`,
+            battery: b && `${b.percent}%, ${b.words}`,
+        }, (answer, error) => {
+            this._asking = null;
+            this._say(title, answer?.text ?? error, !!answer);
+        });
+        this._say(title, 'Reading…', false);
     }
 
     refreshWeather() {
@@ -329,6 +405,8 @@ export class NotificationCenter {
         if (!row) {
             row = new St.BoxLayout({style_class: 'aiw-group', x_expand: true});
             row._more = new St.Button({style_class: 'aiw-group-button', x_expand: true, can_focus: true});
+            row._sum = new St.Button({style_class: 'aiw-group-button', label: 'Sum up', can_focus: true, visible: this._ai});
+            row._sum.connect('clicked', () => this.brief(row._key));
             row._clear = new St.Button({style_class: 'aiw-group-button', label: 'Clear group', can_focus: true});
             row._more.connect('clicked', () => {
                 if (!this._open.delete(row._key)) this._open.add(row._key);
@@ -341,6 +419,7 @@ export class NotificationCenter {
                 }
             });
             row.add_child(row._more);
+            row.add_child(row._sum);
             row.add_child(row._clear);
             row.connect('destroy', () => this._groups.delete(message));
             this._groups.set(message, row);
@@ -357,6 +436,9 @@ export class NotificationCenter {
         this._later = 0;
         if (this._startTimer) GLib.source_remove(this._startTimer);
         this._startTimer = 0;
+        this._asking?.cancel();
+        this._claude?.destroy();
+        this._claude = null;
         this._dm.menu.disconnect(this._menuId);
         this._listIds.forEach(id => this._section._list.disconnect(id));
         for (const row of [...this._groups.values()]) row.destroy();

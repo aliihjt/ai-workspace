@@ -124,10 +124,16 @@ PC_HELP = (
     "When the person asks why the PC is slow, hot, loud, full, freezing or acting strange, or asks you to check "
     "it, first run `aiw health` (it only looks, changes nothing). Then say in simple words what is wrong, starting "
     "with what matters most, and give the one or two fixes that help most, as steps they can follow. If all is "
-    "well, say so. Never suggest commands that need the admin password; say which Settings page to open instead."
+    "well, say so. Never suggest commands that need the admin password; say which Settings page to open instead.\n"
+    "Parts of this desktop you can work, better than other commands for the same thing: "
+    "`aiw level volume 40` (or +10, -10, mute, unmute) and `aiw level brightness 60` (or +10, -10); "
+    "`aiw arrange \"browser left, Telegram narrow on the right\"` places the open windows (without words: arranged "
+    "well; `aiw arrange undo` puts them back); `aiw theme make \"what it looks like\"` makes and puts on a new theme "
+    "(takes about 15 seconds), `aiw theme list` and `aiw set theme ID` choose one (own: their look from before)."
 )
 # "Claude's freedom: Smart" in 4lii's Taste: everyday things that are easy to undo, without asking
 QUICK_ACTIONS = [
+    "Bash(aiw level:*)", "Bash(aiw arrange:*)", "Bash(aiw theme make:*)", "Bash(aiw theme list:*)", "Bash(aiw set theme:*)",
     "Bash(xdg-open:*)", "Bash(gtk-launch:*)", "Bash(gnome-control-center:*)", "Bash(zorin-appearance:*)",
     "Bash(wpctl set-volume:*)", "Bash(wpctl set-mute:*)", "Bash(wpctl get-volume:*)",
     "Bash(gsettings set org.gnome.desktop.interface color-scheme:*)",

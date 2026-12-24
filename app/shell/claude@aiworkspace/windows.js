@@ -12,6 +12,8 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as SwitcherPopup from 'resource:///org/gnome/shell/ui/switcherPopup.js';
 
+import {ask} from './ai.js';
+
 // each layout: places as [x, y, width, height], parts of the screen
 const LAYOUTS = [
     [[0, 0, 1 / 2, 1], [1 / 2, 0, 1 / 2, 1]],
@@ -39,6 +41,7 @@ function placeOn(monitor, zone) {
 
 function snapWindow(win, monitor, zone) {
     if (!win?.get_compositor_private()) return;
+    if (win.minimized) win.unminimize();
     if (win.get_maximized?.() || win.is_maximized?.()) win.unmaximize(Meta.MaximizeFlags?.BOTH);
     const r = placeOn(monitor, zone);
     if (win.allows_resize()) win.move_resize_frame(true, r.x, r.y, r.width, r.height);
@@ -208,7 +211,142 @@ export class Snap {
             return Clutter.EVENT_STOP;
         });
         this._grab = Main.pushModal(Main.uiGroup, {actionMode: Shell.ActionMode.POPUP});
+        if (this._ext.canAI('aiwindows')) this._buildAsk();
         this._zones[0].grab_key_focus();
+    }
+
+    // ---- Claude places the windows: under the layouts, a line to say how (or nothing: it decides)
+    _buildAsk() {
+        const monitor = this._monitor;
+        this._askBox = new St.BoxLayout({style_class: 'aiw-snap aiw-snap-ask', reactive: true});
+        if (this._ext.isLight()) this._askBox.add_style_class_name('aiw-light');
+        this._askBox.add_child(new St.Icon({gicon: this._ext.claudeIcon(), icon_size: 18, y_align: Clutter.ActorAlign.CENTER}));
+        this._entry = new St.Entry({hint_text: 'Tell Claude how to place your windows…', style_class: 'aiw-snap-entry', can_focus: true, x_expand: true});
+        const go = () => {
+            const wish = this._entry.text.trim();
+            this._closePicker();
+            this.arrange(wish, monitor);
+        };
+        this._entry.clutter_text.connect('activate', go);
+        const button = new St.Button({label: 'Arrange for me', style_class: 'aiw-snap-button', can_focus: true});
+        button.connect('clicked', go);
+        this._askBox.add_child(this._entry);
+        this._askBox.add_child(button);
+        if (this._before) {
+            const back = new St.Button({label: 'Put them back', style_class: 'aiw-snap-button', can_focus: true});
+            back.connect('clicked', () => {
+                this._closePicker();
+                this.putBack();
+            });
+            this._askBox.add_child(back);
+        }
+        // Esc closes; typing on a layout goes to the line
+        const keys = (_a, event) => {
+            if (event.get_key_symbol() !== Clutter.KEY_Escape) return Clutter.EVENT_PROPAGATE;
+            this._closePicker();
+            return Clutter.EVENT_STOP;
+        };
+        this._askBox.connect('key-press-event', keys);
+        this._entry.clutter_text.connect('key-press-event', keys);
+        this._bar.connect('key-press-event', (_a, event) => {
+            const letter = event.get_key_unicode();
+            if (!letter || letter <= ' ' || letter === '\x7f' || event.get_state() & (Clutter.ModifierType.CONTROL_MASK | Clutter.ModifierType.MOD1_MASK))
+                return Clutter.EVENT_PROPAGATE;
+            this._entry.grab_key_focus();
+            this._entry.clutter_text.insert_text(letter, -1);
+            return Clutter.EVENT_STOP;
+        });
+        Main.uiGroup.add_child(this._askBox);
+        const [, w] = this._bar.get_preferred_width(-1), [, h] = this._bar.get_preferred_height(w);
+        this._askBox.width = w;
+        this._askBox.set_position(this._bar.x, this._bar.y + h + 8);
+    }
+
+    // wish: "browser left, Telegram narrow on the right"; empty: as Claude thinks best
+    arrange(wish = '', monitor = global.display.get_current_monitor()) {
+        if (!this._ext.canAI('aiwindows')) return;
+        this._arranging?.cancel();
+        const tracker = Shell.WindowTracker.get_default();
+        const windows = openWindows().filter(w => w.get_monitor() === monitor && w.located_on_workspace(global.workspace_manager.get_active_workspace()))
+            .slice(0, 14);
+        if (!windows.length) {
+            this._tell('No windows are open here');
+            return;
+        }
+        const area = Main.layoutManager.getWorkAreaForMonitor(monitor);
+        this._tell('Placing your windows…', null, 0);
+        this._arranging = ask('arrange', {
+            wish, width: area.width, height: area.height,
+            windows: windows.map((w, i) => ({id: i + 1, app: tracker.get_window_app(w)?.get_name() ?? '', title: w.get_title() ?? '',
+                front: w === global.display.focus_window, hidden: w.minimized})),
+        }, (answer, error) => {
+            this._arranging = null;
+            if (!answer) {
+                this._tell(error);
+                return;
+            }
+            const alive = id => (windows[id - 1]?.get_compositor_private() ? windows[id - 1] : null);
+            this._before = windows.filter(w => w.get_compositor_private()).map(w => ({win: w, rect: w.get_frame_rect(), minimized: w.minimized,
+                maximized: !!(w.get_maximized?.() || w.is_maximized?.()), monitor}));
+            for (const id of answer.hide) alive(id)?.minimize();
+            for (const {id, zone} of answer.places) snapWindow(alive(id), monitor, zone);
+            this._tell('Windows placed', ['Put them back', () => this.putBack()]);
+        });
+    }
+
+    putBack() {
+        for (const {win, rect, minimized, maximized} of this._before ?? []) {
+            if (!win.get_compositor_private()) continue;
+            if (win.minimized && !minimized) win.unminimize();
+            win.move_resize_frame(true, rect.x, rect.y, rect.width, rect.height);
+            if (maximized) win.maximize(Meta.MaximizeFlags?.BOTH);
+            if (minimized) win.minimize();
+        }
+        this._before = null;
+        this._tell();
+    }
+
+    // a small pill above the dock (banners come at the top): what Claude is doing, and the way back; tell() removes it
+    _tell(text = '', action = null, seconds = 7) {
+        if (this._pillTimer) GLib.source_remove(this._pillTimer);
+        this._pillTimer = 0;
+        const old = this._pill;
+        if (old) {  // gone a moment later: GNOME may be about to lay it out
+            old.hide();
+            GLib.timeout_add(GLib.PRIORITY_DEFAULT, 100, () => {
+                old.destroy();
+                return GLib.SOURCE_REMOVE;
+            });
+        }
+        this._pill = null;
+        if (!text) return;
+        const pill = new St.BoxLayout({style_class: 'aiw-snap aiw-snap-pill', reactive: true});
+        if (this._ext.isLight()) pill.add_style_class_name('aiw-light');
+        pill.add_child(new St.Icon({gicon: this._ext.claudeIcon(), icon_size: 16, y_align: Clutter.ActorAlign.CENTER}));
+        pill.add_child(new St.Label({text, y_align: Clutter.ActorAlign.CENTER}));
+        if (action) {
+            const button = new St.Button({label: action[0], style_class: 'aiw-snap-button'});
+            button.connect('clicked', () => action[1]());
+            pill.add_child(button);
+        }
+        Main.layoutManager.addTopChrome(pill);
+        const area = Main.layoutManager.getWorkAreaForMonitor(Main.layoutManager.primaryIndex);
+        const [, w] = pill.get_preferred_width(-1), [, h] = pill.get_preferred_height(-1);
+        pill.set_position(Math.round(area.x + (area.width - w) / 2), area.y + area.height - h - 18);
+        this._pill = pill;
+        if (!seconds) return;
+        this._pillTimer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, seconds, () => {
+            this._pillTimer = 0;
+            this._tell();
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    syncAI() {
+        if (this._ext.canAI('aiwindows')) return;
+        this._arranging?.cancel();
+        this._arranging = null;
+        this._tell();
     }
 
     _closePicker() {
@@ -217,6 +355,8 @@ export class Snap {
         this._grab = null;
         this._picker.destroy();
         this._picker = null;
+        this._askBox?.destroy();
+        this._askBox = this._entry = null;
         this._clear();
     }
 
@@ -224,6 +364,9 @@ export class Snap {
         this._ids.forEach(id => global.display.disconnect(id));
         this._ids = [];
         this._closePicker();
+        this._arranging?.cancel();
+        this._tell();
+        this._before = null;
         SETTLING.forEach(id => GLib.source_remove(id));
         SETTLING.clear();
         for (const id of ['_poll', '_place']) {
@@ -277,11 +420,21 @@ class WindowCards extends SwitcherPopup.SwitcherList {
 
 const WindowPopup = GObject.registerClass(
 class WindowPopup extends SwitcherPopup.SwitcherPopup {
-    _init(windows, light) {
+    _init(windows, light, askAbout) {
         super._init(windows);
+        this._askAbout = askAbout;
+        this._hint = new St.Label({style_class: 'aiw-switcher-hint', text: askAbout ? 'W  close   ·   C  ask Claude about it' : 'W  close'});
+        this.add_child(this._hint);
         this._switcherList = new WindowCards(windows);
         if (light) this._switcherList.add_style_class_name('aiw-light');
         for (const win of windows) win.connectObject('unmanaged', () => this._gone(win), this);
+    }
+
+    vfunc_allocate(box) {
+        super.vfunc_allocate(box);
+        const list = this._switcherList.get_allocation_box(), [, w] = this._hint.get_preferred_width(-1), [, h] = this._hint.get_preferred_height(-1);
+        const x = Math.round((list.x1 + list.x2 - w) / 2);
+        this._hint.allocate(new Clutter.ActorBox({x1: x, y1: list.y2 + 10, x2: x + w, y2: list.y2 + 10 + h}));
     }
 
     _gone(win) {
@@ -296,8 +449,14 @@ class WindowPopup extends SwitcherPopup.SwitcherPopup {
         if ([A.SWITCH_WINDOWS, A.SWITCH_APPLICATIONS].includes(action) || keysym === K.KEY_Right) this._select(this._next());
         else if ([A.SWITCH_WINDOWS_BACKWARD, A.SWITCH_APPLICATIONS_BACKWARD].includes(action) || keysym === K.KEY_Left)
             this._select(this._previous());
-        else if ([K.KEY_w, K.KEY_W, K.KEY_q, K.KEY_Q, K.KEY_F4, K.KEY_Delete].includes(keysym))
+        // the same keys on a Persian keyboard: ص and ض close, ز asks
+        else if ([K.KEY_w, K.KEY_W, K.KEY_q, K.KEY_Q, K.KEY_F4, K.KEY_Delete, K.KEY_Arabic_sad, K.KEY_Arabic_dad].includes(keysym))
             this._items[this._selectedIndex]?.delete(global.get_current_time());
+        else if (this._askAbout && [K.KEY_c, K.KEY_C, K.KEY_Arabic_zain].includes(keysym)) {
+            const win = this._items[this._selectedIndex], askAbout = this._askAbout;
+            this._finish(global.get_current_time());
+            if (win) askAbout(win);
+        }
         else return Clutter.EVENT_PROPAGATE;
         return Clutter.EVENT_STOP;
     }
@@ -313,6 +472,7 @@ export class Switcher {
     static KEYS = ['switch-applications', 'switch-applications-backward', 'switch-windows', 'switch-windows-backward'];
 
     constructor(ext) {
+        this._ext = ext;
         for (const name of Switcher.KEYS) {
             Main.wm.setCustomKeybindingHandler(name, Shell.ActionMode.NORMAL, (...args) => {
                 const binding = args.at(-1);
@@ -325,7 +485,8 @@ export class Switcher {
         const windows = openWindows();
         if (!windows.length) return null;
         this._popup?.destroy();
-        const popup = new WindowPopup(windows, light);
+        const popup = new WindowPopup(windows, light,
+            this._ext.canAI('aiwindows') ? win => this._ext.askAboutWindow(win) : null);
         this._popup = popup;
         popup.connect('destroy', () => {
             if (this._popup === popup) this._popup = null;

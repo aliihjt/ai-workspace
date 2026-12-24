@@ -199,7 +199,7 @@ export class MacDock {
             menu.addAction('Quit', () => app.request_quit());
         }
         menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
-        menu.addAction('Dock Settings…', () => this._ext.openTaste('look'));
+        menu.addAction('Dock Settings…', () => this._ext.openTaste('desktop'));
         menu.connect('open-state-changed', (_m, open) => {
             if (!open) GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
                 if (this._menu === menu) this._menu = null;

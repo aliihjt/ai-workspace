@@ -163,6 +163,55 @@ case "$cmd" in
         # Space on a file in Files (started by D-Bus, see _syncPreview in extension.js)
         exec gjs -m "$APP/preview/preview.js"
         ;;
+    theme)
+        # aiw theme make "a calm purple night"   |   list   |   remove ID    (choose one: aiw set theme ID)
+        case "${1:-}" in
+            make)
+                spec=$(mktemp)
+                trap 'rm -f "$spec"' EXIT
+                python3 -c 'import json, sys; print(json.dumps({"wish": sys.argv[1]}))' "${2:-}" |
+                    python3 "$APP/assistant/quick.py" theme >"$spec"
+                if grep -q '^{"ok": true' "$spec" && id=$(gjs -m "$APP/theme/make.js" "$spec") && is_made_theme "$id"; then
+                    "$HERE/aiw" set theme "$id" >/dev/null
+                    echo "New theme: $id. It is on now. AI Home › Themes shows it, and Your own there brings back the old look."
+                else
+                    python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["error"])' "$spec" 2>/dev/null ||
+                        echo "That didn't work. Try again."
+                    exit 1
+                fi
+                ;;
+            list)
+                echo 'own aurora ocean sunset rain rose forest day'
+                for f in "$MADE_THEMES"/my-*.json; do
+                    if [ -f "$f" ]; then basename "$f" .json; fi
+                done
+                ;;
+            remove)
+                id=${2:-}
+                is_made_theme "$id" || { echo "No theme $id"; exit 1; }
+                if grep -qx "theme=$id" "$SETTINGS_FILE" 2>/dev/null; then "$HERE/aiw" set theme own >/dev/null; fi
+                rm -f "${MADE_THEMES:?}/${id:?}.json" "${MADE_THEMES:?}/${id:?}.png"
+                echo "Removed $id."
+                ;;
+            *) echo 'Usage: aiw theme make "how it looks" | list | remove ID'; exit 1 ;;
+        esac
+        ;;
+    arrange)
+        # aiw arrange "browser left, files right"   |   aiw arrange (Claude decides)   |   aiw arrange undo
+        gdbus call --session --dest org.aiworkspace.Claude --object-path /org/aiworkspace/Claude \
+            --method org.aiworkspace.Claude.Arrange "$*" >/dev/null 2>&1 ||
+            { echo 'Claude in the desktop is not running. Log out and in again.' >&2; exit 1; }
+        echo 'Placing the windows. (aiw arrange undo puts them back)'
+        ;;
+    level)
+        # aiw level volume 40|+10|-10|mute|unmute   |   aiw level brightness 60|+10|-10   (with the pop-up)
+        # "--": a value like -10 is not an option of gdbus
+        said=$(gdbus call --session --dest org.aiworkspace.Claude --object-path /org/aiworkspace/Claude \
+            --method org.aiworkspace.Claude.Level -- "${1:-}" "${2:-}" 2>/dev/null) ||
+            { echo 'Claude in the desktop is not running. Log out and in again.' >&2; exit 1; }
+        said=${said#??}
+        echo "${said%???}"
+        ;;
     taste)
         # 4lii's Taste: the settings page of AI Home
         exec "$LOCALBIN/aiw" home taste "$@"
@@ -225,20 +274,20 @@ case "$cmd" in
         key="${1:-}"
         value="${2:-}"
         usage="Usage: aiw set KEY VALUE   (the same settings as the 4lii's Taste window)
-  enabled|hold|wake|autolisten|speak|screen|glow|selection|memory|bridge|aiindicator|files|history|search|rainbowmenus|rainbowwork|rainbowaccent|rainbowapps|macbar|smartmenu|maclook|macdock|maccc|clipboard|dictation|live|notifications|center|snap|switcher|preview|osd|lock  on|off
-  theme  own|aurora|ocean|sunset|rain|rose|forest|day
+  enabled|hold|wake|autolisten|speak|screen|glow|selection|memory|bridge|aiindicator|files|history|search|rainbowmenus|rainbowwork|rainbowaccent|rainbowapps|macbar|smartmenu|maclook|macdock|maccc|clipboard|dictation|live|notifications|center|snap|switcher|preview|osd|lock|aicenter|aiwindows|aipreview|ailock  on|off
+  theme  own|aurora|ocean|sunset|rain|rose|forest|day, or one Claude made (aiw theme list)
   rainbowmotion  gentle|lively|active   access  smart|ask|full (Claude's freedom)
   holdtime  short|normal|long   voice|hearlang  auto|fa|en   hearing  accurate|fast   answers  short|detailed
   wakeword  hey|claude|computer|jarvis   wakesense  easy|normal|strict"
         case "$key" in
-            enabled | hold | wake | autolisten | speak | screen | glow | selection | memory | bridge | aiindicator | files | history | search | rainbowmenus | rainbowwork | rainbowaccent | rainbowapps | macbar | smartmenu | maclook | macdock | maccc | clipboard | dictation | live | notifications | center | snap | switcher | preview | osd | lock)
+            enabled | hold | wake | autolisten | speak | screen | glow | selection | memory | bridge | aiindicator | files | history | search | rainbowmenus | rainbowwork | rainbowaccent | rainbowapps | macbar | smartmenu | maclook | macdock | maccc | clipboard | dictation | live | notifications | center | snap | switcher | preview | osd | lock | aicenter | aiwindows | aipreview | ailock)
                 [[ $value =~ ^(on|off)$ ]] ;;
             holdtime) [[ $value =~ ^(short|normal|long)$ ]] ;;
             voice | hearlang) [[ $value =~ ^(auto|fa|en)$ ]] ;;
             hearing) [[ $value =~ ^(accurate|fast)$ ]] ;;
             access) [[ $value =~ ^(smart|ask|full)$ ]] ;;
             rainbowmotion) [[ $value =~ ^(gentle|lively|active)$ ]] ;;
-            theme) [[ $value =~ ^(own|aurora|ocean|sunset|rain|rose|forest|day)$ ]] ;;
+            theme) [[ $value =~ ^(own|aurora|ocean|sunset|rain|rose|forest|day)$ ]] || is_made_theme "$value" ;;
             answers) [[ $value =~ ^(short|detailed)$ ]] ;;
             wakeword) [[ $value =~ ^(hey|claude|computer|jarvis)$ ]] ;;
             wakesense) [[ $value =~ ^(easy|normal|strict)$ ]] ;;

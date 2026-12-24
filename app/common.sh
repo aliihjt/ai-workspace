@@ -301,6 +301,9 @@ restore_shortcuts() {  # Windows+V opens the notification list again, as GNOME h
         rm -f "$DATA/super-h-was-minimize"
     fi
 }
+MADE_THEMES="$DATA/themes"  # the ones Claude made (aiw theme make)
+is_made_theme() { [[ ${1:-} =~ ^my-[a-z0-9-]+$ ]] && [ -f "$MADE_THEMES/$1.json" ]; }
+
 remove_theme() {  # puts back the wallpaper, colours and icons from before a theme was chosen (themes.js)
     local schema key value
     [ -f "$DATA/theme/previous" ] || return 0

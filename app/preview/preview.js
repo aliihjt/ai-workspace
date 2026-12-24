@@ -1,6 +1,7 @@
 // Quick preview: press Space on a file in Files and see it without opening it. Files (Nautilus) asks the D-Bus name
-// org.gnome.NautilusPreviewer; the extension puts a service file for it in the user's folder (Taste › Look › Quick
+// org.gnome.NautilusPreviewer; the extension puts a service file for it in the user's folder (Taste › Desktop › Quick
 // preview), so this app answers. Pictures, videos, music, PDF, text and code, folders; for the rest the file's facts.
+// Under the file, Claude: a summary, a simple explanation, Persian, or a question (A). Asked only by a click.
 // Space or Esc closes it, the arrows go to the next file, Enter opens the file. Started with `aiw preview-service`.
 
 import System from 'system';
@@ -11,6 +12,9 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Gtk from 'gi://Gtk?version=4.0';
 import Pango from 'gi://Pango';
+
+import {ask} from '../shell/claude@aiworkspace/ai.js';
+import {readSettings} from '../shell/claude@aiworkspace/taste.js';
 
 let GdkWayland = null;  // teaches the window's surface to attach to another app's window
 try {
@@ -30,6 +34,7 @@ const XML = `<node>
     <property name="ParentHandle" type="s" access="read"/>
   </interface>
 </node>`;
+const TEXT_TYPES = /(json|xml|javascript|x-shellscript|yaml|toml|x-desktop)$/;
 const TEXT_LIMIT = 256 * 1024;   // the first part of a long text is enough for a look
 const PDF_PAGES = 12;
 const QUIT_AFTER_S = 120;        // nobody asked for a while: free the memory (D-Bus starts it again)
@@ -37,6 +42,10 @@ const TMP = GLib.build_filenamev([GLib.get_user_cache_dir(), 'aiworkspace', 'pre
 const CSS = `
 .aiw-preview { border-radius: 18px; }
 .aiw-preview textview { padding: 14px 20px; font-size: 11pt; }
+.aiw-claude { padding: 10px 14px; }
+.aiw-claude .answer { font-size: 11.5pt; padding: 4px 4px 8px 4px; }
+.aiw-claude button { border-radius: 999px; padding: 4px 14px; }
+.aiw-claude entry { border-radius: 999px; }
 .aiw-preview .pdf-page { background: white; margin: 8px 20px; box-shadow: 0 2px 10px alpha(black, 0.3); }
 `;
 
@@ -54,6 +63,9 @@ class Preview {
         this.app.connect('startup', () => this._startup());
         this.app.connect('activate', () => {});
         this.app.connect('shutdown', () => this._cleanTmp());
+        // before the app takes its name: otherwise the first Space that starts it finds nobody and is lost
+        this._dbus = Gio.DBusExportedObject.wrapJSObject(XML, this);
+        this._dbus.export(Gio.DBus.session, '/org/gnome/NautilusPreviewer');
         this._work = 0;  // a late answer (a PDF still being drawn) for an earlier file is dropped
     }
 
@@ -64,8 +76,6 @@ class Preview {
         const css = new Gtk.CssProvider();
         css.load_from_string(CSS);
         Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION);
-        this._dbus = Gio.DBusExportedObject.wrapJSObject(XML, this);
-        this._dbus.export(this.app.get_dbus_connection() ?? Gio.DBus.session, '/org/gnome/NautilusPreviewer');
     }
 
     ShowFile(uri, handle, closeIfShown) {
@@ -95,10 +105,20 @@ class Preview {
         header.pack_end(this._openButton);
         this._view = new Adw.ToolbarView();
         this._view.add_top_bar(header);
+        this._view.add_bottom_bar(this._buildClaude());
         this._window = new Adw.Window({application: this.app, content: this._view, css_classes: ['background', 'aiw-preview'],
             title: 'Preview', default_width: 720, default_height: 520});
         const keys = new Gtk.EventControllerKey({propagation_phase: Gtk.PropagationPhase.CAPTURE});
         keys.connect('key-pressed', (_c, key) => {
+            if (this._entry.get_delegate()?.has_focus) {  // typing a question: the keys are for the text
+                if (key !== Gdk.KEY_Escape) return Gdk.EVENT_PROPAGATE;
+                this._window.set_focus(null);
+                return Gdk.EVENT_STOP;
+            }
+            if ([Gdk.KEY_a, Gdk.KEY_A, Gdk.KEY_Arabic_sheen].includes(key) && this._claude.visible) {
+                this._entry.grab_focus();
+                return Gdk.EVENT_STOP;
+            }
             const direction = {[Gdk.KEY_Up]: Gtk.DirectionType.UP, [Gdk.KEY_Down]: Gtk.DirectionType.DOWN,
                 [Gdk.KEY_Left]: Gtk.DirectionType.LEFT, [Gdk.KEY_Right]: Gtk.DirectionType.RIGHT}[key];
             if (key === Gdk.KEY_Escape || key === Gdk.KEY_space) this.Close();
@@ -111,11 +131,63 @@ class Preview {
         this._window.connect('close-request', () => {
             this._work++;
             this._stopMedia();
+            this._asking?.cancel();
+            this._asking = null;
             this._window = null;
             this._uri = this._file = null;
             this._cleanTmp();
             this._dbus.emit_property_changed('Visible', new GLib.Variant('b', false));
             return false;
+        });
+    }
+
+    // ---- Claude, under the file
+    _buildClaude() {
+        this._answer = new Gtk.Label({wrap: true, wrap_mode: Pango.WrapMode.WORD_CHAR, xalign: 0, css_classes: ['answer'], hexpand: true});
+        this._answerBox = new Gtk.ScrolledWindow({child: this._answer, propagate_natural_height: true, max_content_height: 240,
+            hscrollbar_policy: Gtk.PolicyType.NEVER, visible: false});
+        const row = new Gtk.Box({spacing: 8});
+        this._askButtons = [['summary', 'Summarize'], ['simple', 'Explain simply'], ['persian', 'In Persian']].map(([kind, words]) => {
+            const button = new Gtk.Button({label: words, focusable: false});
+            button.connect('clicked', () => this._ask({kind}));
+            row.append(button);
+            return button;
+        });
+        this._entry = new Gtk.Entry({placeholder_text: 'Ask Claude about it (A)', hexpand: true});
+        this._entry.connect('activate', () => {
+            const question = this._entry.text.trim();
+            if (question) this._ask({question});
+        });
+        row.append(this._entry);
+        this._claude = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, spacing: 4, css_classes: ['aiw-claude']});
+        this._claude.append(this._answerBox);
+        this._claude.append(row);
+        return this._claude;
+    }
+
+    // another file: the answer about the last one goes
+    _resetClaude(readable) {
+        this._asking?.cancel();
+        this._asking = null;
+        const conf = readSettings();
+        this._claude.visible = readable && conf.enabled === 'on' && conf.aipreview === 'on';
+        this._answerBox.visible = false;
+        this._entry.text = '';
+        for (const button of this._askButtons) button.sensitive = true;
+    }
+
+    _ask(what) {
+        this._asking?.cancel();
+        const say = text => {
+            this._answer.label = text;
+            this._answerBox.visible = true;
+        };
+        for (const button of this._askButtons) button.sensitive = false;
+        say('Reading…');
+        this._asking = ask('file', {path: this._file.get_path(), type: this._type, ...what}, (answer, error) => {
+            this._asking = null;
+            for (const button of this._askButtons) button.sensitive = true;
+            say(answer?.text ?? error);
         });
     }
 
@@ -157,6 +229,7 @@ class Preview {
         const work = ++this._work;
         this._stopMedia();
         const file = this._file;
+        this._resetClaude(false);
         let info;
         try {
             info = file.query_info('standard::*,time::modified,thumbnail::path', Gio.FileQueryInfoFlags.NONE, null);
@@ -172,12 +245,17 @@ class Preview {
         this._title.title = info.get_display_name();
         this._title.subtitle = folder ? 'Folder' : `${Gio.content_type_get_description(type)}, ${size}`;
         const path = file.get_path();
+        this._type = type;
+        // what Claude can read here: words, pictures, PDF, office files, the names in a folder
+        const words = Gio.content_type_is_a(type, 'text/plain') || TEXT_TYPES.test(type);
+        this._resetClaude(!!path && (folder || words || /^image\/(png|jpeg|gif|webp)$/.test(type) || type === 'application/pdf' ||
+            /officedocument\.(wordprocessingml\.document|presentationml\.presentation|spreadsheetml\.sheet)$|opendocument\.(text|presentation|spreadsheet)$/.test(type)));
         try {
             if (folder) this._folder(file);
             else if (/^image\//.test(type) && path) this._picture(path);
             else if (/^(video|audio)\//.test(type)) this._play(file, type);
             else if (type === 'application/pdf' && path) this._pdf(path, info, work);
-            else if (Gio.content_type_is_a(type, 'text/plain') || /(json|xml|javascript|x-shellscript|yaml|toml|x-desktop)$/.test(type)) this._text(file);
+            else if (words) this._text(file);
             else this._facts(info);
         } catch (e) {
             console.log(`preview: ${e.message}`);

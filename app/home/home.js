@@ -19,7 +19,7 @@ import Pango from 'gi://Pango';
 import {CustomizePage} from '../shell/claude@aiworkspace/customize.js';
 import {TasteSettings} from '../shell/claude@aiworkspace/settings.js';
 import {SETTINGS_FILE, readSettings, writeSettings} from '../shell/claude@aiworkspace/taste.js';
-import {THEMES, wallpaper} from '../shell/claude@aiworkspace/themes.js';
+import {THEMES, madeThemes, wallpaper} from '../shell/claude@aiworkspace/themes.js';
 
 const NAME = 'org.aiworkspace.Claude';
 const PATH = '/org/aiworkspace/Claude';
@@ -685,9 +685,10 @@ class HomeWindow {
         page.append(label('Themes', ['aiw-title']));
         page.append(label('One click changes the wallpaper, the colours and the icons together. “Your own” brings back what you had before.',
             ['aiw-small']));
+        page.append(this._makeTheme());
         const flow = new Gtk.FlowBox({selection_mode: Gtk.SelectionMode.NONE, homogeneous: true, column_spacing: 14, row_spacing: 14,
             max_children_per_line: 4, min_children_per_line: 2, valign: Gtk.Align.START});
-        const cards = {};
+        let cards = {};
         const mark = () => {
             const now = readSettings().theme;
             for (const [id, card] of Object.entries(cards)) {
@@ -695,7 +696,7 @@ class HomeWindow {
                 else card.remove_css_class('chosen');
             }
         };
-        for (const theme of THEMES) {
+        const add = theme => {
             const box = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, spacing: 6});
             const picture = theme.id === 'own'
                 ? new Gtk.Image({icon_name: 'user-home-symbolic', pixel_size: 48, height_request: 112})
@@ -711,13 +712,70 @@ class HomeWindow {
                 mark();
             });
             cards[theme.id] = card;
-            flow.append(card);
-        }
-        mark();
+            const over = new Gtk.Overlay({child: card});
+            if (theme.id.startsWith('my-')) {
+                const remove = new Gtk.Button({icon_name: 'user-trash-symbolic', tooltip_text: 'Remove this theme', halign: Gtk.Align.END,
+                    valign: Gtk.Align.START, margin_top: 16, margin_end: 16, css_classes: ['circular', 'osd']});
+                remove.connect('clicked', () => run([AIW, 'theme', 'remove', theme.id], () => this._fillThemes()));
+                over.add_overlay(remove);
+            }
+            flow.append(over);
+        };
+        this._fillThemes = () => {
+            flow.remove_all();
+            cards = {};
+            for (const theme of [THEMES[0], ...madeThemes(), ...THEMES.slice(1)]) add(theme);
+            mark();
+        };
+        this._fillThemes();
         this._themesMonitor = Gio.File.new_for_path(SETTINGS_FILE).monitor_file(Gio.FileMonitorFlags.NONE, null);
         this._themesMonitor.connect('changed', mark);
         page.append(new Gtk.ScrolledWindow({child: flow, vexpand: true, hscrollbar_policy: Gtk.PolicyType.NEVER}));
         return page;
+    }
+
+    // Claude makes a theme from a description (`aiw theme make`), and it is put on at once
+    _makeTheme() {
+        const box = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, spacing: 8});
+        const row = new Gtk.Box({spacing: 10});
+        const entry = new Gtk.Entry({placeholder_text: 'Describe a theme, and Claude makes it…', hexpand: true, css_classes: ['aiw-entry']});
+        const button = new Gtk.Button({label: 'Make it', css_classes: ['pill', 'suggested-action']});
+        const said = label('', ['aiw-small'], {visible: false});
+        const make = () => {
+            const wish = entry.text.trim();
+            if (!wish || !button.sensitive) return;
+            button.sensitive = false;
+            button.label = 'Making…';
+            const started = run([AIW, 'theme', 'make', wish], out => {
+                button.sensitive = true;
+                button.label = 'Make it';
+                said.label = out.trim().split('\n').pop() || 'That didn’t work. Try again.';
+                said.visible = true;
+                if (/^New theme:/m.test(out)) entry.text = '';
+                this._fillThemes();
+            });
+            if (!started) {
+                button.sensitive = true;
+                button.label = 'Make it';
+            }
+        };
+        entry.connect('activate', make);
+        button.connect('clicked', make);
+        row.append(entry);
+        row.append(button);
+        box.append(row);
+        const ideas = new Gtk.Box({spacing: 8});
+        for (const idea of ['Calm purple night', 'Persian garden in spring', 'Snow on the Alborz mountains', 'Neon rain in the city']) {
+            const chip = new Gtk.Button({label: idea, css_classes: ['pill', 'flat', 'aiw-small']});
+            chip.connect('clicked', () => {
+                entry.text = idea;
+                make();
+            });
+            ideas.append(chip);
+        }
+        box.append(new Gtk.ScrolledWindow({child: ideas, vscrollbar_policy: Gtk.PolicyType.NEVER}));
+        box.append(said);
+        return box;
     }
 
     // the wallpapers are big: the cards need small ones
