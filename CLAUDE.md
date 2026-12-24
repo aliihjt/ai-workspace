@@ -162,7 +162,15 @@
   the welcome tour, the lock screen, the start screen after log-in (splash.js, `splash`: only while GNOME starts, gives up by itself) and, by icons.js,
   in the system's own logo icons; Claude keeps his sparkle. On the screen always write "4lii OS", never "AI Workspace". Inside, the old name stays:
   folders, file names, the repo, the download, the marks in people's files ("AI Workspace colours", "# AI Workspace"), or updates and undo break.
-  Say it is built on Zorin OS and independent. An ISO comes later and needs a base that may be shared under our own name.
+  Say it is built on Zorin OS and independent.
+- The ISO (owner's wish, 2026-12-24; a test, only for the owner: never upload the file, the repo and its artifacts are public; before
+  sharing one, settle Ubuntu's trademark rules and where to host it): `aiw iso` = app/iso/make-iso.sh, run on the owner's PC without sudo.
+  Ubuntu 24.04 desktop's ISO + the layer casper/minimal.standard.4lii.squashfs (layers go by name; edit-iso.py renames what comes on top,
+  the live layer too, and makes it the installer's one choice). In the layer: /opt/4lii-os (app, seed = voice, Claude Code, themes, fonts),
+  the user service 4lii-first-login (before GNOME starts: links the seed into the home, then app/setup.sh with AIW_FROM_ISO=1, no internet
+  needed), the boot theme and log-in logo. Copies onto files that may be such links need `cp --remove-destination`. Updates are the usual
+  ones. Ubuntu's dock steps aside like Zorin's taskbar (TASKBARS). Test: build.yml with input iso=true (tools/iso-test.py: live system, an
+  install on a virtual disk, its first log-in; uploads pictures only).
 - The website (docs/, plain HTML; GitHub Pages from main › /docs, https://aliihjt.github.io/ai-workspace/): nothing from other servers (no
   Google fonts). Its theme picker changes the picture and the page's colours together (site.js, style.css data-theme). Pictures are
   real screenshots; take them again when the desktop's look changes. Only claims that are true in the app: README and page say the same.
@@ -171,6 +179,6 @@
   desktop test (try-it) runs by hand (workflow_dispatch). Go back to testing first when the owner says so.
 - CI can run the whole setup on ubuntu-24.04; only `main` publishes
   releases/download/linux-latest/AI-Workspace.tar.gz, which installed PCs update from daily.
-- Checks: `python3 -m unittest discover -s tests`, `shellcheck -x Setup.sh app/setup.sh app/aiw app/common.sh app/boot/boot.sh`,
+- Checks: `python3 -m unittest discover -s tests`, `shellcheck -x Setup.sh app/setup.sh app/aiw app/common.sh app/boot/boot.sh app/iso/make-iso.sh app/iso/first-login.sh`,
   `dbus-run-session -- bash tools/desktop-test.sh shots` (needs gnome-shell).
 - Earlier versions are in git history: Fedora Silverblue image (before 2026-12-04), Windows app (before 2026-12-14).
