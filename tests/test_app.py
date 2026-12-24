@@ -486,6 +486,13 @@ class DesktopTest(unittest.TestCase):
         for anchor in re.findall(r'href="#(\w+)"', page):
             self.assertIn(f'id="{anchor}"', page)
         self.assertNotRegex(page + css + js, r'src="https?:|url\(["\']?https?:|googleapis|gstatic')
+        readme = read("README.md")
+        self.assertIn("https://aliihjt.github.io/ai-workspace/", readme)
+        for link in re.findall(r'(?:src="|\]\()((?!http|#)[^")]+)', readme):
+            self.assertTrue(os.path.exists(os.path.join(ROOT, link)), link)
+        # the list of settings in the README is the one of the app
+        for title in re.findall(r"^            \['\w+', '([^']+)',", read("app", "shell", "claude@aiworkspace", "taste.js"), re.M):
+            self.assertIn(f"| {title} |", readme)
         self.assertIn(re.search(r"cd ~/Downloads.*?Setup\.sh", read("README.md"))[0], page.replace("&amp;", "&"))
 
     def test_one_place(self):
