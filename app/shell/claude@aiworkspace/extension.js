@@ -26,7 +26,10 @@ import {AppVolume, Modes, SystemMonitor} from './controls.js';
 import {accentOf, appCss, logo, macCss, onPane, shellCss} from './colours.js';
 import {isNight} from './daylight.js';
 import {dropHints, hint} from './hint.js';
+import {HotCorners} from './corners.js';
+import {convert, findFiles, findSettings, latinDigits} from './search.js';
 import {SessionRestore} from './session.js';
+import {Stage} from './stage.js';
 import {StartScreen} from './splash.js';
 import {Writer} from './writer.js';
 import {Shots} from './shots.js';
@@ -499,7 +502,7 @@ function greeting() {
 
 // "12*7+3" → 87 (digits and + - * / % ( ) only, so nothing else can run)
 function calculate(text) {
-    const q = text.replace(/×/g, '*').replace(/÷/g, '/').replace(/,/g, '').trim();
+    const q = latinDigits(text).replace(/×/g, '*').replace(/÷/g, '/').replace(/,/g, '').trim();
     if (!/^[\d\s+\-*/().%]+$/.test(q) || !/\d/.test(q) || !/[+\-*/%]/.test(q)) return null;
     try {
         const value = Function(`"use strict"; return (${q});`)();
@@ -553,7 +556,7 @@ class SmartMenu {
         this._card.add_child(top);
 
         this._entry = new St.Entry({style_class: 'aiw-smart-entry', can_focus: true,
-            hint_text: 'Search apps and files, or ask Claude…'});
+            hint_text: 'Search apps, files and settings, work something out, or ask Claude…'});
         this._entry.set_primary_icon(new St.Icon({icon_name: 'edit-find-symbolic', icon_size: 18}));
         this._entry.clutter_text.connect('text-changed', () => this._refresh());
         this._entry.clutter_text.connect('activate', () => this._activate());
@@ -635,6 +638,7 @@ class SmartMenu {
 
     close() {
         if (!this._root.visible) return;
+        this._stopFinding();
         if (this._grab) Main.popModal(this._grab);
         this._grab = null;
         this._card.ease({opacity: 0, duration: 120, mode: Clutter.AnimationMode.EASE_IN_QUAD,
@@ -755,6 +759,7 @@ class SmartMenu {
     }
 
     _clear() {
+        this._stopFinding();
         this._body.destroy_all_children();
         this._results = [];
         this._selected = -1;
@@ -844,11 +849,28 @@ class SmartMenu {
         }
     }
 
+    _fileRow(path, inside) {
+        const file = Gio.File.new_for_path(path);
+        try {
+            const info = file.query_info('standard::icon,standard::display-name', Gio.FileQueryInfoFlags.NONE, null);
+            const parent = file.get_parent()?.get_path()?.replace(GLib.get_home_dir(), '~') ?? '';
+            this._row(new St.Icon({gicon: info.get_icon(), icon_size: 24}), info.get_display_name(), inside ? `${parent} · the words are in it` : parent,
+                () => Gio.AppInfo.launch_default_for_uri(file.get_uri(), null));
+        } catch {}  // gone meanwhile
+    }
+
+    _stopFinding() {
+        if (this._wait) GLib.source_remove(this._wait);
+        this._wait = 0;
+        this._finding?.cancel();
+        this._finding = null;
+    }
+
     _search(q) {
         const ask = () => this._ext.Ask(q);
         const askRow = () => this._row(this._claudeIcon(), `Ask Claude: ${q}`, 'Claude answers or does it for you · Enter',
             ask);
-        const sum = calculate(q);
+        const sum = calculate(q) ?? convert(q);
         if (sum !== null) {
             this._row(new St.Icon({icon_name: 'accessories-calculator-symbolic', icon_size: 28}), `= ${sum}`,
                 'Press Enter to copy', () => St.Clipboard.get_default().set_text(St.ClipboardType.CLIPBOARD, sum));
@@ -865,17 +887,43 @@ class SmartMenu {
                 this._row(app.create_icon_texture(28), app.get_name(), info?.get_description() || '', () => app.activate());
             }
         }
-        const lower = q.toLowerCase();
-        const files = recentFiles(30).filter(({file}) => file.get_basename().toLowerCase().includes(lower)).slice(0, 4);
-        if (files.length) {
-            this._section('Files');
-            for (const {file} of files) {
-                const info = file.query_info('standard::icon,standard::display-name', Gio.FileQueryInfoFlags.NONE, null);
-                this._row(new St.Icon({gicon: info.get_icon(), icon_size: 24}), info.get_display_name(),
-                    file.get_parent()?.get_path()?.replace(GLib.get_home_dir(), '~') ?? '',
-                    () => Gio.AppInfo.launch_default_for_uri(file.get_uri(), null));
-            }
+        const settings = findSettings(q);
+        if (settings.length) {
+            this._section('Settings');
+            for (const {title, about, icon, open} of settings)
+                this._row(new St.Icon({icon_name: icon, icon_size: 24}), title, about, () => this._ext.openHome(...open));
         }
+        // the files you used last are there at once; the rest of the home folder follows
+        const lower = q.toLowerCase();
+        const recent = recentFiles(30).map(({file}) => file.get_path()).filter(p => p && GLib.path_get_basename(p).toLowerCase().includes(lower)).slice(0, 4);
+        const place = new St.BoxLayout({vertical: true, style_class: 'aiw-smart-body'}), at = this._results.length;
+        this._body.add_child(place);
+        const show = found => {
+            const mine = this._fileRows ?? 0, kept = this._results.splice(at), body = this._body;
+            place.destroy_all_children();
+            this._body = place;
+            if (found.length) this._section('Files');
+            for (const {path, inside} of found) this._fileRow(path, inside);
+            this._body = body;
+            this._fileRows = this._results.length - at;
+            this._results.push(...kept.slice(mine));
+            if (this._selected >= at) this._select(Math.min(this._selected, this._results.length - 1));
+        };
+        this._fileRows = 0;
+        show(recent.map(path => ({path, inside: false})));
+        if (q.length > 1) {
+            this._wait = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 220, () => {
+                this._wait = 0;
+                this._finding = findFiles(q, found => {
+                    this._finding = null;
+                    show([...recent.map(path => ({path, inside: false})), ...found.filter(({path}) => !recent.includes(path))].slice(0, 8));
+                });
+                return GLib.SOURCE_REMOVE;
+            });
+        }
+        this._section('Web');
+        this._row(new St.Icon({icon_name: 'web-browser-symbolic', icon_size: 24}), `Search the web: ${q}`, 'DuckDuckGo, in your browser',
+            () => Gio.AppInfo.launch_default_for_uri(`https://duckduckgo.com/?q=${encodeURIComponent(q)}`, null));
         if (!question) {
             this._section('Claude');
             askRow();
@@ -1089,6 +1137,8 @@ const PARTS = [
     ['restore', ext => new SessionRestore(ext)],
     ['floating', ext => new FloatingButtons(ext)],
     ['modes', ext => new Modes(ext)],
+    ['corners', ext => new HotCorners(ext)],
+    ['stage', ext => new Stage(ext)],
 ];
 const THEME_DIR = GLib.build_filenamev([DATA, 'theme']);
 const THEME_PREVIOUS = GLib.build_filenamev([THEME_DIR, 'previous']);  // SCHEMA KEY VALUE lines, also read by `aiw undo`
@@ -1960,6 +2010,8 @@ export default class ClaudeExtension extends Extension {
             screenshot: () => Main.screenshotUI.open(),
             dictate: () => this.toggleDictation(),
             snap: () => this._part_snap?.pick(),
+            note: () => this._part_widgets?.newNote(),
+            stage: () => this.setSetting('stage', this.conf.stage === 'on' ? 'off' : 'on'),
             arrange: () => this._part_snap?.arrange(),
             weather: () => this._part_center?.refreshWeather(),
         };
@@ -2317,6 +2369,7 @@ export default class ClaudeExtension extends Extension {
             this._syncLook();
         }
         if (PARTS.some(([part]) => part === key)) this._syncPart(key);
+        if (/^corner../.test(key)) this._part_corners?.sync();
         if (['enabled', 'notifications'].includes(key) || key.startsWith('ai')) this._syncAI();
         if (key === 'preview') this._syncPreview();
         if (key === 'macdock') this._syncDock();

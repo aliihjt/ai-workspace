@@ -16,13 +16,17 @@ export const DEFAULTS = {
     center: 'on', snap: 'on', switcher: 'on', osd: 'on', lock: 'on', preview: 'on', theme: 'own',
     shots: 'on', appvolume: 'on', sysmon: 'on', modes: 'on', autodark: 'off',
     widgets: 'on', langpill: 'on', emoji: 'on', restore: 'on', floating: 'on', splash: 'on',
+    corners: 'on', cornertl: 'windows', cornertr: 'none', cornerbl: 'none', cornerbr: 'desktop', stage: 'off',
     aiwriting: 'on', aishots: 'on', aisystem: 'on', aimodes: 'on', ainote: 'on', airestore: 'on',
     aibuttons: 'on', aicenter: 'on', aiwindows: 'on', aipreview: 'on', ailock: 'on',
     holdtime: 'normal', voice: 'auto', answers: 'short', iconshape: 'rounded', hearing: 'accurate', hearlang: 'auto',
     access: 'smart', wakeword: 'hey', wakesense: 'normal',
 };
 
+const CORNER = [['none', 'Nothing'], ['windows', 'All windows'], ['desktop', 'Show the desktop'], ['menu', 'The menu'], ['claude', 'Claude'], ['lock', 'Lock the screen']];
+
 export const CHOICES = {
+    cornertl: CORNER, cornertr: CORNER, cornerbl: CORNER, cornerbr: CORNER,
     holdtime: [['short', 'Short'], ['normal', 'Normal'], ['long', 'Long']],
     voice: [['auto', 'Automatic'], ['fa', 'Persian'], ['en', 'English']],
     iconshape: [['rounded', 'Rounded'], ['circle', 'Circle']],
@@ -105,7 +109,7 @@ export const PAGES = [
     {id: 'desktop', title: 'Desktop', about: 'Notifications, windows, typing, lock screen', icon: 'video-display-symbolic', weather: true, groups: [
         {title: 'Notifications and widgets', rows: [
             ['center', 'Widgets and grouped notifications', 'Click the clock: weather, battery, the Persian date, and notifications by app'],
-            ['widgets', 'Widgets on the desktop', 'Behind the windows: the time and both dates, the weather, a note and a timer. Drag the clock to move them.'],
+            ['widgets', 'Widgets on the desktop', 'Behind the windows: the time and both dates, the weather, notes and a timer. Drag the clock to move them; each new note has its own place.'],
             ['osd', 'Volume and brightness', 'Small pop-ups above the dock, with the percentage. You can also ask Claude: “volume 40”.'],
             ['lock', 'Lock screen', 'A clear wallpaper, a big clock, the weather, the battery and the sign of 4lii OS'],
         ]},
@@ -122,10 +126,18 @@ export const PAGES = [
         {title: 'Windows and files', rows: [
             ['snap', 'Window layouts', 'Move a window and buttons for its place appear; or drag it to the top. When Zorin’s own tiling is on, it does the dragging.'],
             ['switcher', 'Alt+Tab with pictures', 'See the windows themselves. W closes the chosen one.'],
+            ['stage', 'Stage Manager', 'The window you use in the middle, the others as small pictures at the left. Click one to change places.'],
             ['preview', 'Quick preview', 'Press Space on a file in Files to see it without opening it'],
             ['restore', 'Carry on after a restart', 'The apps that were open come back, each window in its place. Pages and documents depend on the app.'],
             ['shots', 'After a screenshot', 'A small picture in the corner: draw on it, hide a part, cut it, show the file or delete it'],
             ['clipboard', 'Clipboard history', 'The last 30 things you copied, one click to paste. Forgotten when you lock or log out.'],
+        ]},
+        {title: 'Hot corners', rows: [
+            ['corners', 'Hot corners', 'Rest the pointer in a corner of the screen for a moment. Not in full-screen apps.'],
+            ['cornertl', 'Top left', 'What it does'],
+            ['cornertr', 'Top right', 'What it does'],
+            ['cornerbl', 'Bottom left', 'What it does'],
+            ['cornerbr', 'Bottom right', 'What it does; show the desktop: the second time, the windows come back'],
         ]},
         {title: 'Dock, bar and menu', rows: [
             ['macdock', 'Dock at the bottom', 'Right-click an app in the dock to keep it there or remove it. Zorin’s taskbar steps aside while it’s on.'],

@@ -63,15 +63,15 @@ It updates itself every day; Settings › **Updates** shows what is new and can 
 <img src="docs/img/control.webp" width="260" align="right" alt="The Control Center with the System tile open: processor, memory, internet speed and the heaviest apps">
 
 - **Themes:** one click changes the wallpaper, icons, apps and one colour for everything. Or describe one and Claude makes it.
-- **Dock, top bar and smart menu:** one search for apps, files, sums and questions.
+- **Dock, top bar and smart menu:** one search for apps, all your files, settings, sums, units and questions.
 - **Control Center:** the volume of each app, what your PC is busy with, and modes for Work, Movie, Game and Sleep.
 - **Notification center:** the weather, the battery, the Persian date, and notifications grouped by app.
 - **Buttons where you need them:** emoji and voice typing beside the cursor, Copy and Ask Claude beside selected text.
-- **Windows:** layouts in halves, thirds and quarters, and Alt+Tab with live pictures.
+- **Windows:** layouts in halves, thirds and quarters, Alt+Tab with live pictures, Stage Manager and hot corners.
 - **Quick preview:** press Space on a file to see it.
 - **Screenshots:** draw, cut or hide a part right away.
 - **Clipboard history:** the last 30 things you copied.
-- **Desktop widgets:** the time, the weather, a note and a timer.
+- **Desktop widgets:** the time, the weather, a timer, and as many as a dozen notes.
 - **Carry on after a restart:** your open apps come back in their places.
 
 <br clear="right">
@@ -172,7 +172,7 @@ Open **Settings › 4lii's Taste**. Start with **Simple**, **Balanced** or **Eve
 | Setting | What it does |
 |---|---|
 | Widgets and grouped notifications | Click the clock: weather, battery, the Persian date, and notifications by app |
-| Widgets on the desktop | Behind the windows: the time and both dates, the weather, a note and a timer. Drag the clock to move them. |
+| Widgets on the desktop | Behind the windows: the time and both dates, the weather, notes and a timer. Drag the clock to move them; each new note has its own place. |
 | Volume and brightness | Small pop-ups above the dock, with the percentage. You can also ask Claude: “volume 40”. |
 | Lock screen | A clear wallpaper, a big clock, the weather, the battery and the sign of 4lii OS |
 | Floating buttons | They come where you need them, in any app: emoji, voice and clipboard while you type, copy and Ask Claude on selected text, places after you move a window. |
@@ -183,10 +183,16 @@ Open **Settings › 4lii's Taste**. Start with **Simple**, **Balanced** or **Eve
 | System | Processor, memory, heat and internet speed, and a button to close a heavy app. It looks only while the menu is open. |
 | Window layouts | Move a window and buttons for its place appear; or drag it to the top. When Zorin’s own tiling is on, it does the dragging. |
 | Alt+Tab with pictures | See the windows themselves. W closes the chosen one. |
+| Stage Manager | The window you use in the middle, the others as small pictures at the left. Click one to change places. |
 | Quick preview | Press Space on a file in Files to see it without opening it |
 | Carry on after a restart | The apps that were open come back, each window in its place. Pages and documents depend on the app. |
 | After a screenshot | A small picture in the corner: draw on it, hide a part, cut it, show the file or delete it |
 | Clipboard history | The last 30 things you copied, one click to paste. Forgotten when you lock or log out. |
+| Hot corners | Rest the pointer in a corner of the screen for a moment. Not in full-screen apps. |
+| Top left | What it does |
+| Top right | What it does |
+| Bottom left | What it does |
+| Bottom right | What it does; show the desktop: the second time, the windows come back |
 | Dock at the bottom | Right-click an app in the dock to keep it there or remove it. Zorin’s taskbar steps aside while it’s on. |
 | Top bar like macOS | The 4lii menu and the name of the app you are using, at the top left |
 | Smart menu | Tap the Windows key. Off: the tap opens Zorin’s menu |
