@@ -426,3 +426,24 @@
 .aiw-dock-tool:hover, .aiw-dock-tool:focus { background-color: rgba(255, 255, 255, 0.26); }
 .aiw-dock.aiw-light .aiw-dock-tool { color: rgba(0, 0, 0, 0.75); background-color: rgba(0, 0, 0, 0.07); }
 .aiw-dock.aiw-light .aiw-dock-tool:hover, .aiw-dock.aiw-light .aiw-dock-tool:focus { background-color: rgba(0, 0, 0, 0.15); }
+
+/* ---- the Control Center: volume of each app, System */
+.aiw-app-name { font-size: 10pt; padding: 0 6px 2px; }
+.aiw-app-mute { border-radius: 999px; padding: 6px; }
+.aiw-app-mute:hover, .aiw-app-mute:focus { background-color: rgba(128, 128, 128, 0.25); }
+.aiw-fact { spacing: 6px; }
+.aiw-bar { height: 6px; border-radius: 3px; background-color: rgba(128, 128, 128, 0.28); }
+.aiw-bar-fill { height: 6px; border-radius: 3px; background-color: #4a9dff; }
+.aiw-app-uses { font-size: 9.5pt; padding: 0 8px; }
+.aiw-app-close { font-size: 9.5pt; border-radius: 999px; padding: 4px 12px; background-color: rgba(128, 128, 128, 0.22); }
+.aiw-app-close:hover, .aiw-app-close:focus { background-color: rgba(128, 128, 128, 0.42); }
+
+/* ---- after a screenshot */
+.aiw-shot { padding: 10px; spacing: 8px; border-radius: 20px; background-color: rgba(30, 30, 36, 0.94); border: 1px solid rgba(255, 255, 255, 0.16); }
+.aiw-shot.aiw-light { background-color: rgba(246, 246, 250, 0.96); border-color: rgba(0, 0, 0, 0.1); }
+.aiw-shot-picture { border-radius: 12px; background-size: contain; background-color: rgba(128, 128, 128, 0.16); }
+.aiw-shot-row { spacing: 8px; }
+.aiw-shot-button { width: 34px; height: 34px; padding: 0; border-radius: 17px; color: #f3f3f5; background-color: rgba(255, 255, 255, 0.12); }
+.aiw-shot-button:hover, .aiw-shot-button:focus { background-color: rgba(255, 255, 255, 0.26); }
+.aiw-shot.aiw-light .aiw-shot-button { color: rgba(0, 0, 0, 0.75); background-color: rgba(0, 0, 0, 0.07); }
+.aiw-shot.aiw-light .aiw-shot-button:hover, .aiw-shot.aiw-light .aiw-shot-button:focus { background-color: rgba(0, 0, 0, 0.15); }

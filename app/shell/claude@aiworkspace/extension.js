@@ -22,7 +22,10 @@ import {Extension, InjectionManager} from 'resource:///org/gnome/shell/extension
 
 import {CHOICES, PRESETS, readSettings, validValue, writeSettings} from './taste.js';
 import {MacDock} from './dock.js';
+import {AppVolume, Modes, SystemMonitor} from './controls.js';
+import {isNight} from './daylight.js';
 import {dropHints, hint} from './hint.js';
+import {Shots} from './shots.js';
 import {LINE_FILE, LINE_NEW_S, ask, lockLine} from './ai.js';
 import {AreaPicker, ClipboardHistory, ControlCenter, forgetKeyboard, pictureOf} from './extras.js';
 import {Dictation} from './dictation.js';
@@ -1172,10 +1175,15 @@ const PARTS = [
     ['osd', ext => new OsdStyle(ext)],
     ['snap', ext => new Snap(ext)],
     ['switcher', ext => new Switcher(ext)],
+    ['shots', ext => new Shots(ext)],
+    ['appvolume', () => new AppVolume()],
+    ['sysmon', () => new SystemMonitor()],
+    ['modes', ext => new Modes(ext)],
 ];
 const THEME_DIR = GLib.build_filenamev([DATA, 'theme']);
 const THEME_PREVIOUS = GLib.build_filenamev([THEME_DIR, 'previous']);  // SCHEMA KEY VALUE lines, also read by `aiw undo`
 const THEME_APPLIED = GLib.build_filenamev([THEME_DIR, 'applied']);
+const DAYLIGHT_DIR = GLib.build_filenamev([DATA, 'daylight']);  // light by day, dark by night: previous (KEY=VALUE), now
 const BACKGROUND = 'org.gnome.desktop.background', INTERFACE = 'org.gnome.desktop.interface';
 // Space in Files asks this D-Bus name for a preview; a service file of the user goes before the system's
 const PREVIEW_SERVICE = GLib.build_filenamev([GLib.get_user_data_dir(), 'dbus-1', 'services',
@@ -1267,8 +1275,7 @@ export default class ClaudeExtension extends Extension {
         this._syncSearch();
         this._syncFilesScript();
         this._loadHistory();
-        this._syncMacLook();
-        this._syncTheme();
+        this._syncLook();
         for (const [key] of PARTS) this._syncPart(key);
         this._syncPreview();
         this._syncDock();
@@ -1495,6 +1502,7 @@ export default class ClaudeExtension extends Extension {
 
     // how fast the one light moves, in rounds a second
     _lightSpeed() {
+        if (this._part_modes?.calm) return 0;  // a movie or a game: nothing else moves
         const motion = this.conf.rainbowmotion, busy = this.isBusy();
         if (motion === 'active') return busy ? 0.15 : 0;
         return (motion === 'lively' ? 0.2 : 0.0625) * (busy ? 2.5 : 1);
@@ -1830,9 +1838,85 @@ export default class ClaudeExtension extends Extension {
         }
     }
 
+    // ---- light by day, dark by night (daylight.js), with any theme and with the Mac look (which is dark: it is the night)
+    _wantedTheme() {
+        const theme = findTheme(this.conf.theme);
+        return this.conf.autodark === 'on' ? {...theme, scheme: this._night ? 'dark' : 'light'} : theme;
+    }
+
+    _syncLook() {
+        const on = this.conf.autodark === 'on';
+        this._night = on && isNight();
+        if (!on) this._stopDaylight();  // first: what the Mac look or the theme remembers is the person's own look again
+        this._syncMacLook();
+        this._syncTheme();
+        if (on) this._shade();
+        if (on && !this._dayTimer) {
+            this._dayTimer = GLib.timeout_add_seconds(GLib.PRIORITY_LOW, 60, () => {
+                if (isNight() !== this._night) this._syncLook();
+                return GLib.SOURCE_CONTINUE;
+            });
+        } else if (!on && this._dayTimer) {
+            GLib.source_remove(this._dayTimer);
+            this._dayTimer = 0;
+        }
+    }
+
+    // "Your own" look: the same colours, light or dark. Once per sunrise and sunset, so a change by hand stays.
+    _shade() {
+        const now = GLib.build_filenamev([DAYLIGHT_DIR, 'now']), previous = GLib.build_filenamev([DAYLIGHT_DIR, 'previous']);
+        const shade = `${this._night ? 'Dark' : 'Light'} ${this.conf.theme}`;
+        if (this.conf.theme !== 'own') {
+            if (GLib.file_test(now, GLib.FileTest.EXISTS)) GLib.unlink(now);
+            return;
+        }
+        const iface = this._interface;
+        if (GLib.file_test(MAC_PREVIOUS, GLib.FileTest.EXISTS)) return;  // the Mac look is on: it is dark already
+        const read = path => (GLib.file_test(path, GLib.FileTest.EXISTS) ? new TextDecoder().decode(GLib.file_get_contents(path)[1]) : '');
+        if (read(now) === shade) return;
+        try {
+            GLib.mkdir_with_parents(DAYLIGHT_DIR, 0o755);
+            if (!read(previous))
+                GLib.file_set_contents(previous, ['gtk-theme', 'color-scheme'].map(k => `${k}=${iface.get_string(k)}\n`).join(''));
+            const gtk = iface.get_string('gtk-theme').replace(/-(Dark|Light)$/, `-${this._night ? 'Dark' : 'Light'}`);
+            if (installed('themes', [gtk])) iface.set_string('gtk-theme', gtk);
+            iface.set_string('color-scheme', this._night ? 'prefer-dark' : 'prefer-light');
+            GLib.file_set_contents(now, shade);
+        } catch (e) {
+            console.error(`AI Workspace: light and dark: ${e.message}`);
+        }
+    }
+
+    // turned off: the person's own light or dark again, also where the Mac look or a theme remembers it
+    _stopDaylight() {
+        const previous = GLib.build_filenamev([DAYLIGHT_DIR, 'previous']), now = GLib.build_filenamev([DAYLIGHT_DIR, 'now']);
+        try {
+            if (GLib.file_test(previous, GLib.FileTest.EXISTS)) {
+                const values = new TextDecoder().decode(GLib.file_get_contents(previous)[1]).split('\n').filter(Boolean)
+                    .map(line => [line.slice(0, line.indexOf('=')), line.slice(line.indexOf('=') + 1)]);
+                const kept = [[MAC_PREVIOUS, (k, v) => [new RegExp(`^${k}=.*$`, 'm'), `${k}=${v}`]],
+                    [THEME_PREVIOUS, (k, v) => [new RegExp(`^${INTERFACE} ${k} .*$`, 'm'), `${INTERFACE} ${k} ${GLib.Variant.new_string(v).print(false)}`]]]
+                    .filter(([path]) => GLib.file_test(path, GLib.FileTest.EXISTS));
+                for (const [path, line] of kept) {
+                    let text = new TextDecoder().decode(GLib.file_get_contents(path)[1]);
+                    for (const [key, value] of values) {
+                        const [find, put] = line(key, value);
+                        text = text.replace(find, () => put);
+                    }
+                    GLib.file_set_contents(path, text);
+                }
+                if (!kept.length) for (const [key, value] of values) this._interface.set_string(key, value);
+                GLib.unlink(previous);
+            }
+            if (GLib.file_test(now, GLib.FileTest.EXISTS)) GLib.unlink(now);
+        } catch (e) {
+            console.error(`AI Workspace: light and dark: ${e.message}`);
+        }
+    }
+
     // ---- themes: wallpaper, light or dark, colours and icons in one click (themes.js)
     _syncTheme() {
-        const theme = findTheme(this.conf.theme);
+        const theme = this._wantedTheme();
         const palette = theme.colors ? theme.colors.map(rgbOf) : null;
         const changed = JSON.stringify(palette) !== JSON.stringify(PALETTE);
         PALETTE = palette;
@@ -1871,7 +1955,7 @@ export default class ClaudeExtension extends Extension {
             return;
         }
         // once per theme, so a wallpaper picked later in Settings stays
-        const stamp = `${theme.id} ${mac ? 'mac' : 'zorin'}`;
+        const stamp = `${theme.id} ${mac ? 'mac' : 'zorin'} ${theme.scheme}`;
         const applied = read(THEME_APPLIED);
         if (applied === stamp) return;
         GLib.mkdir_with_parents(THEME_DIR, 0o755);
@@ -1928,12 +2012,14 @@ export default class ClaudeExtension extends Extension {
             missed: () => this.whatDidIMiss(),
             area: () => this.askAboutArea(),
             clipboard: () => this.showClipboard(),
+            screenshot: () => Main.screenshotUI.open(),
             dictate: () => this.toggleDictation(),
             snap: () => this._part_snap?.pick(),
             arrange: () => this._part_snap?.arrange(),
             weather: () => this._part_center?.refreshWeather(),
         };
-        actions[name]?.();
+        if (name.startsWith('mode-')) this._part_modes?.set(name.slice(5));
+        else actions[name]?.();
     }
 
     Flags() {
@@ -2135,7 +2221,7 @@ export default class ClaudeExtension extends Extension {
     _syncMacLook() {
         const iface = this._interface;
         const theme = userDir('themes', MAC_THEME);
-        const want = this.conf.maclook === 'on' && !!theme && findTheme(this.conf.theme).scheme !== 'light';  // it is dark
+        const want = this.conf.maclook === 'on' && !!theme && this._wantedTheme().scheme !== 'light';  // it is dark
         try {
             const saved = GLib.file_test(MAC_PREVIOUS, GLib.FileTest.EXISTS);
             if (want) {
@@ -2273,9 +2359,8 @@ export default class ClaudeExtension extends Extension {
         if (key === 'notifications') this._saveNotifications();
         if (key === 'dictation' || key === 'enabled') this._syncDictation();
         if (key === 'maccc' || key === 'enabled') this._syncControlCenter();
-        if (key === 'maclook' || key === 'theme') {
-            this._syncMacLook();
-            this._syncTheme();
+        if (['maclook', 'theme', 'autodark'].includes(key)) {
+            this._syncLook();
         }
         if (PARTS.some(([part]) => part === key)) this._syncPart(key);
         if (['enabled', 'notifications', 'aicenter', 'aiwindows', 'ailock'].includes(key)) this._syncAI();
@@ -2391,7 +2476,7 @@ export default class ClaudeExtension extends Extension {
         if (this._bannersId) this._notifySettings.disconnect(this._bannersId);
         this._bannersId = 0;
         this._notifySettings = null;
-        for (const id of ['_lineTimer', '_windowTimer']) {
+        for (const id of ['_lineTimer', '_windowTimer', '_dayTimer']) {
             if (this[id]) GLib.source_remove(this[id]);
             this[id] = 0;
         }

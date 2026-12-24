@@ -14,6 +14,7 @@ export const DEFAULTS = {
     rainbowmenus: 'on', rainbowwork: 'on', rainbowaccent: 'on', rainbowapps: 'on', macbar: 'on', smartmenu: 'on',
     maclook: 'on', macdock: 'on', maccc: 'on', clipboard: 'on', dictation: 'on', live: 'on', notifications: 'on',
     center: 'on', snap: 'on', switcher: 'on', osd: 'on', lock: 'on', preview: 'on', theme: 'own',
+    shots: 'on', appvolume: 'on', sysmon: 'on', modes: 'on', autodark: 'off',
     aibuttons: 'on', aicenter: 'on', aiwindows: 'on', aipreview: 'on', ailock: 'on',
     holdtime: 'normal', voice: 'auto', answers: 'short', hearing: 'accurate', hearlang: 'auto', rainbowmotion: 'gentle',
     access: 'smart', wakeword: 'hey', wakesense: 'normal',
@@ -99,10 +100,16 @@ export const PAGES = [
             ['osd', 'Volume and brightness', 'Small pop-ups above the dock, with the percentage. You can also ask Claude: “volume 40”.'],
             ['lock', 'Lock screen', 'A clear wallpaper, a big clock, the weather and the battery'],
         ]},
+        {title: 'Control Center', rows: [
+            ['modes', 'Modes', 'Work, Movie, Game and Sleep: notifications, sound, light and power together. Everything goes back afterwards.'],
+            ['appvolume', 'Volume of each app', 'The arrow next to the volume slider, while something plays'],
+            ['sysmon', 'System', 'Processor, memory, heat and internet speed, and a button to close a heavy app. It looks only while the menu is open.'],
+        ]},
         {title: 'Windows and files', rows: [
             ['snap', 'Window layouts', 'Windows+Z, or drag a window to the top, and pick its place. When Zorin’s own tiling is on, it does the dragging.'],
             ['switcher', 'Alt+Tab with pictures', 'See the windows themselves. W closes the chosen one.'],
             ['preview', 'Quick preview', 'Press Space on a file in Files to see it without opening it'],
+            ['shots', 'After a screenshot', 'A small picture in the corner: draw on it, hide a part, cut it, show the file or delete it'],
             ['clipboard', 'Clipboard history', 'Windows+V: the last 30 things you copied. Forgotten when you lock or log out.'],
         ]},
         {title: 'Dock, bar and menu', rows: [
@@ -114,6 +121,7 @@ export const PAGES = [
     {id: 'look', title: 'Look', about: 'Themes, Mac style, the rainbow', icon: 'applications-graphics-symbolic', color: 'orange', groups: [
         {title: 'Style', rows: [
             ['theme', 'Theme', 'Wallpaper, colours and icons together. See them on the Themes page.'],
+            ['autodark', 'Light by day, dark by night', 'Changes at sunrise and sunset of your city. The Mac look, which is dark, is then for the night.'],
             ['maclook', 'Mac look', 'A dark macOS-style look for apps, and the Mac cursor'],
         ]},
         {title: 'Moving colours', rows: [

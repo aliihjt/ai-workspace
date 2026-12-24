@@ -18,6 +18,11 @@
   **Tools** (part of the screen, clipboard, voice typing, reminders), **PC Health**, **4lii's Taste** (all settings) and your **Claude account** (opens the official Claude app for Linux when it's installed, or claude.ai).
 - 🔔 **Notification center**: click the clock for the weather, the battery, the Persian date, and your notifications
   grouped by app ("2 more", **Clear group**). Set the city in 4lii's Taste › Desktop › **Weather**.
+- 📸 **After a screenshot**, a small picture waits in the corner: draw arrows and boxes, write, hide a part, cut, copy or delete it.
+- 🎛️ **More in the Control Center** (top right): the volume of **each app**, **System** (processor, memory, heat, internet
+  speed, and a button to close a heavy app) and **modes**: Work, Movie, Game and Sleep change notifications, sound, light and
+  power together, and everything goes back afterwards.
+- 🌗 **Light by day, dark by night**: follows the sunrise and sunset of your city (off at first: 4lii's Taste › Look).
 - 🔘 **Buttons, not shortcuts**: Claude's buttons are always in the dock: arrange windows, ask about the screen, voice typing,
   clipboard, brief me. Rest the pointer on a button and it says what it does.
 - 🧠 **Claude inside every part of the desktop** (each has its own switch in 4lii's Taste › Claude › *Inside the desktop*):

@@ -196,6 +196,19 @@ case "$cmd" in
             *) echo 'Usage: aiw theme make "how it looks" | list | remove ID'; exit 1 ;;
         esac
         ;;
+    mode)
+        # aiw mode work|movie|game|sleep|off   (the modes of the Control Center)
+        [[ ${1:-} =~ ^(work|movie|game|sleep|off)$ ]] || { echo 'Usage: aiw mode work|movie|game|sleep|off'; exit 1; }
+        gdbus call --session --dest org.aiworkspace.Claude --object-path /org/aiworkspace/Claude \
+            --method org.aiworkspace.Claude.Action "mode-$1" >/dev/null 2>&1 ||
+            { echo 'The desktop is not running it yet. Log out and in again.' >&2; exit 1; }
+        echo "Mode: $1"
+        ;;
+    shot)
+        # draw on a picture: arrow, box, text, hide a part, cut.  aiw shot PICTURE
+        [ -f "${1:-}" ] || { echo 'Usage: aiw shot PICTURE'; exit 1; }
+        exec gjs -m "$APP/shots/editor.js" "$(realpath "$1")"
+        ;;
     arrange)
         # aiw arrange "browser left, files right"   |   aiw arrange (Claude decides)   |   aiw arrange undo
         gdbus call --session --dest org.aiworkspace.Claude --object-path /org/aiworkspace/Claude \
@@ -274,13 +287,13 @@ case "$cmd" in
         key="${1:-}"
         value="${2:-}"
         usage="Usage: aiw set KEY VALUE   (the same settings as the 4lii's Taste window)
-  enabled|hold|wake|autolisten|speak|screen|glow|selection|memory|bridge|aiindicator|files|history|search|rainbowmenus|rainbowwork|rainbowaccent|rainbowapps|macbar|smartmenu|maclook|macdock|maccc|clipboard|dictation|live|notifications|center|snap|switcher|preview|osd|lock|aibuttons|aicenter|aiwindows|aipreview|ailock  on|off
+  enabled|hold|wake|autolisten|speak|screen|glow|selection|memory|bridge|aiindicator|files|history|search|rainbowmenus|rainbowwork|rainbowaccent|rainbowapps|macbar|smartmenu|maclook|macdock|maccc|clipboard|dictation|live|notifications|center|snap|switcher|preview|osd|lock|shots|appvolume|sysmon|modes|autodark|aibuttons|aicenter|aiwindows|aipreview|ailock  on|off
   theme  own|aurora|ocean|sunset|rain|rose|forest|day, or one Claude made (aiw theme list)
   rainbowmotion  gentle|lively|active   access  smart|ask|full (Claude's freedom)
   holdtime  short|normal|long   voice|hearlang  auto|fa|en   hearing  accurate|fast   answers  short|detailed
   wakeword  hey|claude|computer|jarvis   wakesense  easy|normal|strict"
         case "$key" in
-            enabled | hold | wake | autolisten | speak | screen | glow | selection | memory | bridge | aiindicator | files | history | search | rainbowmenus | rainbowwork | rainbowaccent | rainbowapps | macbar | smartmenu | maclook | macdock | maccc | clipboard | dictation | live | notifications | center | snap | switcher | preview | osd | lock | aibuttons | aicenter | aiwindows | aipreview | ailock)
+            enabled | hold | wake | autolisten | speak | screen | glow | selection | memory | bridge | aiindicator | files | history | search | rainbowmenus | rainbowwork | rainbowaccent | rainbowapps | macbar | smartmenu | maclook | macdock | maccc | clipboard | dictation | live | notifications | center | snap | switcher | preview | osd | lock | shots | appvolume | sysmon | modes | autodark | aibuttons | aicenter | aiwindows | aipreview | ailock)
                 [[ $value =~ ^(on|off)$ ]] ;;
             holdtime) [[ $value =~ ^(short|normal|long)$ ]] ;;
             voice | hearlang) [[ $value =~ ^(auto|fa|en)$ ]] ;;
@@ -315,6 +328,8 @@ case "$cmd" in
         rm -f "${XDG_DATA_HOME:-$HOME/.local/share}/nautilus/scripts/Ask Claude"
         remove_mac_look  # the look from before and Zorin's taskbar come back
         remove_theme     # and the wallpaper
+        remove_daylight  # and your own light or dark
+        remove_mode
         rm -f "${XDG_DATA_HOME:-$HOME/.local/share}/dbus-1/services/org.gnome.NautilusPreviewer.service"
         restore_shortcuts
         for v in gtk-3.0 gtk-4.0; do  # the rainbow in apps
@@ -354,6 +369,7 @@ aiw wake-test   check that "Hey Claude" works: shows the microphone level and wh
 aiw tweak list  the changes Claude made in "Customize your OS how you want"; aiw tweak undo ID|all  undoes them
 aiw missed      "What did I miss?": Claude sums up the notifications waiting for you
 aiw health      a quick check of this PC: memory, disk, heat, the NVIDIA driver (only looks, changes nothing)
+aiw mode work|movie|game|sleep|off   many things at once, and back again      aiw shot PICTURE   draw on a picture
 aiw set KEY VALUE   change a 4lii's Taste setting (aiw set with nothing after it lists them)
 aiw remind --in 10m "text"  |  --at "17:30" "text"  |  --cancel ID      aiw reminders   list them
 aiw undo        remove AI Workspace from this PC (keeps your AI folder)

@@ -100,6 +100,13 @@
   themes made by Claude (`aiw theme make|list|remove`, app/theme/make.js paints with Cairo, kept in $DATA/themes as
   my-*.json + .png), D-Bus Arrange/Level = `aiw arrange`, `aiw level` (pop-up with a sparkle: osd.byClaude).
   canAI(key) is the one gate. New AI in a part: a click or a question starts it, never by itself.
+- OS options before AI (owner's wish, 2026-12-24: "what an OS needs first, then Claude"): each works with Claude off, is a
+  setting (PARTS) and sits in GNOME's own places. First half: controls.js = `appvolume` (a section in the volume slider's
+  own menu), `sysmon` (tile; app/system/live.py streams JSON only while the Control Center is open; Close = request_quit,
+  then Force close), `modes` (tile + modes.js; the values before in $DATA/mode.json, kept over lock and log-out, `aiw mode`);
+  shots.js (`shots`, replaces GNOME's screenshot notification) + app/shots/editor.js (`aiw shot`); daylight.js (`autodark`,
+  off by default: sun height from the weather's coordinates; _wantedTheme gives the theme its light or dark, _shade does
+  "Your own" look, before-values in $DATA/daylight; the dark Mac look is then the night).
 - 4lii's Taste (owner's wish: redesigned): a front page (search, Claude switch, mode cards, categories) and a page per
   category (PAGES in taste.js: claude, voice, privacy, desktop, look); each setting is in exactly one category.
 - One light (owner's report: glows out of sync): `Light` in extension.js is the only moving colour in the shell: one
