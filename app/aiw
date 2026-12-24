@@ -204,6 +204,10 @@ case "$cmd" in
             { echo 'The desktop is not running it yet. Log out and in again.' >&2; exit 1; }
         echo "Mode: $1"
         ;;
+    storage)
+        # what fills the disk, and clearing what is safe to clear (AI Home › This PC › Storage)
+        exec python3 "$APP/system/storage.py" "$@"
+        ;;
     shot)
         # draw on a picture: arrow, box, text, hide a part, cut.  aiw shot PICTURE
         [ -f "${1:-}" ] || { echo 'Usage: aiw shot PICTURE'; exit 1; }
@@ -287,13 +291,13 @@ case "$cmd" in
         key="${1:-}"
         value="${2:-}"
         usage="Usage: aiw set KEY VALUE   (the same settings as the 4lii's Taste window)
-  enabled|hold|wake|autolisten|speak|screen|glow|selection|memory|bridge|aiindicator|files|history|search|rainbowmenus|rainbowwork|rainbowaccent|rainbowapps|macbar|smartmenu|maclook|macdock|maccc|clipboard|dictation|live|notifications|center|snap|switcher|preview|osd|lock|shots|appvolume|sysmon|modes|autodark|aibuttons|aicenter|aiwindows|aipreview|ailock  on|off
+  enabled|hold|wake|autolisten|speak|screen|glow|selection|memory|bridge|aiindicator|files|history|search|rainbowmenus|rainbowwork|rainbowaccent|rainbowapps|macbar|smartmenu|maclook|macdock|maccc|clipboard|dictation|live|notifications|center|snap|switcher|preview|osd|lock|shots|appvolume|sysmon|modes|autodark|widgets|langpill|emoji|restore|aibuttons|aicenter|aiwindows|aipreview|ailock  on|off
   theme  own|aurora|ocean|sunset|rain|rose|forest|day, or one Claude made (aiw theme list)
   rainbowmotion  gentle|lively|active   access  smart|ask|full (Claude's freedom)
   holdtime  short|normal|long   voice|hearlang  auto|fa|en   hearing  accurate|fast   answers  short|detailed
   wakeword  hey|claude|computer|jarvis   wakesense  easy|normal|strict"
         case "$key" in
-            enabled | hold | wake | autolisten | speak | screen | glow | selection | memory | bridge | aiindicator | files | history | search | rainbowmenus | rainbowwork | rainbowaccent | rainbowapps | macbar | smartmenu | maclook | macdock | maccc | clipboard | dictation | live | notifications | center | snap | switcher | preview | osd | lock | shots | appvolume | sysmon | modes | autodark | aibuttons | aicenter | aiwindows | aipreview | ailock)
+            enabled | hold | wake | autolisten | speak | screen | glow | selection | memory | bridge | aiindicator | files | history | search | rainbowmenus | rainbowwork | rainbowaccent | rainbowapps | macbar | smartmenu | maclook | macdock | maccc | clipboard | dictation | live | notifications | center | snap | switcher | preview | osd | lock | shots | appvolume | sysmon | modes | autodark | widgets | langpill | emoji | restore | aibuttons | aicenter | aiwindows | aipreview | ailock)
                 [[ $value =~ ^(on|off)$ ]] ;;
             holdtime) [[ $value =~ ^(short|normal|long)$ ]] ;;
             voice | hearlang) [[ $value =~ ^(auto|fa|en)$ ]] ;;
@@ -370,6 +374,7 @@ aiw tweak list  the changes Claude made in "Customize your OS how you want"; aiw
 aiw missed      "What did I miss?": Claude sums up the notifications waiting for you
 aiw health      a quick check of this PC: memory, disk, heat, the NVIDIA driver (only looks, changes nothing)
 aiw mode work|movie|game|sleep|off   many things at once, and back again      aiw shot PICTURE   draw on a picture
+aiw storage     what fills the disk; aiw storage clean trash|thumbnails|browsers|downloads|tools  clears it
 aiw set KEY VALUE   change a 4lii's Taste setting (aiw set with nothing after it lists them)
 aiw remind --in 10m "text"  |  --at "17:30" "text"  |  --cancel ID      aiw reminders   list them
 aiw undo        remove AI Workspace from this PC (keeps your AI folder)

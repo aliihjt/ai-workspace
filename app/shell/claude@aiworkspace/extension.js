@@ -25,7 +25,10 @@ import {MacDock} from './dock.js';
 import {AppVolume, Modes, SystemMonitor} from './controls.js';
 import {isNight} from './daylight.js';
 import {dropHints, hint} from './hint.js';
+import {SessionRestore} from './session.js';
 import {Shots} from './shots.js';
+import {EmojiPicker, LanguagePill} from './typing.js';
+import {DesktopWidgets} from './widgets.js';
 import {LINE_FILE, LINE_NEW_S, ask, lockLine} from './ai.js';
 import {AreaPicker, ClipboardHistory, ControlCenter, forgetKeyboard, pictureOf} from './extras.js';
 import {Dictation} from './dictation.js';
@@ -1177,7 +1180,11 @@ const PARTS = [
     ['switcher', ext => new Switcher(ext)],
     ['shots', ext => new Shots(ext)],
     ['appvolume', () => new AppVolume()],
-    ['sysmon', () => new SystemMonitor()],
+    ['sysmon', ext => new SystemMonitor(ext)],
+    ['widgets', ext => new DesktopWidgets(ext)],
+    ['langpill', ext => new LanguagePill(ext)],
+    ['emoji', ext => new EmojiPicker(ext)],
+    ['restore', () => new SessionRestore()],
     ['modes', ext => new Modes(ext)],
 ];
 const THEME_DIR = GLib.build_filenamev([DATA, 'theme']);
@@ -1289,6 +1296,8 @@ export default class ClaudeExtension extends Extension {
         Main.wm.addKeybinding('ask-area', this._keys, Meta.KeyBindingFlags.NONE, modes, () => this.askAboutArea());
         // Windows+Z: pick a place for the window in front
         Main.wm.addKeybinding('snap-window', this._keys, Meta.KeyBindingFlags.NONE, modes, () => this._part_snap?.pick());
+        // Windows+. : emoji
+        Main.wm.addKeybinding('emoji-picker', this._keys, Meta.KeyBindingFlags.NONE, modes, () => this._part_emoji?.toggle());
         // Windows+H: voice typing
         this._dictation = new Dictation(this);
         this._syncDictation();
@@ -1328,6 +1337,8 @@ export default class ClaudeExtension extends Extension {
                 () => this.toggleDictation(), 'Speak, and your words are typed where the cursor is'],
             [this._clip, 'clipboard', 'Clipboard', 'edit-paste-symbolic',
                 () => this.showClipboard(), 'What you copied: click one to paste it, or ask Claude about it'],
+            [this._part_emoji, 'emoji', 'Emoji', 'face-smile-symbolic',
+                () => this._part_emoji?.toggle(), 'Pick one and it is typed where the cursor is'],
             [this._part_center && this.canAI('aicenter') && this.canAI('notifications'), 'brief', 'Brief me', 'preferences-system-notifications-symbolic',
                 () => {
                     Main.panel.statusArea.dateMenu.menu.open();
@@ -2012,6 +2023,7 @@ export default class ClaudeExtension extends Extension {
             missed: () => this.whatDidIMiss(),
             area: () => this.askAboutArea(),
             clipboard: () => this.showClipboard(),
+            emoji: () => this._part_emoji?.toggle(),
             screenshot: () => Main.screenshotUI.open(),
             dictate: () => this.toggleDictation(),
             snap: () => this._part_snap?.pick(),
@@ -2502,6 +2514,7 @@ export default class ClaudeExtension extends Extension {
         Main.wm.removeKeybinding('clipboard-history');
         Main.wm.removeKeybinding('ask-area');
         Main.wm.removeKeybinding('snap-window');
+        Main.wm.removeKeybinding('emoji-picker');
         if (this._dictationKey) Main.wm.removeKeybinding('voice-typing');
         this._dictationKey = false;
         this._dictation?.close();
@@ -2711,7 +2724,7 @@ export default class ClaudeExtension extends Extension {
         try {
             global.display.get_sound_player().play_from_theme('alarm-clock-elapsed', 'Reminder', null);
         } catch {}
-        Main.notify('⏰ Claude', text);
+        Main.notify(text.startsWith('Timer: ') ? '⏰ Timer' : '⏰ Claude', text);  // the desktop's timer uses reminders too
         this._send({type: 'say', text});
         this._syncWorkGlow(true);
         GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 4, () => {

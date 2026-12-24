@@ -69,7 +69,7 @@ Name=4lii's Taste
 Exec=$LOCALBIN/aiw home taste
 
 [Desktop Action health]
-Name=PC Health
+Name=This PC
 Exec=$LOCALBIN/aiw home health"
 write_desktop "$APPS/aiworkspace-ask.desktop" 'Ask Claude' \
     'Tell Claude what to do on this PC (or hold the Windows key)' "$LOCALBIN/aiw show" "$ask_icon" false "$hidden"

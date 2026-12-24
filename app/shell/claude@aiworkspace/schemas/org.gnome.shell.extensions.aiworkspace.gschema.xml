@@ -13,6 +13,10 @@
       <default><![CDATA[['<Super>z']]]></default>
       <summary>Pick a place on the screen for the window in front</summary>
     </key>
+    <key name="emoji-picker" type="as">
+      <default><![CDATA[['<Super>period']]]></default>
+      <summary>Pick an emoji; it is typed where the cursor is</summary>
+    </key>
     <key name="voice-typing" type="as">
       <default><![CDATA[['<Super>h']]]></default>
       <summary>Voice typing: speak, and the words are typed where the cursor is</summary>

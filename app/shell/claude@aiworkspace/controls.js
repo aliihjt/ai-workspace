@@ -153,7 +153,7 @@ const speed = bytes => (bytes >= MB ? `${(bytes / MB).toFixed(1)} MB/s` : `${Mat
 const APPS = 6, FORCE_AFTER_S = 6;
 
 export class SystemMonitor {
-    constructor() {
+    constructor(ext) {
         this._closing = new Map();  // app → when its Close was clicked
         const menu = quickSettings()?.menu;
         if (!menu) return;
@@ -187,6 +187,8 @@ export class SystemMonitor {
         this._tile.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem('Open apps, the heaviest first'));
         this._apps = new PopupMenu.PopupMenuSection();
         this._tile.menu.addMenuItem(this._apps);
+        this._tile.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
+        this._tile.menu.addAction('Storage and startup apps', () => ext.openHome('health', 'storage'));
         menu.addItem(this._tile);
         // it looks only while the Control Center is open
         this._openId = menu.connect('open-state-changed', (_m, open) => (open ? this._start() : this._stop()));

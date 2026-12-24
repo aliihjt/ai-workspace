@@ -1,5 +1,5 @@
 // AI Home: the one place for everything about Claude on this PC, voice first (owner's wish).
-// Talk (a glowing orb that listens), Chats, Memory, Tools, Customize your OS, PC health, the Claude account and
+// Talk (a glowing orb that listens), Chats, Memory, Tools, Customize your OS, This PC, the Claude account and
 // 4lii's Taste (every setting). It follows the system's light or dark style, like GNOME's own apps.
 // It is a window onto the same Claude as the Windows-key panel: the desktop (the GNOME Shell extension) runs
 // Claude and the voice; this app asks over D-Bus (org.aiworkspace.Claude, Home* methods) and follows the
@@ -16,6 +16,7 @@ import GLib from 'gi://GLib';
 import Gtk from 'gi://Gtk?version=4.0';
 import Pango from 'gi://Pango';
 
+import {StartupPage, StoragePage} from './pc.js';
 import {CustomizePage} from '../shell/claude@aiworkspace/customize.js';
 import {TasteSettings} from '../shell/claude@aiworkspace/settings.js';
 import {SETTINGS_FILE, readSettings, writeSettings} from '../shell/claude@aiworkspace/taste.js';
@@ -187,7 +188,7 @@ class HomeWindow {
             ['tools', 'Tools', 'applications-utilities-symbolic', 'Windows, screen, clipboard', () => this._toolsPage()],
             ['customize', 'Customize', 'document-edit-symbolic', 'Tell Claude what to change', () => this._customizePage()],
             ['themes', 'Themes', 'applications-graphics-symbolic', 'Pick one, or describe one', () => this._themesPage()],
-            ['health', 'PC Health', 'computer-symbolic', 'Is this PC all right?', () => this._healthPage()],
+            ['health', 'This PC', 'computer-symbolic', 'Health, storage, startup apps', () => this._pcPage()],
             ['account', 'Claude account', 'avatar-default-symbolic', 'Sign-in and the Claude app', () => this._accountPage()],
             ['taste', "4lii's Taste", 'emblem-system-symbolic', 'All the settings', () => this._tastePage()],
         ];
@@ -247,6 +248,7 @@ class HomeWindow {
         this._contentPage.title = this._titles[id];
         this.window.title = id === 'talk' ? 'AI Home' : `${this._titles[id]} · AI Home`;
         if (id === 'taste') this.taste.open(tab);
+        if (id === 'health') this._openPc(tab);
         if (id === 'chats') this._fillChats();
         if (id === 'memory') this._fillMemory();
     }
@@ -628,6 +630,7 @@ class HomeWindow {
                 'Windows + V', action('clipboard', true)],
             ['Voice typing', 'Speak, and your words are typed in the window behind this one', 'audio-input-microphone-symbolic',
                 'Windows + H', action('dictate', true)],
+            ['Emoji', 'Pick one and it is typed in the window behind this one', 'face-smile-symbolic', 'Windows + .', action('emoji', true)],
             ['What did I miss?', 'Claude sums up the notifications waiting for you', 'preferences-system-notifications-symbolic',
                 '', () => this._ask('What did I miss?')],
             ['Reminders', 'See the reminders you set, or ask for a new one', 'alarm-symbolic', '',
@@ -806,10 +809,29 @@ class HomeWindow {
     }
 
     // ---- PC health
+    _pcPage() {
+        this.pc = new Adw.ViewStack({vexpand: true});
+        this._pcTabs = {storage: new StoragePage(run, AIW),
+            startup: new StartupPage(this.taste.row('restore', 'Carry on after a restart', 'The apps that were open come back, each window in its place'))};
+        for (const [id, title, icon, child] of [['health', 'Health', 'computer-symbolic', this._healthPage()],
+            ['storage', 'Storage', 'drive-harddisk-symbolic', this._pcTabs.storage.widget],
+            ['startup', 'Startup apps', 'media-playback-start-symbolic', this._pcTabs.startup.widget]])
+            this.pc.add_titled_with_icon(child, id, title, icon);
+        this.pc.connect('notify::visible-child-name', () => this.stack.visible_child_name === 'health' && this._openPc());
+        const page = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL});
+        page.append(new Adw.ViewSwitcher({stack: this.pc, policy: Adw.ViewSwitcherPolicy.WIDE, halign: Gtk.Align.CENTER, margin_top: 10}));
+        page.append(this.pc);
+        return page;
+    }
+
+    _openPc(tab = null) {
+        if (tab && this.pc.get_child_by_name(tab)) this.pc.visible_child_name = tab;
+        this._pcTabs[this.pc.visible_child_name]?.open();
+    }
+
     _healthPage() {
         const page = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, spacing: 16, margin_top: 18,
             margin_bottom: 22, margin_start: 28, margin_end: 28});
-        page.append(label('PC Health', ['aiw-title']));
         page.append(label('A quick look at memory, disk, heat, the NVIDIA driver and what is running. It only looks; ' +
             'nothing is changed.', ['aiw-small']));
         const buttons = new Gtk.Box({spacing: 10});

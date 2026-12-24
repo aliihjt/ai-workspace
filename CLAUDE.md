@@ -34,7 +34,7 @@
   pasted with pasteText() in extras.js (clipboard + Ctrl+V by key position, so the Persian layout works; old clipboard
   put back); Windows+H is freed from GNOME's minimize while on (super-h-was-minimize). PC health check:
   app/assistant/health.py (`aiw health`, read-only, stdlib), always allowed for Claude (PC_HELP in the system prompt),
-  AI Home › PC Health, `aiw health ask`.
+  AI Home › This PC, `aiw health ask`.
   "Customize your OS how you want" (owner's wish; AI Home › Customize, customize.js): the person types
   what to change › D-Bus Customize(text) › assistant "customize" mode (CUSTOMIZE context; only looking is allowed,
   every change asks, even with access=full, until a new conversation). Claude changes GNOME settings with
@@ -58,7 +58,7 @@
   _nudgeMissed offers the summary (a MessageTray notification) after unlock or Do Not Disturb off when 3+ new ones came
   ($DATA/missed-seen). AI Home (owner's wish): app/home/home.js (gjs -m, GTK 4 + libadwaita, `aiw home`,
   aiworkspace-home.desktop, pinned to the dock once: $DATA/home-pinned) with pages Talk (voice-first orb), Chats,
-  Memory, Tools, Customize (customize.js), 4lii's Taste (settings.js), PC Health, Claude account (claude-desktop, the official Linux
+  Memory, Tools, Customize (customize.js), 4lii's Taste (settings.js), This PC, Claude account (claude-desktop, the official Linux
   beta app, when installed; open_claude prefers it). It drives the same Claude through the extension's D-Bus
   (HomeAsk/HomeCustomize/HomeListen/HomeApprove/HomeActive/NewConversation/History) and follows signal Event (every
   helper message); while it is in front (HomeActive) approvals and answers stay in it. Glass look (owner's wish, "Apple
@@ -107,6 +107,13 @@
   shots.js (`shots`, replaces GNOME's screenshot notification) + app/shots/editor.js (`aiw shot`); daylight.js (`autodark`,
   off by default: sun height from the weather's coordinates; _wantedTheme gives the theme its light or dark, _shade does
   "Your own" look, before-values in $DATA/daylight; the dark Mac look is then the night).
+  Second half: typing.js = `emoji` (app/assets/emoji.json, English + Persian words; Windows+., dock, Tools) and `langpill`;
+  widgets.js = `widgets` (one column in global.window_group just above the desktop's icons, _stack on every 'restacked';
+  its timer is an `aiw remind`; $DATA/note.txt, $DATA/widgets.json); session.js = `restore` ($DATA/session.json, written only
+  when it stayed the same for 20 s so log-out does not empty it; a new log-in = a new shell pid in XDG_RUNTIME_DIR;
+  $DATA/session-restoring left behind = the last try crashed, so not again); AI Home › This PC (home.js _pcPage + pc.js):
+  Health, Storage (app/system/storage.py, `aiw storage`: own files only, never follows links), Startup apps (autostart
+  overrides, no sudo). pasteText: never go on inside St.Clipboard.get_text's callback (it crashed the shell).
 - 4lii's Taste (owner's wish: redesigned): a front page (search, Claude switch, mode cards, categories) and a page per
   category (PAGES in taste.js: claude, voice, privacy, desktop, look); each setting is in exactly one category.
 - One light (owner's report: glows out of sync): `Light` in extension.js is the only moving colour in the shell: one

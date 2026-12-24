@@ -37,6 +37,9 @@ export class MacDock {
         this._label = new St.Label({style_class: 'aiw-dock-label', visible: false});
         Main.layoutManager.addChrome(this._outer, {affectsStruts: true, trackFullscreen: true});
         Main.layoutManager.addTopChrome(this._label);
+        this._outer.connect('destroy', () => {  // GNOME itself is closing, with the pointer on an icon
+            this._items = [];
+        });
 
         this._box.connect('motion-event', (_a, event) => {
             this._zoom(event.get_coords()[0]);

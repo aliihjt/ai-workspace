@@ -343,6 +343,7 @@ class DesktopTest(unittest.TestCase):
                                  "maccc", "clipboard", "dictation", "live", "notifications",
                                  "center", "snap", "switcher", "osd", "lock", "preview", "theme",
                                  "shots", "appvolume", "sysmon", "modes", "autodark",
+                                 "widgets", "langpill", "emoji", "restore",
                                  "aibuttons", "aicenter", "aiwindows", "aipreview", "ailock"})
         for name in names:
             self.assertIn(name, aiw)
@@ -367,7 +368,7 @@ class DesktopTest(unittest.TestCase):
         self.assertIn("this._emitEvent(msg)", ext)
         # only GTK, libadwaita, GLib and the extension's own shared files: nothing to install
         for module in re.findall(r"^import .* from '([^']+)';", home, re.M):
-            self.assertTrue(module.startswith(("gi://", "../shell/claude@aiworkspace/")) or module in ("cairo", "system"),
+            self.assertTrue(module.startswith(("gi://", "../shell/claude@aiworkspace/")) or module in ("./pc.js", "cairo", "system"),
                             module)
         self.assertNotIn("resource:///org/gnome/shell", read("app", "shell", "claude@aiworkspace", "customize.js"))
         setup = read("app", "setup.sh")
@@ -440,7 +441,7 @@ class DesktopTest(unittest.TestCase):
     def test_os_options(self):
         """What an OS needs, without Claude: modes give everything back, the live numbers are right."""
         ext = os.path.join("app", "shell", "claude@aiworkspace")
-        for name in ("controls.js", "modes.js", "daylight.js", "shots.js"):
+        for name in ("controls.js", "modes.js", "daylight.js", "shots.js", "typing.js", "widgets.js", "session.js"):
             self.assertNotRegex(read(ext, name), r"from './ai\.js'", name)
         self.assertNotIn("gi://St", read(ext, "modes.js") + read(ext, "daylight.js"))  # AI Home uses them too
         modes = re.findall(r"\{id: '(\w+)', name", read(ext, "modes.js"))
@@ -456,6 +457,38 @@ class DesktopTest(unittest.TestCase):
         self.assertTrue(0 <= now["cpu"] <= 100)
         self.assertTrue(0 < now["memory"][0] < now["memory"][1])
         self.assertIn(str(os.getpid()), now["procs"])
+
+    def test_storage(self):
+        """Clearing touches only what it says: the trash and copies; links to other places and other files stay."""
+        with tempfile.TemporaryDirectory() as home:
+            def put(*path, size=2 * 1024 ** 2):
+                p = os.path.join(home, *path)
+                os.makedirs(os.path.dirname(p), exist_ok=True)
+                with open(p, "wb") as f:
+                    f.write(b"x" * size)
+                return p
+            gone = [put(".local", "share", "Trash", "files", "a"), put(".cache", "thumbnails", "large", "b")]
+            stays = [put("Documents", "letter"), put(".cache", "other-app", "c"), put("Precious", "d")]
+            os.symlink(os.path.join(home, "Precious"), os.path.join(home, ".cache", "pip"))
+            env = {"HOME": home, "PATH": os.environ["PATH"]}
+            storage = [sys.executable, os.path.join(ROOT, "app", "system", "storage.py")]
+            found = json.loads(subprocess.run(storage + ["--json"], env=env, capture_output=True, text=True, check=True).stdout)
+            self.assertEqual({r["id"] for r in found["clean"]}, {"trash", "thumbnails"})
+            self.assertEqual(subprocess.run(storage + ["clean", "everything"], env=env, capture_output=True).returncode, 1)
+            for p in gone:
+                self.assertTrue(os.path.exists(p))
+            subprocess.run(storage + ["clean", "trash", "thumbnails", "tools"], env=env, check=True, capture_output=True)
+            self.assertEqual([p for p in gone if os.path.exists(p)], [])
+            self.assertEqual([p for p in stays if not os.path.exists(p)], [])
+
+    def test_emoji(self):
+        with open(os.path.join(ROOT, "app", "assets", "emoji.json"), encoding="utf-8") as f:
+            groups = json.load(f)
+        self.assertEqual(len(groups), 9)
+        words = {e: w for _, items in groups for e, w in items}
+        self.assertGreater(len(words), 1800)
+        self.assertIn("خنده", words["😀"])
+        self.assertIn("grinning", words["😀"])
 
     def test_one_light(self):
         """Every glow takes its colour from the one Light, and a menu that lays itself out again keeps its edge."""
@@ -477,7 +510,7 @@ class DesktopTest(unittest.TestCase):
         ext = read("app", "shell", "claude@aiworkspace", "extension.js")
         schema = read("app", "shell", "claude@aiworkspace", "schemas", "org.gnome.shell.extensions.aiworkspace.gschema.xml")
         names = set(re.findall(r"addKeybinding\('([\w-]+)'", ext))
-        self.assertEqual(names, {"clipboard-history", "ask-area", "voice-typing", "snap-window"})
+        self.assertEqual(names, {"clipboard-history", "ask-area", "voice-typing", "snap-window", "emoji-picker"})
         for name in names:
             self.assertIn(f'<key name="{name}" type="as">', schema)
             self.assertIn(f"removeKeybinding('{name}')", ext)
