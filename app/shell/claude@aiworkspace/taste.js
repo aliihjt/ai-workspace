@@ -15,7 +15,7 @@ export const DEFAULTS = {
     maclook: 'on', macdock: 'on', maccc: 'on', clipboard: 'on', dictation: 'on', live: 'on', notifications: 'on',
     center: 'on', snap: 'on', switcher: 'on', osd: 'on', lock: 'on', preview: 'on', theme: 'own',
     shots: 'on', appvolume: 'on', sysmon: 'on', modes: 'on', autodark: 'off',
-    widgets: 'on', langpill: 'on', emoji: 'on', restore: 'on',
+    widgets: 'on', langpill: 'on', emoji: 'on', restore: 'on', floating: 'on',
     aibuttons: 'on', aicenter: 'on', aiwindows: 'on', aipreview: 'on', ailock: 'on',
     holdtime: 'normal', voice: 'auto', answers: 'short', hearing: 'accurate', hearlang: 'auto', rainbowmotion: 'gentle',
     access: 'smart', wakeword: 'hey', wakesense: 'normal',
@@ -53,7 +53,7 @@ export const PAGES = [
         {title: 'Inside the desktop', rows: [
             ['aibuttons', 'Buttons in the dock', 'One click: arrange windows, ask about the screen, voice typing, clipboard, emoji, brief me'],
             ['aicenter', 'Notifications', 'Click the clock: “Brief me”, and “Sum up” for each app. They are sent to Claude only when you click.'],
-            ['aiwindows', 'Windows', 'Windows+Z: tell Claude how to place your windows. Alt+Tab: C asks about the chosen window.'],
+            ['aiwindows', 'Windows', 'Tell Claude how to place your windows: the first button of the tools in the dock.'],
             ['aipreview', 'Quick preview', 'Space on a file: a summary, a simple explanation, Persian, or your own question'],
             ['ailock', 'Lock screen line', 'A line about the day’s weather. Written a few times a day while you use the PC; nothing personal.'],
         ]},
@@ -77,7 +77,7 @@ export const PAGES = [
         ]},
         {title: 'Typing', rows: [
             ['dictation', 'Voice typing',
-                'Windows+H: speak, and your words are typed where the cursor is, in any app. Heard on this PC only.'],
+                'The microphone next to the cursor and in the dock: speak, and your words are typed where the cursor is, in any app. Heard on this PC only.'],
         ]},
     ]},
     {id: 'privacy', title: 'Privacy', about: 'What Claude can see, remember and do', icon: 'security-high-symbolic', color: 'green', groups: [
@@ -95,15 +95,16 @@ export const PAGES = [
             ['bridge', 'Shared memory (AI Bridge)', 'Uses and adds to the memory your other AIs share (Claude account connector)'],
         ]},
     ]},
-    {id: 'desktop', title: 'Desktop', about: 'Notifications, windows, shortcuts, lock screen', icon: 'video-display-symbolic', color: 'blue', weather: true, groups: [
+    {id: 'desktop', title: 'Desktop', about: 'Notifications, windows, typing, lock screen', icon: 'video-display-symbolic', color: 'blue', weather: true, groups: [
         {title: 'Notifications and widgets', rows: [
             ['center', 'Widgets and grouped notifications', 'Click the clock: weather, battery, the Persian date, and notifications by app'],
             ['widgets', 'Widgets on the desktop', 'Behind the windows: the time and both dates, the weather, a note and a timer. Drag the clock to move them.'],
             ['osd', 'Volume and brightness', 'Small pop-ups above the dock, with the percentage. You can also ask Claude: “volume 40”.'],
             ['lock', 'Lock screen', 'A clear wallpaper, a big clock, the weather and the battery'],
         ]},
-        {title: 'Typing', rows: [
-            ['emoji', 'Emoji picker', 'The smiley in the dock: search in English or Persian, click one and it is typed'],
+        {title: 'Typing and floating buttons', rows: [
+            ['floating', 'Floating buttons', 'They come where you need them, in any app: emoji, voice and clipboard while you type, copy and Ask Claude on selected text, places after you move a window.'],
+            ['emoji', 'Emoji picker', 'The smiley next to the cursor and in the dock: search in English or Persian, click one and it is typed'],
             ['langpill', 'Show the language', 'A quick sign in the middle of the screen when the keyboard changes, like EN'],
         ]},
         {title: 'Control Center', rows: [
@@ -112,12 +113,12 @@ export const PAGES = [
             ['sysmon', 'System', 'Processor, memory, heat and internet speed, and a button to close a heavy app. It looks only while the menu is open.'],
         ]},
         {title: 'Windows and files', rows: [
-            ['snap', 'Window layouts', 'Windows+Z, or drag a window to the top, and pick its place. When Zorin’s own tiling is on, it does the dragging.'],
+            ['snap', 'Window layouts', 'Move a window and buttons for its place appear; or drag it to the top. When Zorin’s own tiling is on, it does the dragging.'],
             ['switcher', 'Alt+Tab with pictures', 'See the windows themselves. W closes the chosen one.'],
             ['preview', 'Quick preview', 'Press Space on a file in Files to see it without opening it'],
             ['restore', 'Carry on after a restart', 'The apps that were open come back, each window in its place. Pages and documents depend on the app.'],
             ['shots', 'After a screenshot', 'A small picture in the corner: draw on it, hide a part, cut it, show the file or delete it'],
-            ['clipboard', 'Clipboard history', 'Windows+V: the last 30 things you copied. Forgotten when you lock or log out.'],
+            ['clipboard', 'Clipboard history', 'The last 30 things you copied, one click to paste. Forgotten when you lock or log out.'],
         ]},
         {title: 'Dock, bar and menu', rows: [
             ['macdock', 'Dock at the bottom', 'Right-click an app in the dock to keep it there or remove it. Zorin’s taskbar steps aside while it’s on.'],

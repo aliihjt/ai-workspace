@@ -187,7 +187,7 @@ export class ClipboardHistory {
 const KEY_LEFTCTRL = 29;
 const KEY_LEFTSHIFT = 42;
 const KEY_V = 47;
-const TERMINALS = /terminal|kgx|ptyxis|console|tilix|kitty|alacritty|konsole|xterm|terminator|wezterm|foot|blackbox/i;
+export const TERMINALS = /terminal|kgx|ptyxis|console|tilix|kitty|alacritty|konsole|xterm|terminator|wezterm|foot|blackbox/i;
 let keyboard = null;
 
 export function forgetKeyboard() {

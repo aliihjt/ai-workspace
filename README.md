@@ -30,6 +30,9 @@
 - 🧹 **AI Home › This PC**: what fills the disk and one click to clear what is safe, big files, and which apps open by
   themselves after log-in.
 - 🔄 **Carry on after a restart**: the apps that were open come back, each window in its place.
+- 🫧 **Floating buttons**, in the whole system: they appear where you need them and go away by themselves. While you type:
+  emoji, voice typing and your clipboard, next to the cursor. When you select text: Copy and Ask Claude. When you move a
+  window: left half, right half, whole screen. Never at a password; × keeps them out of an app until you log in again.
 - 🔘 **Buttons, not shortcuts**: Claude's buttons are always in the dock: arrange windows, ask about the screen, voice typing,
   clipboard, brief me. Rest the pointer on a button and it says what it does.
 - 🧠 **Claude inside every part of the desktop** (each has its own switch in 4lii's Taste › Claude › *Inside the desktop*):
