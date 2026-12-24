@@ -6,6 +6,9 @@ const split = name => {
 };
 const title = text => text.toLowerCase().replace(/(^|[\s_\-([])(\p{L})/gu, (_a, before, letter) => before + letter.toUpperCase());
 
+// Claude's names have no ending: each file keeps its own
+export const withEndings = (names, made) => names.map((name, i) => (made[i] ? made[i] + split(name)[1] : name));
+
 // rules: {find, put, before, after, number: '' | 'end' | 'start' | 'only', from, letters: '' | 'small' | 'big' | 'title', spaces}
 export function newNames(names, rules) {
     const digits = Math.max(2, String((rules.from ?? 1) + names.length - 1).length);

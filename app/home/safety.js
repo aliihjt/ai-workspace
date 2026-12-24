@@ -6,6 +6,8 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Gtk from 'gi://Gtk?version=4.0';
 
+import {ClaudeLine} from './askline.js';
+
 const FPRINT = 'net.reactivated.Fprint';
 
 function row(group, title, subtitle, icon = '') {
@@ -42,6 +44,11 @@ export class SafetyPage {
         this._how = row(back, 'The first time', '1. Choose RSYNC and your disk.  2. Choose Daily, keep 3.  3. Leave your home folder out, as it suggests.  4. Click Create for the first one.');
         row(back, 'If the PC does not start any more', 'Start it from the USB stick you installed it with, open Timeshift there and choose Restore.');
         this.widget.add(back);
+
+        const claude = new ClaudeLine({key: 'aisystem', title: 'Something stopped working? Say what', task: 'changed',
+            description: 'Claude looks at what was updated lately and says what is probably the reason. It changes nothing.',
+            data: wish => ({wish, snapshots: this._shift.subtitle}), done: ({text}) => [text, []]});
+        if (claude.widget) this.widget.add(claude.widget);
 
         const sign = new Adw.PreferencesGroup({title: 'Sign in without typing'});
         this._finger = row(sign, 'Fingerprint', 'Looking…', 'dialog-password-symbolic');

@@ -6,7 +6,8 @@ import GLib from 'gi://GLib';
 import Gtk from 'gi://Gtk?version=4.0';
 import {programArgs} from 'system';
 
-import {newNames, trouble} from './renamer.js';
+import {ClaudeLine} from '../home/askline.js';
+import {newNames, trouble, withEndings} from './renamer.js';
 
 const NUMBERS = [['', 'No number'], ['end', 'At the end'], ['start', 'At the start'], ['only', 'Only the number']];
 const LETTERS = [['', 'As they are'], ['small', 'small letters'], ['big', 'CAPITAL LETTERS'], ['title', 'Each Word']];
@@ -36,13 +37,37 @@ function move(pairs) {
     }
 }
 
+const changed = file => {
+    try {
+        return file.query_info('time::modified', Gio.FileQueryInfoFlags.NONE, null).get_modification_date_time().to_local().format('%Y-%m-%d');
+    } catch {
+        return '';
+    }
+};
+
 const app = new Adw.Application({application_id: 'org.aiworkspace.Rename', flags: Gio.ApplicationFlags.NON_UNIQUE});
 app.connect('activate', () => {
     let files = programArgs.map(p => Gio.File.new_for_path(p)).filter(f => f.query_exists(null));
     const rules = {from: 1};
-    let undo = null;
+    let undo = null, claude = null;  // claude: the names Claude gave, the rules below work on them
     const window = new Adw.ApplicationWindow({application: app, title: 'Rename files', default_width: 620, default_height: 720});
     const page = new Adw.PreferencesPage();
+
+    const line = new ClaudeLine({key: 'ainames', title: 'Tell Claude how: “Shiraz trip, with the date”', task: 'rename',
+        data: wish => (files.length ? {wish, files: files.map(f => ({name: f.get_basename(), date: changed(f)}))} : null),
+        done: ({names}) => {
+            const made = files.map(() => '');
+            for (const {id, name} of names) made[id] = name;
+            claude = withEndings(files.map(f => f.get_basename()), made);
+            show();
+            const first = names.find(({id}) => claude[id] !== files[id].get_basename()) ?? names[0];
+            return [`“${files[first.id].get_basename()}” would be “${claude[first.id]}”. All the new names are below. Nothing has changed yet.`, [['Without Claude’s names', () => {
+                claude = null;
+                show();
+                line.say('');
+            }]]];
+        }});
+    if (line.widget) page.add(line.widget);
 
     const group = new Adw.PreferencesGroup({title: files.length === 1 ? '1 file' : `${files.length} files`,
         description: files.length ? 'Fill in what you need. The part after the dot, like .jpg, stays.' : 'Choose files in Files first, then right-click › Scripts › Rename files.'});
@@ -85,7 +110,7 @@ app.connect('activate', () => {
     const go = new Gtk.Button({label: 'Rename', css_classes: ['suggested-action']});
 
     const plan = () => {
-        const names = files.map(f => f.get_basename()), made = newNames(names, rules);
+        const names = files.map(f => f.get_basename()), made = newNames(claude ?? names, rules);
         // the same name is fine in two folders
         let wrong = '';
         for (const folder of new Set(files.map(f => f.get_parent().get_path()))) {
@@ -122,6 +147,8 @@ app.connect('activate', () => {
         }
         const now = new Map(pairs.map(([a, b]) => [a.get_path(), b]));
         files = files.map(f => now.get(f.get_path()) ?? f);
+        claude = null;
+        line.say('');
         undo = pairs.map(([a, b]) => [b, a]);
         back.visible = true;
         go.sensitive = false;

@@ -1,5 +1,6 @@
 // Live captions: what the PC plays (a video, a call), as text near the bottom of the screen. app/assistant/captions.py
-// hears it on this PC; nothing is sent or kept. A tile in the Control Center and a row in Settings › Tools turn it on.
+// hears it on this PC. The words stay in memory until
+// the captions are turned off, and go to Claude only with a click on his buttons. A tile in the Control Center and a row in Settings › Tools turn it on.
 
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
@@ -10,10 +11,11 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as QuickSettings from 'resource:///org/gnome/shell/ui/quickSettings.js';
 
+import {ask} from './ai.js';
 import {hint} from './hint.js';
 
 const HELPER = GLib.build_filenamev([GLib.get_user_data_dir(), 'aiworkspace', 'app', 'assistant', 'captions.py']);
-const LINES = 2, FADE_S = 12;
+const LINES = 2, FADE_S = 12, KEPT = 24000;
 
 export class Captions {
     constructor(ext) {
@@ -36,6 +38,7 @@ export class Captions {
 
     start() {
         if (this._bar) return;
+        this._heard = '';
         this._build();
         this._run();
         if (this._tile) this._tile.checked = true;
@@ -47,6 +50,9 @@ export class Captions {
         this._fade = 0;
         this._drag?.dismiss();
         this._drag = null;
+        this._asking?.cancel();
+        this._asking = null;
+        this._heard = '';
         this._bar?.destroy();
         this._bar = null;
         if (this._tile) this._tile.checked = false;
@@ -97,6 +103,7 @@ export class Captions {
             this._say(error, true);
         }
         if (!text) return;
+        this._heard = `${this._heard}${text}\n`.slice(-KEPT);
         this._lines = [...this._lines, text].slice(-LINES);
         this._say(this._lines.join('\n'));
     }
@@ -117,14 +124,15 @@ export class Captions {
     }
 
     _build() {
-        const bar = this._bar = new St.BoxLayout({style_class: 'aiw-captions', reactive: true, track_hover: true});
+        const bar = this._bar = new St.BoxLayout({vertical: true, style_class: 'aiw-captions', reactive: true, track_hover: true});
         if (this._ext.isLight()) bar.add_style_class_name('aiw-light');
         this._words = new St.Label({style_class: 'aiw-captions-text', x_expand: true, y_align: Clutter.ActorAlign.CENTER});
         this._words.clutter_text.set({line_wrap: true, line_wrap_mode: Pango.WrapMode.WORD_CHAR, ellipsize: Pango.EllipsizeMode.NONE});
+        const row = new St.BoxLayout({style_class: 'aiw-captions-row', x_expand: true, x_align: Clutter.ActorAlign.END});  // the buttons, under the words
         const button = (icon, words, run) => {
             const b = new St.Button({style_class: 'aiw-dictation-close', child: new St.Icon({icon_name: icon, icon_size: 14}), accessible_name: words, y_align: Clutter.ActorAlign.CENTER});
             b.connect('clicked', run);
-            bar.add_child(hint(b, words));
+            row.add_child(hint(b, words));
             return b;
         };
         bar.add_child(this._words);
@@ -133,7 +141,22 @@ export class Captions {
             this._english = lang.checked;
             this._run();
         });
-        bar.add_child(hint(lang, 'Other languages are written in English'));
+        row.add_child(hint(lang, 'Other languages are written in English'));
+        // Claude, after a click: what was said so far, or the last minutes in Persian
+        this._answer = new St.Label({style_class: 'aiw-captions-answer', visible: false, x_expand: true});
+        this._answer.clutter_text.set({line_wrap: true, line_wrap_mode: Pango.WrapMode.WORD_CHAR, ellipsize: Pango.EllipsizeMode.NONE});
+        bar.add_child(this._answer);
+        bar.add_child(row);
+        if (this._ext.canAI('aicaptions')) {
+            const claude = (label, words, what) => {
+                const b = new St.Button({style_class: 'aiw-captions-lang', label, y_align: Clutter.ActorAlign.CENTER});
+                b.connect('clicked', () => this._askClaude(what));
+                row.add_child(hint(b, words));
+            };
+            row.add_child(new St.Icon({gicon: this._ext.claudeIcon(), icon_size: 14, y_align: Clutter.ActorAlign.CENTER}));
+            claude('Sum up', 'Claude says what it is about so far. Click again to hide it.', 'sum');
+            claude('In Persian', 'Claude says the last minutes in Persian. Click again to hide it.', 'persian');
+        }
         button('window-close-symbolic', 'Turn the captions off', () => {
             GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {  // after this click is over
                 this.stop();
@@ -162,12 +185,37 @@ export class Captions {
         this._place();
     }
 
+    _tellAnswer(text) {
+        if (!this._bar) return;
+        this._answer.text = text;
+        this._answer.visible = !!text;
+        this._place();
+    }
+
+    _askClaude(what) {
+        const same = this._shown === what && this._answer.visible;
+        this._asking?.cancel();
+        this._asking = null;
+        this._shown = what;
+        if (same || !this._ext.canAI('aicaptions')) this._tellAnswer('');
+        else if (!this._heard) this._tellAnswer('Nothing was heard yet.');
+        else {
+            this._tellAnswer('Claude is reading it…');
+            this._asking = ask('heard', {text: this._heard, do: what}, (got, error) => {
+                this._asking = null;
+                this._tellAnswer(got ? got.text : error);
+            });
+        }
+    }
+
     // its bottom edge stays where it is while the text grows
     _place() {
         const m = Main.layoutManager.primaryMonitor, bar = this._bar;
         if (!m || !bar) return;
         bar.width = Math.min(860, m.width - 80);
+        bar.set_height(-1);
         const [, h] = bar.get_preferred_height(bar.width);
+        bar.set_height(h);  // by itself it stays as high as it was for the words before
         const [cx, bottom] = this._at ?? [m.x + m.width / 2, m.y + m.height - 100];
         bar.set_position(Math.round(Math.max(m.x, Math.min(cx - bar.width / 2, m.x + m.width - bar.width))),
             Math.round(Math.max(m.y, Math.min(bottom - h, m.y + m.height - h))));
