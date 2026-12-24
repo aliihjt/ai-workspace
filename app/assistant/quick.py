@@ -219,8 +219,9 @@ def theme(data):
         "answer: a vertical gradient (top to bottom), soft round lights (at most 3; x, y and size are parts of the "
         "screen), then waves like hills or water (2 to 4, height is how far from the top each one starts, from the "
         "farthest, smallest height, to the nearest), and stars or rain if they fit. Keep the colours harmonious; a "
-        "dark theme has a dark wallpaper and a light one a light wallpaper. colors: exactly 5 lively colours that go "
-        "round smoothly, for buttons and glowing edges, readable under white text. name: one to three English words. "
+        "dark theme has a dark wallpaper and a light one a light wallpaper. colors: exactly 5 colours of the theme; "
+        "the first one is the most important: it colours every button, switch, edge and app icon, so it is lively and "
+        "white text is readable on it. name: one to three English words. "
         "about: at most five English words. accent: the closest system accent.", wish, THEME, model="sonnet")
     colours = [c.lower() for c in got["colors"] if is_colour(c)][:6]
     if len(colours) < 3 or not is_colour(got["top"]) or not is_colour(got["bottom"]):
@@ -441,7 +442,7 @@ def mode(data):
     got = claude(
         "You make a mode for a computer from a short description: many settings at once, all of them go back when it ends. "
         "quiet: no notification pop-ups. night_light: warm colours. awake: the screen stays on without touching anything. "
-        "calm: no moving colours. power: the power profile. volume and brightness: turned DOWN to this percentage if they are "
+        "calm: no glowing screen edges. power: the power profile. volume and brightness: turned DOWN to this percentage if they are "
         "higher; 100 leaves them alone. Change only what the description needs. name: one or two English words. about: at most "
         "ten English words that say exactly what it changes.", wish, MODE)
     made = {

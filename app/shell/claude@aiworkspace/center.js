@@ -16,7 +16,7 @@ import {ask} from './ai.js';
 import {hint} from './hint.js';
 
 const DATA = GLib.build_filenamev([GLib.get_user_data_dir(), 'aiworkspace']);
-const CITY_FILE = GLib.build_filenamev([DATA, 'weather-city']);       // the city typed in AI Home; else the time zone's
+const CITY_FILE = GLib.build_filenamev([DATA, 'weather-city']);       // the city typed in Settings; else the time zone's
 const CACHE = GLib.build_filenamev([DATA, 'weather.json']);           // the last weather, also for the lock screen
 const FRESH_S = 30 * 60, STALE_S = 6 * 3600;
 

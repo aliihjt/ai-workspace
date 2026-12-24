@@ -21,10 +21,7 @@
   — NOT in the top-right menu (the owner's choice); it talks to the extension over D-Bus (Set / Action / Flags); settings file ~/.config/aiworkspace/settings, also `aiw set`. More: Whisper small for Persian ("Hearing: Accurate"), selected text (PRIMARY) and right-click files
   (app/nautilus/Ask Claude) as context, reminders (`aiw remind`, persistent systemd user timers), memory
   (~/AI/memory.md in the system prompt), quick actions (--allowedTools list in assistant.py), panel history
-  ($DATA/history.json), an in-shell search provider ("Ask Claude: …"), and the rainbow (owner's wish): RainbowLayer
-  draws moving rainbow edges on every shell PopupMenu (InjectionManager on open) and notification banner, plus a
-  background EdgeGlow while Claude works with the panel closed; the accent colour as a moving rainbow (shell: inline styles
-  on checked tiles/switches/sliders while menus are open; apps: $DATA/rainbow/gtk.css imported from ~/.config/gtk-{3,4}.0).
+  ($DATA/history.json), an in-shell search provider ("Ask Claude: …").
   The Windows key: the extension owns "overlay-key" (others' handlers blocked); a long hold opens Claude on release
   (only when GNOME reports overlay-key, so Windows+E etc. never open it); a tap opens the SmartMenu (the dock's Apps button opens the same one: openAppsMenu), or is re-emitted
   to Zorin's menu when the smart menu is off. Also: MacBar (top bar like macOS; own bar when Zorin's taskbar is at the
@@ -129,13 +126,23 @@
   before_context() to "where was I?". Tests with a fake pointer: never send it to a hidden actor (NaN crashes mutter).
 - 4lii's Taste (owner's wish: redesigned): a front page (search, Claude switch, mode cards, categories) and a page per
   category (PAGES in taste.js: claude, voice, privacy, desktop, look); each setting is in exactly one category.
-- One light (owner's report: glows out of sync): `Light` in extension.js is the only moving colour in the shell: one
-  clock (_lightSpeed), one colour list (RAINBOW or the theme's PALETTE), and a colour by place on the screen (x + y).
-  Anything new that glows uses Light.of(actor) / Light.gradient(); never its own phase, timer speed or colours. A menu
-  that is laying itself out again keeps its edge (_place returns; hiding it made the Control Center blink).
+- One colour (owner's wish, 2026-12-24: "forget the AI colour, match everything with the theme"): no rainbow, no moving colours,
+  no colour of Claude's own. colours.js: accentOf(theme, gtk theme) is the one colour; shellCss() is the shell's style sheet made
+  from it ($DATA/colours/shell.css, loaded over all others), appCss() the apps' ($DATA/colours/gtk-*.css, imported in
+  ~/.config/gtk-{3,4}.0/gtk.css; `rainbowapps`), macCss() the recoloured Mac look, logo() Claude's sign (icon name `aiworkspace`).
+  extension.js _syncColours() writes them all; EdgeLayer draws the edges (trackEdge), still, in that colour. Never write a colour in
+  a new part: use the classes there. The setting names rainbow* stayed so that saved settings keep working.
+- App icons (owner's wish: all apps in one design, rounded): app/theme/icons.js draws an icon theme AIWorkspace-<shape>-<hex>-<base>
+  from the installed apps (`appicons`, `iconshape`: rounded | circle): white sign on a tile, or the app's picture on a light one;
+  folders and the Trash too. The icon theme from before is in $DATA/colours/icons-before (_baseIcons, _setBaseIcons); new apps are
+  added on installed-changed.
+- Settings (owner's wish, 2026-12-24: AI Home merged with the system's settings app): what is called AI Home above is now the app
+  "Settings" (home.js; `aiw home settings`), with sections Claude / This desktop / System. app/home/system.js has the computer's own
+  settings as rows (gsettings, NetworkManager, rfkill); what is too special opens GNOME's own panel ("More"). GNOME's Settings is
+  hidden by an override of org.gnome.Settings.desktop (`aiw undo` removes it). On the screen never write "AI Home".
 - Steady screen (owner's report: random visual glitches; stability first): no Shell.BlurEffect (square on GNOME 46,
-  flickers on NVIDIA); RainbowLayer places its edges in a BEFORE_REDRAW later, just above the menu (not above all),
-  repaints only while the colours move, drops a menu's edge and accents as soon as it starts closing, and forgets
+  flickers on NVIDIA); EdgeLayer places its edges in a BEFORE_REDRAW later, just above the menu (not above all),
+  repaints only when something changed, drops a menu's edge and accents as soon as it starts closing, and forgets
   actors GNOME destroys; set_style/text only when changed; no CSS animation in apps; the work glow gives up after
   GLOW_GIVE_UP_S of silence from the helper. desktop-test section 16 turns the extension off and on and fails on any
   new Gjs-CRITICAL.

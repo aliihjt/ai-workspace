@@ -93,7 +93,7 @@ export class Writer {
         this._foot.add_child(copy);
         this._foot.add_child(hint(this._put, text ? 'In place of the selected text' : 'Where your cursor is'));
         card.add_child(this._foot);
-        this._ext.trackRainbow(card);
+        this._ext.trackEdge(card);
         popup.near(at);
         entry.grab_key_focus();
         if (words) this._ask('words', {path: words}, 'words');

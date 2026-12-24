@@ -378,7 +378,7 @@ class DesktopTest(unittest.TestCase):
         self.assertEqual(names, {"enabled", "hold", "wake", "speak", "screen", "glow", "autolisten", "selection",
                                  "memory", "bridge", "access", "aiindicator", "files", "history", "search",
                                  "holdtime", "voice", "answers", "hearing", "hearlang",
-                                 "rainbowmenus", "rainbowwork", "rainbowmotion", "rainbowaccent", "rainbowapps",
+                                 "rainbowmenus", "rainbowwork", "rainbowapps", "appicons", "iconshape",
                                  "macbar", "smartmenu", "maclook", "macdock", "wakeword", "wakesense",
                                  "maccc", "clipboard", "dictation", "live", "notifications",
                                  "center", "snap", "switcher", "osd", "lock", "preview", "theme",
@@ -399,7 +399,7 @@ class DesktopTest(unittest.TestCase):
         self.assertIn('aiworkspace/settings"', read("app", "common.sh"))
 
     def test_ai_home_works_with_the_desktop(self):
-        """AI Home: an app of its own (menu, dock, `aiw home`) that asks the same Claude over D-Bus."""
+        """Settings (AI Home before): an app of its own (menu, dock, `aiw home`) that asks the same Claude over D-Bus."""
         home = read("app", "home", "home.js")
         ext = read("app", "shell", "claude@aiworkspace", "extension.js")
         xml = ext[ext.index("const DBUS_XML"):ext.index("</node>")]
@@ -409,7 +409,7 @@ class DesktopTest(unittest.TestCase):
         self.assertIn("this._emitEvent(msg)", ext)
         # only GTK, libadwaita, GLib and the extension's own shared files: nothing to install
         for module in re.findall(r"^import .* from '([^']+)';", home, re.M):
-            self.assertTrue(module.startswith(("gi://", "../shell/claude@aiworkspace/")) or module in ("./pc.js", "cairo", "system"),
+            self.assertTrue(module.startswith(("gi://", "../shell/claude@aiworkspace/")) or module in ("./pc.js", "./system.js", "cairo", "system"),
                             module)
         self.assertNotIn("resource:///org/gnome/shell", read("app", "shell", "claude@aiworkspace", "customize.js"))
         setup = read("app", "setup.sh")
@@ -423,10 +423,16 @@ class DesktopTest(unittest.TestCase):
         for page in ("talk", "chats", "memory", "tools", "customize", "themes", "health", "account", "taste"):
             self.assertIn(f"['{page}', ", home)
         self.assertIn("new CustomizePage(", home)
-        self.assertIn("openHome()", read("app", "shell", "claude@aiworkspace", "extras.js"))
+        # the computer's own settings are in the same app, and GNOME's Settings is not a second one in the menu
+        system = read("app", "home", "system.js")
+        for page in ("network", "display", "sound", "notify", "power", "mouse", "keyboard", "time", "access", "privacy", "more"):
+            self.assertIn(f"{{id: '{page}', ", system)
+        self.assertRegex(setup, r'write_desktop "\$APPS/org\.gnome\.Settings\.desktop"[^\n]*\\\n[^\n]*"\$hidden"')
+        self.assertIn("org.gnome.Settings.desktop", aiw)  # `aiw undo` brings it back
+        self.assertNotIn("'AI Home'", ext + setup)
 
     def test_one_place(self):
-        """One app in the app menu (AI Home); the other entries are hidden, those of older versions are removed."""
+        """One app in the app menu (Settings); the other entries are hidden, those of older versions are removed."""
         setup = read("app", "setup.sh")
         entries = re.findall(r'write_desktop "\$APPS/aiworkspace-(\w+)\.desktop"((?:\\\n|[^\n])*)', setup)
         self.assertEqual({name for name, _ in entries}, {"home", "ask", "claude", "undo", "shots"})
@@ -545,12 +551,21 @@ class DesktopTest(unittest.TestCase):
         purposes = re.search(r"PURPOSES = new Set\(\[([\d, ]+)\]", read(ext, "floating.js")).group(1)
         self.assertFalse({2, 3, 4, 5, 6, 8, 9, 10} & {int(p) for p in purposes.split(",")})
 
-    def test_one_light(self):
-        """Every glow takes its colour from the one Light, and a menu that lays itself out again keeps its edge."""
+    def test_one_colour(self):
+        """Every colour comes from the theme (colours.js): no rainbow, no moving light, no colour of Claude's own."""
         ext = read("app", "shell", "claude@aiworkspace", "extension.js")
-        self.assertEqual(len(re.findall(r"_phase = \(", ext)), 1)
-        self.assertNotIn("COLORS", ext)
-        self.assertIn("if (!actor.has_allocation()) return;", ext)
+        colours = read("app", "shell", "claude@aiworkspace", "colours.js")
+        for old in ("RAINBOW", "PALETTE", "COLORS", "Light.", "rainbowmotion", "rainbowaccent"):
+            self.assertNotIn(old, ext)
+        self.assertIn("if (!actor.has_allocation()) return;", ext)  # a menu that lays itself out again keeps its edge
+        self.assertIn("accentOf(findTheme(this.conf.theme)", ext)
+        self.assertNotIn("gi://St", colours)
+        for name in re.findall(r"svg\.replace\('(#\w+)'|\.replace\('(#\w+)', mix", colours):
+            self.assertIn(name[0] or name[1], read("app", "assets", "ai-workspace.svg"))
+        # `aiw undo` gives the icons and the apps their own look back
+        self.assertIn("remove_colours", read("app", "aiw"))
+        self.assertIn("AI Workspace colours", read("app", "aiw"))
+        self.assertIn("'/* AI Workspace colours */'", ext)
 
     def test_push_to_talk(self):
         """Hold the Windows key and talk, let go and Claude answers; a shortcut like Windows+E puts it away."""

@@ -51,18 +51,22 @@ step '5/8  App menu and the Ctrl+Alt+A shortcut'
 mkdir -p "$APPS"
 ask_icon="$APP/assets/ai-workspace-ask.svg"
 icon="$APP/assets/ai-workspace.svg"
-# One app in the app menu: AI Home. The other entries stay for shortcuts and window icons, but hidden.
+# One app in the app menu: Settings, for the computer and for Claude. The other entries stay for shortcuts and window icons, but hidden.
 hidden='NoDisplay=true'
-write_desktop "$APPS/aiworkspace-home.desktop" 'AI Home' \
-    'Everything about Claude: talk, chats, memory, tools, PC health and settings' "$LOCALBIN/aiw home" \
-    "$icon" false "Keywords=claude;ai;assistant;siri;home;voice;chat;memory;settings;taste;rainbow;preferences;health;update;
+write_desktop "$APPS/aiworkspace-home.desktop" 'Settings' \
+    'This computer and Claude: Wi-Fi, display, sound, themes, chats, memory, PC health' "$LOCALBIN/aiw home settings" \
+    org.gnome.Settings false "Keywords=claude;ai;assistant;siri;home;voice;chat;memory;settings;taste;theme;icons;preferences;health;update;wifi;internet;network;bluetooth;display;screen;sound;volume;battery;power;mouse;touchpad;keyboard;language;time;privacy;printer;account;password;
 StartupWMClass=org.aiworkspace.Home
 StartupNotify=true
-Actions=ask;taste;health;
+Actions=ask;talk;taste;health;
 
 [Desktop Action ask]
 Name=Ask Claude
 Exec=$LOCALBIN/aiw show
+
+[Desktop Action talk]
+Name=Talk and chats
+Exec=$LOCALBIN/aiw home talk
 
 [Desktop Action taste]
 Name=4lii's Taste
@@ -79,15 +83,26 @@ write_desktop "$APPS/aiworkspace-shots.desktop" 'Screenshot' 'Draw on a screensh
     applets-screenshooter false "$hidden"$'\nStartupWMClass=org.aiworkspace.Shots'
 write_desktop "$APPS/aiworkspace-undo.desktop" 'Undo AI Workspace' 'Remove AI Workspace from this PC' \
     "$LOCALBIN/aiw undo --wait" "$icon" true "$hidden"
-# separate icons of older versions: all of it is in AI Home now
+# GNOME's own Settings leaves the app menu; its button in the top-right menu opens ours too (aiw undo brings it back)
+if command -v gnome-control-center >/dev/null; then
+    write_desktop "$APPS/org.gnome.Settings.desktop" 'Settings' 'Settings of this computer and Claude' \
+        "$LOCALBIN/aiw home settings" org.gnome.Settings false "$hidden"
+fi
+# separate icons of older versions: all of it is in Settings now
 rm -f "$APPS/aiworkspace-taste.desktop" "$APPS/aiworkspace-health.desktop" "$APPS/aiworkspace-update.desktop"
-# AI Home goes in the dock once (if it is taken out later, it stays out)
+# Settings goes in the dock once (if it is taken out later, it stays out)
 if [ ! -e "$DATA/home-pinned" ] && favs=$(gsettings get org.gnome.shell favorite-apps 2>/dev/null); then
     if [[ $favs != *"'aiworkspace-home.desktop'"* ]]; then
         if [[ $favs == *'[]'* ]]; then favs="['aiworkspace-home.desktop']"; else favs="${favs%]}, 'aiworkspace-home.desktop']"; fi
         gsettings set org.gnome.shell favorite-apps "$favs" 2>/dev/null
     fi
     : >"$DATA/home-pinned"
+fi
+# GNOME's Settings was in the dock too: once is enough
+if favs=$(gsettings get org.gnome.shell favorite-apps 2>/dev/null) &&
+    [[ $favs == *"'aiworkspace-home.desktop'"* && $favs == *"'org.gnome.Settings.desktop'"* ]]; then
+    favs=${favs//", 'org.gnome.Settings.desktop'"/}
+    gsettings set org.gnome.shell favorite-apps "${favs//"'org.gnome.Settings.desktop', "/}" 2>/dev/null
 fi
 update-desktop-database "$APPS" >/dev/null 2>&1
 # Claude lives in the desktop now, not as icons on it (older versions put two there)
@@ -99,7 +114,7 @@ else
     problems+=('Ctrl+Alt+A')
     warn 'Could not add the Ctrl+Alt+A shortcut (no GNOME settings found).'
 fi
-ok 'App menu: AI Home (everything about Claude is in it)'
+ok 'App menu: Settings (this computer and everything about Claude)'
 
 step '6/8  Persian: keyboard and the Vazirmatn font'
 if add_persian_keyboard; then

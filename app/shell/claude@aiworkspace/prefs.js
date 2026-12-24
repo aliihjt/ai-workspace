@@ -1,4 +1,4 @@
-// GNOME's Extensions app shows a "Settings" button for every extension: here it opens the real place, AI Home ›
+// GNOME's Extensions app shows a "Settings" button for every extension: here it opens the real place, Settings ›
 // 4lii's Taste, so there is one settings page only (settings.js).
 
 import Adw from 'gi://Adw';
@@ -14,13 +14,13 @@ export default class TastePreferences extends ExtensionPreferences {
         window.set_default_size(480, 260);
         const page = new Adw.PreferencesPage();
         const group = new Adw.PreferencesGroup({title: "4lii's Taste"});
-        const row = new Adw.ActionRow({title: 'Open the settings in AI Home', activatable: true});
+        const row = new Adw.ActionRow({title: 'Open the settings in Settings', activatable: true});
         const open = () => {
             try {
                 Gio.Subprocess.new([AIW, 'home', 'taste'], Gio.SubprocessFlags.NONE);
                 window.close();
             } catch (e) {
-                row.subtitle = `Could not open AI Home: ${e.message}`;
+                row.subtitle = `Could not open Settings: ${e.message}`;
             }
         };
         row.connect('activated', open);

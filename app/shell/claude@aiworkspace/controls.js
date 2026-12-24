@@ -411,7 +411,7 @@ export class Modes {
         this._list = new PopupMenu.PopupMenuSection();
         this._tile.menu.addMenuItem(this._list);
         this._line = new AskLine(ext, {key: 'aimodes', task: 'mode', write: 'A mode for studying at night…', button: 'Make it',
-            words: 'Claude makes a new mode from your words. AI Home › Tools takes it away again.',
+            words: 'Claude makes a new mode from your words. Settings › Tools takes it away again.',
             data: wish => ({wish, save: true}),
             done: ({id, mode}) => {
                 this._fill();

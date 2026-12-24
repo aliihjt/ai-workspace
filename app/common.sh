@@ -312,6 +312,14 @@ remove_theme() {  # puts back the wallpaper, colours and icons from before a the
     done <"$DATA/theme/previous"
     rm -rf "${DATA:?}/theme"
 }
+remove_colours() {  # the icon theme from before our app icons, and Claude's sign (_syncColours in extension.js)
+    local icons="${XDG_DATA_HOME:-$HOME/.local/share}/icons" now
+    now=$(gsettings get org.gnome.desktop.interface icon-theme 2>/dev/null)
+    if [[ $now == "'AIWorkspace-"* ]] && [ -s "$DATA/colours/icons-before" ]; then
+        gsettings set org.gnome.desktop.interface icon-theme "$(cat "$DATA/colours/icons-before")" 2>/dev/null
+    fi
+    rm -rf "$icons"/AIWorkspace-* "$icons/hicolor/scalable/apps/aiworkspace.svg" "${DATA:?}/colours" "${DATA:?}/rainbow"
+}
 remove_daylight() {  # the light or dark look from before "Light by day, dark by night" (extension.js)
     local key value
     if [ -f "$DATA/daylight/previous" ]; then
@@ -635,7 +643,7 @@ tweak_set() {  # schema key value "what it does"
     id="tweak-$(date +%s%N)"
     printf '%s\n' "$(date '+%Y-%m-%d %H:%M')" "${what//$'\n'/ }" "$schema" "$key" "$old" "$new" >"$TWEAKS/$id"
     echo "Changed: $what"
-    echo "To undo it: AI Home › Customize, or  aiw tweak undo $id"
+    echo "To undo it: Settings › Customize, or  aiw tweak undo $id"
 }
 
 tweak_undo() {  # id

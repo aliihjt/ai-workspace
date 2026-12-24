@@ -1,4 +1,4 @@
-// A small window with the things that use the accent colour, to see the rainbow in apps.
+// A small window with the things that use the accent colour, to see the theme's colour in apps.
 // gjs -m tools/gtk-test.js 4   (GTK 4)   |   gjs -m tools/gtk-test.js 3   (GTK 3)
 import System from 'system';
 
@@ -10,7 +10,7 @@ const gtk4 = version === '4.0';
 if (gtk4) Gtk.init();
 else Gtk.init(null);
 
-const win = new Gtk.Window({title: `Rainbow in apps (GTK ${version[0]})`, default_width: 420, default_height: 360});
+const win = new Gtk.Window({title: `Colours in apps (GTK ${version[0]})`, default_width: 420, default_height: 360});
 const box = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, spacing: 14,
     margin_top: 24, margin_bottom: 24, margin_start: 24, margin_end: 24});
 const add = w => (gtk4 ? box.append(w) : box.pack_start(w, false, false, 0));

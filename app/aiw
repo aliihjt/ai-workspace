@@ -155,8 +155,8 @@ case "$cmd" in
         esac
         ;;
     home)
-        # AI Home: everything about Claude in one app, voice first.  aiw home [PAGE [TAB]]
-        # pages: talk chats memory tools customize themes health account taste
+        # Settings: this computer and Claude in one app.  aiw home [PAGE [TAB]]
+        # pages: talk chats memory tools customize account themes taste health network display sound notify power mouse keyboard time access privacy more
         exec gjs -m "$APP/home/home.js" "$@"
         ;;
     preview-service)
@@ -173,7 +173,7 @@ case "$cmd" in
                     python3 "$APP/assistant/quick.py" theme >"$spec"
                 if grep -q '^{"ok": true' "$spec" && id=$(gjs -m "$APP/theme/make.js" "$spec") && is_made_theme "$id"; then
                     "$HERE/aiw" set theme "$id" >/dev/null
-                    echo "New theme: $id. It is on now. AI Home › Themes shows it, and Your own there brings back the old look."
+                    echo "New theme: $id. It is on now. Settings › Themes shows it, and Your own there brings back the old look."
                 else
                     python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["error"])' "$spec" 2>/dev/null ||
                         echo "That didn't work. Try again."
@@ -232,7 +232,7 @@ json.dump(modes, open(sys.argv[1], "w"), ensure_ascii=False)' "$DATA/modes.json"
         echo "Mode: $1"
         ;;
     storage)
-        # what fills the disk, and clearing what is safe to clear (AI Home › This PC › Storage)
+        # what fills the disk, and clearing what is safe to clear (Settings › This PC › Storage)
         exec python3 "$APP/system/storage.py" "$@"
         ;;
     shot)
@@ -260,7 +260,7 @@ json.dump(modes, open(sys.argv[1], "w"), ensure_ascii=False)' "$DATA/modes.json"
         echo "${said%???}"
         ;;
     taste)
-        # 4lii's Taste: the settings page of AI Home
+        # 4lii's Taste: the settings page of Settings
         exec "$LOCALBIN/aiw" home taste "$@"
         ;;
     welcome)
@@ -321,20 +321,21 @@ json.dump(modes, open(sys.argv[1], "w"), ensure_ascii=False)' "$DATA/modes.json"
         key="${1:-}"
         value="${2:-}"
         usage="Usage: aiw set KEY VALUE   (the same settings as the 4lii's Taste window)
-  enabled|hold|wake|autolisten|speak|screen|glow|selection|memory|bridge|aiindicator|files|history|search|rainbowmenus|rainbowwork|rainbowaccent|rainbowapps|macbar|smartmenu|maclook|macdock|maccc|clipboard|dictation|live|notifications|center|snap|switcher|preview|osd|lock|shots|appvolume|sysmon|modes|autodark|widgets|langpill|emoji|restore|floating|aibuttons|aicenter|aiwindows|aipreview|ailock|aiwriting|aishots|aisystem|aimodes|ainote|airestore  on|off
+  enabled|hold|wake|autolisten|speak|screen|glow|selection|memory|bridge|aiindicator|files|history|search|rainbowmenus|rainbowwork|rainbowapps|appicons|macbar|smartmenu|maclook|macdock|maccc|clipboard|dictation|live|notifications|center|snap|switcher|preview|osd|lock|shots|appvolume|sysmon|modes|autodark|widgets|langpill|emoji|restore|floating|aibuttons|aicenter|aiwindows|aipreview|ailock|aiwriting|aishots|aisystem|aimodes|ainote|airestore  on|off
   theme  own|aurora|ocean|sunset|rain|rose|forest|day, or one Claude made (aiw theme list)
-  rainbowmotion  gentle|lively|active   access  smart|ask|full (Claude's freedom)
+  access  smart|ask|full (Claude's freedom)
   holdtime  short|normal|long   voice|hearlang  auto|fa|en   hearing  accurate|fast   answers  short|detailed
+  iconshape  rounded|circle
   wakeword  hey|claude|computer|jarvis   wakesense  easy|normal|strict"
         case "$key" in
-            enabled | hold | wake | autolisten | speak | screen | glow | selection | memory | bridge | aiindicator | files | history | search | rainbowmenus | rainbowwork | rainbowaccent | rainbowapps | macbar | smartmenu | maclook | macdock | maccc | clipboard | dictation | live | notifications | center | snap | switcher | preview | osd | lock | shots | appvolume | sysmon | modes | autodark | widgets | langpill | emoji | restore | floating | aibuttons | aicenter | aiwindows | aipreview | ailock | aiwriting | aishots | aisystem | aimodes | ainote | airestore)
+            enabled | hold | wake | autolisten | speak | screen | glow | selection | memory | bridge | aiindicator | files | history | search | rainbowmenus | rainbowwork | rainbowapps | appicons | macbar | smartmenu | maclook | macdock | maccc | clipboard | dictation | live | notifications | center | snap | switcher | preview | osd | lock | shots | appvolume | sysmon | modes | autodark | widgets | langpill | emoji | restore | floating | aibuttons | aicenter | aiwindows | aipreview | ailock | aiwriting | aishots | aisystem | aimodes | ainote | airestore)
                 [[ $value =~ ^(on|off)$ ]] ;;
             holdtime) [[ $value =~ ^(short|normal|long)$ ]] ;;
             voice | hearlang) [[ $value =~ ^(auto|fa|en)$ ]] ;;
             hearing) [[ $value =~ ^(accurate|fast)$ ]] ;;
             access) [[ $value =~ ^(smart|ask|full)$ ]] ;;
-            rainbowmotion) [[ $value =~ ^(gentle|lively|active)$ ]] ;;
             theme) [[ $value =~ ^(own|aurora|ocean|sunset|rain|rose|forest|day)$ ]] || is_made_theme "$value" ;;
+            iconshape) [[ $value =~ ^(rounded|circle)$ ]] ;;
             answers) [[ $value =~ ^(short|detailed)$ ]] ;;
             wakeword) [[ $value =~ ^(hey|claude|computer|jarvis)$ ]] ;;
             wakesense) [[ $value =~ ^(easy|normal|strict)$ ]] ;;
@@ -362,17 +363,19 @@ json.dump(modes, open(sys.argv[1], "w"), ensure_ascii=False)' "$DATA/modes.json"
         rm -f "${XDG_DATA_HOME:-$HOME/.local/share}/nautilus/scripts/Ask Claude"
         remove_mac_look  # the look from before and Zorin's taskbar come back
         remove_theme     # and the wallpaper
+        remove_colours   # and the icons of the apps
         remove_daylight  # and your own light or dark
         remove_mode
         rm -f "${XDG_DATA_HOME:-$HOME/.local/share}/dbus-1/services/org.gnome.NautilusPreviewer.service"
         restore_shortcuts
-        for v in gtk-3.0 gtk-4.0; do  # the rainbow in apps
+        for v in gtk-3.0 gtk-4.0; do  # our colours in apps
             css="${XDG_CONFIG_HOME:-$HOME/.config}/$v/gtk.css"
-            [ -f "$css" ] && sed -i "/AI Workspace rainbow/d" "$css"
+            [ -f "$css" ] && sed -i -e "/AI Workspace colours/d" -e "/AI Workspace rainbow/d" "$css"
         done
         desk=$(desktop_dir)
         rm -f "$desk/aiworkspace-ask.desktop" "$desk/aiworkspace-claude.desktop" "$APPS"/aiworkspace-*.desktop
-        # AI Home out of the dock
+        rm -f "$APPS/org.gnome.Settings.desktop"  # GNOME's own Settings is in the app menu again
+        # Settings out of the dock
         if favs=$(gsettings get org.gnome.shell favorite-apps 2>/dev/null) && [[ $favs == *aiworkspace-home* ]]; then
             favs=${favs//", 'aiworkspace-home.desktop'"/}
             favs=${favs//"'aiworkspace-home.desktop', "/}
@@ -397,8 +400,8 @@ aiw show        open Claude in the desktop (same as holding the Windows key)
 aiw ask         ask Claude in this terminal
 aiw claude      open Claude in its own window
 aiw login       sign in to Claude          aiw welcome     the welcome tour again
-aiw home        open AI Home, the one place for Claude: talk, chats, memory, tools, Customize, PC health, settings
-aiw taste       open AI Home at 4lii's Taste (all settings)
+aiw home        open Settings, the one place for Claude: talk, chats, memory, tools, Customize, PC health, settings
+aiw taste       open Settings at 4lii's Taste (all settings)
 aiw wake-test   check that "Hey Claude" works: shows the microphone level and what it hears
 aiw tweak list  the changes Claude made in "Customize your OS how you want"; aiw tweak undo ID|all  undoes them
 aiw missed      "What did I miss?": Claude sums up the notifications waiting for you

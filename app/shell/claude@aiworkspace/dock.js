@@ -20,9 +20,8 @@ const REACH = 2.4;        // how many icons around the pointer grow too
 const GAP = 8;            // between the dock and the screen edge
 
 export class MacDock {
-    constructor(ext, logo) {
+    constructor(ext) {
         this._ext = ext;
-        this._logo = logo;
         this._ids = [];
         this._items = [];
     }
@@ -119,11 +118,9 @@ export class MacDock {
             running.forEach(app => this._add(this._appItem(app, false)));
         }
         this._box.add_child(new St.Widget({style_class: 'aiw-dock-separator', y_align: Clutter.ActorAlign.CENTER}));
-        // Claude is AI Home in the dock; without it pinned, a Claude button keeps a way in
-        const logo = Gio.File.new_for_path(this._logo);
+        // Claude's pages are in Settings; without it pinned, a Claude button keeps a way in
         if (!AppFavorites.getAppFavorites().isFavorite('aiworkspace-home.desktop')) {
-            this._add(this._special('Claude', logo.query_exists(null) ? new Gio.FileIcon({file: logo})
-                : new Gio.ThemedIcon({name: 'starred-symbolic'}), () => this._ext.show(false)));
+            this._add(this._special('Claude', new Gio.ThemedIcon({names: ['aiworkspace', 'starred-symbolic']}), () => this._ext.show(false)));
         }
         this._addTools();
         this._add(this._special('Trash', new Gio.ThemedIcon({name: 'user-trash'}),

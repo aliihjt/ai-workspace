@@ -152,7 +152,7 @@ export class EmojiPicker {
             card.navigate_focus(global.stage.get_key_focus(), to, false);
             return Clutter.EVENT_STOP;
         });
-        this._ext.trackRainbow(card);
+        this._ext.trackEdge(card);
         popup.near(at);
         entry.grab_key_focus();
     }

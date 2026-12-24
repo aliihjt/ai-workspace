@@ -11,33 +11,33 @@ export const SETTINGS_FILE = GLib.build_filenamev([GLib.get_user_config_dir(), '
 export const DEFAULTS = {
     enabled: 'on', hold: 'on', wake: 'on', speak: 'on', screen: 'on', glow: 'on', autolisten: 'on',
     selection: 'on', memory: 'on', bridge: 'on', files: 'on', history: 'on', search: 'on', aiindicator: 'on',
-    rainbowmenus: 'on', rainbowwork: 'on', rainbowaccent: 'on', rainbowapps: 'on', macbar: 'on', smartmenu: 'on',
+    rainbowmenus: 'on', rainbowwork: 'on', rainbowapps: 'on', appicons: 'on', macbar: 'on', smartmenu: 'on',
     maclook: 'on', macdock: 'on', maccc: 'on', clipboard: 'on', dictation: 'on', live: 'on', notifications: 'on',
     center: 'on', snap: 'on', switcher: 'on', osd: 'on', lock: 'on', preview: 'on', theme: 'own',
     shots: 'on', appvolume: 'on', sysmon: 'on', modes: 'on', autodark: 'off',
     widgets: 'on', langpill: 'on', emoji: 'on', restore: 'on', floating: 'on',
     aiwriting: 'on', aishots: 'on', aisystem: 'on', aimodes: 'on', ainote: 'on', airestore: 'on',
     aibuttons: 'on', aicenter: 'on', aiwindows: 'on', aipreview: 'on', ailock: 'on',
-    holdtime: 'normal', voice: 'auto', answers: 'short', hearing: 'accurate', hearlang: 'auto', rainbowmotion: 'gentle',
+    holdtime: 'normal', voice: 'auto', answers: 'short', iconshape: 'rounded', hearing: 'accurate', hearlang: 'auto',
     access: 'smart', wakeword: 'hey', wakesense: 'normal',
 };
 
 export const CHOICES = {
     holdtime: [['short', 'Short'], ['normal', 'Normal'], ['long', 'Long']],
     voice: [['auto', 'Automatic'], ['fa', 'Persian'], ['en', 'English']],
+    iconshape: [['rounded', 'Rounded'], ['circle', 'Circle']],
     answers: [['short', 'Short'], ['detailed', 'Detailed']],
     hearing: [['accurate', 'Accurate'], ['fast', 'Fast']],
     hearlang: [['auto', 'Automatic'], ['fa', 'Persian'], ['en', 'English']],
-    rainbowmotion: [['gentle', 'Gentle'], ['lively', 'Lively'], ['active', 'Only when Claude works']],
     access: [['smart', 'Smart'], ['ask', 'Ask first'], ['full', 'Full access']],
     wakeword: [['hey', 'Hey Claude'], ['claude', 'Claude'], ['computer', 'Computer'], ['jarvis', 'Jarvis']],
     get theme() { return [...THEMES, ...madeThemes()].map(t => [t.id, t.name]); },  // Claude makes new ones
     wakesense: [['easy', 'Easy'], ['normal', 'Normal'], ['strict', 'Strict']],
 };
 
-// The settings page in AI Home: categories on the front page › groups › rows [key, title, subtitle]
+// The settings page in Settings: categories on the front page › groups › rows [key, title, subtitle]
 export const PAGES = [
-    {id: 'claude', title: 'Claude', about: 'How you call it, how it answers', icon: 'starred-symbolic', color: 'purple', groups: [
+    {id: 'claude', title: 'Claude', about: 'How you call it, how it answers', icon: 'starred-symbolic', groups: [
         {title: 'Windows key', rows: [
             ['hold', 'Hold to talk', 'Hold it and talk; let go and Claude answers. A tap opens the menu; Windows+E and other shortcuts never open Claude.'],
             ['holdtime', 'Hold time', 'How long you hold the key before Claude starts to listen'],
@@ -67,11 +67,11 @@ export const PAGES = [
         {title: 'Also find Claude in', rows: [
             ['search', 'Search', '“Ask Claude: …” in the search results'],
             ['files', 'Files', 'Right-click a file › Scripts › Ask Claude'],
-            ['maccc', 'Control Center', 'Ask Claude and AI Home in the top-right menu, with rounder tiles'],
+            ['maccc', 'Control Center', 'Ask Claude in the top-right menu, with rounder tiles'],
             ['aiindicator', 'Top bar', 'A small AI mark that shows when Claude is working'],
         ]},
     ]},
-    {id: 'voice', title: 'Voice', about: 'Hearing, talking back, voice typing', icon: 'audio-input-microphone-symbolic', color: 'pink', groups: [
+    {id: 'voice', title: 'Voice', about: 'Hearing, talking back, voice typing', icon: 'audio-input-microphone-symbolic', groups: [
         {title: 'Hearing', rows: [
             ['autolisten', 'Listen when it opens', 'Off: Claude opens with the keyboard instead'],
             ['hearlang', 'I speak', 'Pick one if Claude often hears the wrong language'],
@@ -87,7 +87,7 @@ export const PAGES = [
                 'The microphone next to the cursor and in the dock: speak, and your words are typed where the cursor is, in any app. Heard on this PC only.'],
         ]},
     ]},
-    {id: 'privacy', title: 'Privacy', about: 'What Claude can see, remember and do', icon: 'security-high-symbolic', color: 'green', groups: [
+    {id: 'privacy', title: 'Privacy', about: 'What Claude can see, remember and do', icon: 'security-high-symbolic', groups: [
         {title: 'Claude can do', rows: [
             ['access', 'Claude’s freedom',
                 'Ask first: asks before every change. Smart: everyday things and your own files without asking. Disks and the admin password stay off limits.'],
@@ -102,7 +102,7 @@ export const PAGES = [
             ['bridge', 'Shared memory (AI Bridge)', 'Uses and adds to the memory your other AIs share (Claude account connector)'],
         ]},
     ]},
-    {id: 'desktop', title: 'Desktop', about: 'Notifications, windows, typing, lock screen', icon: 'video-display-symbolic', color: 'blue', weather: true, groups: [
+    {id: 'desktop', title: 'Desktop', about: 'Notifications, windows, typing, lock screen', icon: 'video-display-symbolic', weather: true, groups: [
         {title: 'Notifications and widgets', rows: [
             ['center', 'Widgets and grouped notifications', 'Click the clock: weather, battery, the Persian date, and notifications by app'],
             ['widgets', 'Widgets on the desktop', 'Behind the windows: the time and both dates, the weather, a note and a timer. Drag the clock to move them.'],
@@ -133,38 +133,40 @@ export const PAGES = [
             ['smartmenu', 'Smart menu', 'Tap the Windows key. Off: the tap opens Zorin’s menu'],
         ]},
     ]},
-    {id: 'look', title: 'Look', about: 'Themes, Mac style, the rainbow', icon: 'applications-graphics-symbolic', color: 'orange', groups: [
+    {id: 'look', title: 'Look', about: 'Themes, app icons, Mac style, edges', icon: 'applications-graphics-symbolic', groups: [
         {title: 'Style', rows: [
-            ['theme', 'Theme', 'Wallpaper, colours and icons together. See them on the Themes page.'],
+            ['theme', 'Theme', 'Wallpaper, icons and one colour for everything. See them on the Themes page.'],
             ['autodark', 'Light by day, dark by night', 'Changes at sunrise and sunset of your city. The Mac look, which is dark, is then for the night.'],
             ['maclook', 'Mac look', 'A dark macOS-style look for apps, and the Mac cursor'],
         ]},
-        {title: 'Moving colours', rows: [
-            ['rainbowmenus', 'Menus and notifications', 'A glowing edge around them'],
-            ['rainbowaccent', 'Buttons, switches and sliders', 'The chosen ones glow, in the desktop’s menus'],
-            ['glow', 'Edges of Claude’s panel', 'The screen’s edges glow while Claude is open'],
-            ['rainbowwork', 'Screen edges while Claude works', 'So you can see it is busy after you close it'],
-            ['rainbowapps', 'In apps too', 'Still, not moving; apps pick it up the next time they open'],
-            ['rainbowmotion', 'Motion', 'How fast the colours move'],
+        {title: 'Apps', rows: [
+            ['appicons', 'One design for all app icons', 'Rounded icons in the colour of the theme. New apps get one too.'],
+            ['iconshape', 'Shape of the icons', 'Rounded corners, or full circles'],
+            ['rainbowapps', 'Apps match the desktop', 'Files, Contacts, Calculator and the others: the theme’s colour, soft tint and round corners. They pick it up the next time they open.'],
+        ]},
+        {title: 'Edges in the theme’s colour', rows: [
+            ['rainbowmenus', 'Menus and notifications', 'A soft edge around them'],
+            ['glow', 'Claude’s panel', 'The screen’s edges glow while Claude is open'],
+            ['rainbowwork', 'While Claude works', 'So you can see it is busy after you close it'],
         ]},
     ]},
 ];
 
 // one tap sets many options at once (the Simple page); voice and hold time stay as they are
 const PRESET_KEYS = ['hold', 'wake', 'speak', 'live', 'notifications', 'screen', 'selection', 'memory', 'bridge', 'files', 'search', 'history', 'autolisten',
-    'glow', 'rainbowmenus', 'rainbowwork', 'rainbowaccent', 'rainbowapps', 'rainbowmotion', 'aiindicator',
+    'glow', 'rainbowmenus', 'rainbowwork', 'aiindicator',
     'smartmenu', 'macbar', 'maclook', 'macdock', 'answers', 'access'];
 export const PRESETS = {
     simple: Object.fromEntries(PRESET_KEYS.map(k => [k, DEFAULTS[k]]).concat([
         ['wake', 'off'], ['speak', 'off'], ['live', 'off'], ['screen', 'off'], ['selection', 'off'], ['rainbowmenus', 'off'],
-        ['rainbowaccent', 'off'], ['rainbowapps', 'off'], ['access', 'ask']])),
+        ['access', 'ask']])),
     balanced: Object.fromEntries(PRESET_KEYS.map(k => [k, DEFAULTS[k]])),
     everything: Object.fromEntries(PRESET_KEYS.map(k => [k, k in CHOICES ? DEFAULTS[k] : 'on']).concat([
-        ['answers', 'detailed'], ['rainbowmotion', 'lively'], ['access', 'smart']])),
+        ['answers', 'detailed'], ['access', 'smart']])),
 };
 export const PRESET_NAMES = [['simple', 'Simple', 'The basics: hold the Windows key, type or talk, Claude asks first'],
-    ['balanced', 'Balanced', 'Recommended: voice, Hey Claude, the screen and a gentle rainbow'],
-    ['everything', 'Everything', 'Every feature on, livelier rainbow, longer answers']];
+    ['balanced', 'Balanced', 'Recommended: voice, Hey Claude, and it can see the screen'],
+    ['everything', 'Everything', 'Every feature on, longer answers']];
 
 // which preset the settings match now (null: your own mix)
 export function currentPreset(conf) {
@@ -174,7 +176,7 @@ export function currentPreset(conf) {
     return null;
 }
 
-// buttons on the settings page (run by the extension over D-Bus: Action). Others have their own place in AI Home:
+// buttons on the settings page (run by the extension over D-Bus: Action). Others have their own place in Settings:
 // Tools (area, clipboard, missed), This PC, Chats (clearhistory), Memory (forget), + (new)
 export const ACTIONS = [
     ['tour', 'Welcome tour', 'Show me around again'],

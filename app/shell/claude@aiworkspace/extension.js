@@ -23,6 +23,7 @@ import {Extension, InjectionManager} from 'resource:///org/gnome/shell/extension
 import {CHOICES, PRESETS, readSettings, validValue, writeSettings} from './taste.js';
 import {MacDock} from './dock.js';
 import {AppVolume, Modes, SystemMonitor} from './controls.js';
+import {accentOf, appCss, logo, macCss, onPane, shellCss} from './colours.js';
 import {isNight} from './daylight.js';
 import {dropHints, hint} from './hint.js';
 import {SessionRestore} from './session.js';
@@ -45,10 +46,6 @@ const HOLD_MS = 550;          // how long the Windows key must be held ("normal"
 const HOLD_TIMES = {short: 350, normal: HOLD_MS, long: 900};
 const POLL_MS = 50;
 const GLOW = 64;              // glow width at the screen edges, px
-const ACCENTS = {
-    blue: '#1f8fe5', green: '#2eb872', grey: '#7a8794', orange: '#f28a30', purple: '#8e5cf7',
-    red: '#e5484d', brown: '#a8774e', yellow: '#d9a21b', teal: '#14a39a', pink: '#e05297', slate: '#64748b',
-};
 const DBUS_XML = `<node>
   <interface name="org.aiworkspace.Claude">
     <method name="Show"><arg type="b" direction="in" name="listen"/></method>
@@ -84,7 +81,7 @@ const DBUS_XML = `<node>
 const DATA = GLib.build_filenamev([GLib.get_user_data_dir(), 'aiworkspace']);
 const HELPER = GLib.build_filenamev([DATA, 'app', 'assistant', 'assistant.py']);
 const VOICE_BIN = GLib.build_filenamev([DATA, 'voice', 'sherpa', 'bin', 'sherpa-onnx-offline']);
-const LOGO = GLib.build_filenamev([DATA, 'app', 'assets', 'ai-workspace.svg']);
+const LOGO_SOURCE = GLib.build_filenamev([DATA, 'app', 'assets', 'ai-workspace.svg']);
 const SYMBOLIC = GLib.build_filenamev([DATA, 'app', 'assets', 'claude-symbolic.svg']);
 const AIW = GLib.build_filenamev([GLib.get_home_dir(), '.local', 'bin', 'aiw']);
 const HISTORY_FILE = GLib.build_filenamev([DATA, 'history.json']);
@@ -96,7 +93,15 @@ const MISSED_NUDGE = 3;  // this many new ones while away (locked or Do Not Dist
 const FIRST_SEEN = new WeakMap();
 const WELCOME_DONE = GLib.build_filenamev([DATA, 'welcome-done']);
 const CREDENTIALS = GLib.build_filenamev([GLib.get_home_dir(), '.claude', '.credentials.json']);
-// the search result belongs to AI Home: GNOME leaves out results of apps hidden from the app menu (NoDisplay)
+// the search result belongs to Settings: GNOME leaves out results of apps hidden from the app menu (NoDisplay)
+// Claude's sign as a picture, in the theme's colour (_syncColours writes it there)
+const LOGO = GLib.build_filenamev([GLib.get_user_data_dir(), 'icons', 'hicolor', 'scalable', 'apps', 'aiworkspace.svg']);
+const logoIcon = () => new Gio.ThemedIcon({names: ['aiworkspace', 'starred-symbolic']});
+const COLOURS_DIR = GLib.build_filenamev([DATA, 'colours']);
+const SHELL_CSS = GLib.build_filenamev([COLOURS_DIR, 'shell.css']);
+const MAC_CSS = GLib.build_filenamev([DATA, 'mac', 'gtk4', 'aiworkspace.css']);  // next to its pictures
+const ICONS_BASE = GLib.build_filenamev([COLOURS_DIR, 'icons-before']);  // the icon theme under ours
+const OUR_ICONS = /^AIWorkspace-/;
 const HOME_DESKTOP = GLib.build_filenamev([GLib.get_user_data_dir(), 'applications', 'aiworkspace-home.desktop']);
 const NAUTILUS_SCRIPT = GLib.build_filenamev([GLib.get_user_data_dir(), 'nautilus', 'scripts', 'Ask Claude']);
 const NAUTILUS_SOURCE = GLib.build_filenamev([DATA, 'app', 'nautilus', 'Ask Claude']);
@@ -152,8 +157,7 @@ class ClaudeSearchProvider {
     }
 
     getResultMetas(ids) {
-        const gicon = Gio.File.new_for_path(LOGO).query_exists(null)
-            ? new Gio.FileIcon({file: Gio.File.new_for_path(LOGO)}) : new Gio.ThemedIcon({name: 'starred-symbolic'});
+        const gicon = logoIcon();
         return Promise.resolve(ids.map(id => ({
             id,
             name: `Ask Claude: ${id.slice(4)}`,
@@ -175,61 +179,13 @@ class ClaudeSearchProvider {
     }
 }
 
-// ------------------------------------------------------------------ one light over the whole screen
-// Everything that glows (menu and panel edges, switched-on tiles, sliders, buttons, "AI" in the top bar, the screen
-// edges, the wave) takes its colour from the same moving rainbow, by where it is on the screen: so a button always
-// has the colour of the edge next to it. One clock, one list of colours; nothing keeps a colour or speed of its own.
-const RAINBOW = [[1.00, 0.36, 0.33], [1.00, 0.68, 0.22], [0.36, 0.84, 0.45], [0.22, 0.70, 1.00],
-    [0.56, 0.42, 1.00], [1.00, 0.36, 0.78]];
-let PALETTE = null;  // with a theme chosen the light moves through the theme's own colours
-const hexOf = c => `#${c.map(x => Math.round(x * 255).toString(16).padStart(2, '0')).join('')}`;
-
-const Light = {
-    speed: () => 0,  // rounds a second, set by the extension (the "Motion" setting, faster while Claude works)
-    _phase: 0,
-    _at: 0,
-    get phase() {
-        const now = GLib.get_monotonic_time() / 1e6;
-        this._phase = (this._phase + (now - (this._at || now)) * this.speed()) % 1;
-        this._at = now;
-        return this._phase;
-    },
-    // one round of the colours, in pixels along x + y
-    get wave() { return 1200 * St.ThemeContext.get_for_stage(global.stage).scale_factor; },
-    // where a point of the screen is in the round, 0..1
-    at(x, y) { return (((x + y) / this.wave + this.phase) % 1 + 1) % 1; },
-    colour(t) {
-        const list = PALETTE ?? RAINBOW;
-        const p = ((t % 1) + 1) % 1 * list.length, i = Math.floor(p) % list.length, part = p - Math.floor(p);
-        return hexOf(list[i].map((x, n) => x + (list[(i + 1) % list.length][n] - x) * part));
-    },
-    // the colours at the left and right end of something on the screen; small steps, so a style changes only
-    // when the colour really does. null while it has no place yet (then it keeps what it has)
-    of(actor) {
-        if (!actor.get_stage()) return null;
-        const [x, y] = actor.get_transformed_position(), [w, h] = actor.get_transformed_size();
-        if (Number.isNaN(x + y + w + h) || !w) return null;
-        const left = Math.round(this.at(x, y + h / 2) * 120) / 120;
-        return [this.colour(left), this.colour(left + Math.round(w / this.wave * 120) / 120)];
-    },
-    fill([left, right]) {
-        return `background-color: ${left}; background-gradient-direction: horizontal; ` +
-            `background-gradient-start: ${left}; background-gradient-end: ${right};`;
-    },
-    // the light behind an area whose top left corner is at x, y
-    gradient(x, y, w, h, alpha = 1) {
-        const list = PALETTE ?? RAINBOW, wave = this.wave;
-        const start = -this.at(x, y) * wave;
-        const rounds = Math.ceil((w + h) / wave) + 1, end = start + rounds * wave;
-        const g = new Cairo.LinearGradient(start / 2, start / 2, end / 2, end / 2);
-        const n = list.length * rounds;
-        for (let i = 0; i <= n; i++) g.addColorStopRGBA(i / n, ...list[i % list.length], alpha);
-        return g;
-    },
-};
+// ------------------------------------------------------------------ one colour: the theme's
+// The edges that are drawn by hand (menus, panels, the screen) use this; everything else gets it from the style sheet that
+// colours.js makes. Nothing here has a colour of its own, and it does not move.
+let EDGE = [0.4, 0.6, 1];
 
 // ------------------------------------------------------------------ the Siri-style wave in the panel
-// Rainbow bars that follow your voice while Claude listens, shimmer while it thinks, and dance while it talks.
+// Bars that follow your voice while Claude listens, shimmer while it thinks, and dance while it talks.
 class VoiceWave {
     static BARS = 11;
 
@@ -279,12 +235,7 @@ class VoiceWave {
         const t = this._t;
         const n = VoiceWave.BARS;
         this._level *= 0.92;
-        // the middle bar has the light's colour there; the others spread out from it, so the wave stays a rainbow
-        const [x, y] = this.actor.get_transformed_position(), [w, h] = this.actor.get_transformed_size();
-        const light = Number.isNaN(x + y + w + h) ? 0 : Math.round(Light.at(x + w / 2, y + h / 2) * 60) / 60;
         this._bars.forEach((bar, i) => {
-            const style = `background-color: ${Light.colour(light + 0.85 * (i / (n - 1) - 0.5))};`;
-            if (bar.actor.get_style() !== style) bar.actor.set_style(style);
             const middle = Math.exp(-(((i - (n - 1) / 2) / (n / 3.2)) ** 2));  // taller in the middle
             let target = 6;
             if (this.mode === 'listening')
@@ -368,7 +319,6 @@ class EdgeGlow extends St.Widget {
     _paint(area, side) {
         const cr = area.get_context();
         const [w, h] = area.get_surface_size();
-        const g = Light.gradient(...area.get_transformed_position(), w, h);
         // strongest at the screen edge, fading towards the middle
         const depth = GLOW * (0.55 + 0.45 * this._level);
         let m;
@@ -377,52 +327,32 @@ class EdgeGlow extends St.Widget {
         else if (side === 'left') m = new Cairo.LinearGradient(0, 0, depth, 0);
         else m = new Cairo.LinearGradient(w, 0, w - depth, 0);
         const a = Math.min(1, 0.95 * this._level * this._fade);
-        m.addColorStopRGBA(0, 0, 0, 0, a);
-        m.addColorStopRGBA(0.35, 0, 0, 0, a * 0.45);
-        m.addColorStopRGBA(1, 0, 0, 0, 0);
-        cr.setSource(g);
-        cr.mask(m);
+        m.addColorStopRGBA(0, ...EDGE, a);
+        m.addColorStopRGBA(0.35, ...EDGE, a * 0.45);
+        m.addColorStopRGBA(1, ...EDGE, 0);
+        cr.setSource(m);
+        cr.paint();
         cr.$dispose();
     }
 });
 
-// ------------------------------------------------------------------ rainbow edges on menus and notifications
+// ------------------------------------------------------------------ edges around menus and notifications
 
-// The accent colour in apps (GTK 3 and GTK 4/libadwaita): a rainbow instead of one colour.
-// Imported from ~/.config/gtk-3.0/gtk.css and ~/.config/gtk-4.0/gtk.css; apps pick it up when they start.
-const GTK_CSS = GLib.build_filenamev([DATA, 'rainbow', 'gtk.css']);
-const GTK_MARK = "/* AI Workspace rainbow, 4lii's Taste */";
-function gtkRainbowCss(own) {
-    const colours = own ? [...own, own[0]].join(', ') : [...RAINBOW, RAINBOW[0]].map(hexOf).join(', ');
-    // still, not moving: a moving accent makes every open app redraw itself all the time (flicker, on NVIDIA especially)
-    return `${GTK_MARK}
-switch:checked, check:checked, radio:checked, checkbutton check:checked, radiobutton radio:checked,
-scale highlight, scale trough highlight, progressbar progress, levelbar block.filled,
-button.suggested-action, button.suggested-action:hover, button.default, .suggested-action {
-  background-image: linear-gradient(90deg, ${colours});
-  background-size: 100% 100%;
-  border-color: transparent;
-}
-
-button.suggested-action, .suggested-action, button.default { color: #ffffff; }
-`;
-}
+const APPS_CSS = version => GLib.build_filenamev([COLOURS_DIR, `${version}.css`]);
+const GTK_MARK = '/* AI Workspace colours */';
+const OLD_MARK = 'AI Workspace rainbow';  // before 2026-12-24
 
 const FRAME_MARGIN = 10;  // room for the glow outside the edge
 const GLOW_GIVE_UP_S = 180;  // the work glow goes away when Claude has said nothing for this long
-const WATCHED = new WeakSet();  // actors whose destruction the rainbow accents listen for
 
-class RainbowLayer {
-    // A glowing rainbow edge around open menus and notification banners. The edge is its own actor, placed
-    // before every frame is drawn (so it never lags behind a menu that moves or animates), just above the
-    // menu (so dialogs, the screenshot tool and on-screen popups stay on top of it), and repainted only when
-    // its colours move. The accent colours inside the menu are set only when they change.
+class EdgeLayer {
+    // A soft edge in the theme's colour around open menus and notification banners. It is its own actor, placed before
+    // every frame is drawn (so it never lags behind a menu that moves or animates), just above the menu (so dialogs,
+    // the screenshot tool and on-screen popups stay on top of it), and drawn again only when its size or colour changes.
     constructor(ext) {
         this._ext = ext;
         this._frames = new Map();
-        this._timer = 0;
         this._later = 0;
-        this._ticks = 0;
     }
 
     track(actor, menu = null) {
@@ -443,7 +373,6 @@ class RainbowLayer {
             });
         }
         this._place(actor, frame);
-        this._ext.paintAccents(actor);
         this._start();
     }
 
@@ -462,7 +391,6 @@ class RainbowLayer {
             } catch {}
         }
         frame.area.destroy();
-        this._ext.clearAccents(actor);
         if (!this._frames.size) this._stop();
     }
 
@@ -472,30 +400,20 @@ class RainbowLayer {
     }
 
     _start() {
-        if (!this._later) {
-            this._later = global.compositor.get_laters().add(Meta.LaterType.BEFORE_REDRAW, () => {
-                for (const [actor, frame] of this._frames) this._place(actor, frame);
-                return GLib.SOURCE_CONTINUE;
-            });
-        }
-        if (this._timer) return;
-        this._timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 40, () => {
-            const moving = Light.speed() > 0;
-            this._ticks++;
-            for (const [actor, frame] of this._frames) {
-                if (moving) frame.area.queue_repaint();
-                // ~12 times a second: a tile switched off loses its colour quickly; only changed styles are set
-                if (this._ticks % 2 === 0) this._ext.paintAccents(actor);
-            }
-            if (moving && this._ticks % 2 === 0) this._ext.paintIndicator();
+        if (this._later) return;
+        this._later = global.compositor.get_laters().add(Meta.LaterType.BEFORE_REDRAW, () => {
+            for (const [actor, frame] of this._frames) this._place(actor, frame);
             return GLib.SOURCE_CONTINUE;
         });
     }
 
+    repaint() {
+        for (const frame of this._frames.values()) frame.area.queue_repaint();
+    }
+
     _stop() {
         dropHints();
-        if (this._timer) GLib.source_remove(this._timer);
-        this._timer = 0;
+        dropHints();
         if (this._later) global.compositor.get_laters().remove(this._later);
         this._later = 0;
     }
@@ -547,11 +465,10 @@ class RainbowLayer {
             cr.arc(x0 + r, y0 + r, r, Math.PI, 1.5 * Math.PI);
             cr.closePath();
         };
-        for (const [width, alpha] of [[14, 0.07], [8, 0.16], [4, 0.38], [1.6, 0.95]]) {
-            const g = Light.gradient(area.x, area.y, w, h, alpha);
+        for (const [width, alpha] of [[14, 0.05], [8, 0.10], [4, 0.22], [1.4, 0.70]]) {
             path();
             cr.setLineWidth(width);
-            cr.setSource(g);
+            cr.setSourceRGBA(...EDGE, alpha);
             cr.stroke();
         }
         cr.$dispose();
@@ -658,7 +575,7 @@ class SmartMenu {
             bottom.add_child(b);
             return b;
         };
-        round('preferences-system-symbolic', 'Settings', () => spawn(['gnome-control-center']));
+        round('preferences-system-symbolic', 'Settings', () => this._ext.openHome('settings'));
         round('system-lock-screen-symbolic', 'Lock', () => Main.screenShield?.lock(true));
         round('weather-clear-night-symbolic', 'Sleep', () => spawn(['systemctl', 'suspend']));
         round('system-reboot-symbolic', 'Restart', () => spawn(['gnome-session-quit', '--reboot']));
@@ -705,7 +622,7 @@ class SmartMenu {
         this._card.set_pivot_point(0.5, 0.5);
         this._card.ease({opacity: 255, scale_x: 1, scale_y: 1, duration: 180, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
         this._entry.grab_key_focus();
-        this._ext.trackRainbow(this._card);
+        this._ext.trackEdge(this._card);
     }
 
     close() {
@@ -808,8 +725,7 @@ class SmartMenu {
     }
 
     _claudeIcon(size = 28) {
-        const gicon = Gio.File.new_for_path(LOGO).query_exists(null)
-            ? new Gio.FileIcon({file: Gio.File.new_for_path(LOGO)}) : new Gio.ThemedIcon({name: 'starred-symbolic'});
+        const gicon = logoIcon();
         return new St.Icon({gicon, icon_size: size});
     }
 
@@ -890,10 +806,8 @@ class SmartMenu {
         }
         this._link('All apps', 'view-app-grid-symbolic', () => this.showAllApps());
         this._section('Claude');
-        // two ways in, and what is waiting for you; everything else about Claude is in AI Home
+        // one way in, and what is waiting for you; everything else about Claude is in Settings
         const chips = [['Ask Claude', this._ext.claudeIcon(), () => this._ext.show(this._ext.voiceFirst()), 'Talk or type']];
-        if (!AppFavorites.getAppFavorites().isFavorite('aiworkspace-home.desktop'))  // else it is in Pinned above
-            chips.push(['AI Home', 'user-home-symbolic', () => this._ext.openHome(), 'Your chats, tools, themes and all the settings']);
         const missed = this._ext.missedCount();
         if (missed) {
             chips.push([`What did I miss? (${missed})`, 'preferences-system-notifications-symbolic',
@@ -1073,9 +987,8 @@ class MacBar {
         const menu = button.menu;
         menu.addAction('About This PC', () => spawn(['gnome-control-center', 'about']));
         menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
-        menu.addAction('System Settings…', () => spawn(['gnome-control-center']));
+        menu.addAction('Settings…', () => this._ext.openHome('settings'));
         menu.addAction('App Store…', () => spawn(['gnome-software']));
-        menu.addAction('AI Home…', () => this._ext.openHome());
         menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
         menu.addAction('Sleep', () => spawn(['systemctl', 'suspend']));
         menu.addAction('Restart…', () => spawn(['gnome-session-quit', '--reboot']));
@@ -1121,7 +1034,7 @@ class MacBar {
 // ------------------------------------------------------------------ "AI" in the top bar
 
 // A sparkle and "AI" next to the clock and Wi-Fi, so it is always clear this computer has Claude built in.
-// It shows what Claude is doing (Listening… Thinking… Talking…) in moving rainbow colours; a click opens Claude.
+// It shows what Claude is doing (Listening… Thinking… Talking…) in the theme's colour; a click opens Claude.
 const AiIndicator = GObject.registerClass(
 class AiIndicator extends PanelMenu.Button {
     _init(ext) {
@@ -1140,39 +1053,14 @@ class AiIndicator extends PanelMenu.Button {
             else ext.show(ext.voiceFirst());
             return Clutter.EVENT_STOP;
         });
-        this.paint();
-        this._schedule();
-        this.connect('destroy', () => {
-            if (this._timer) GLib.source_remove(this._timer);
-            this._timer = 0;
-        });
-    }
-
-    // twice a second while idle, more often while Claude works; an open menu paints it along (paintIndicator)
-    _schedule() {
-        if (this._timer) GLib.source_remove(this._timer);
-        this._timer = 0;
-        this._timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, this._busy ? 100 : 500, () => {
-            this.paint();
-            return GLib.SOURCE_CONTINUE;
-        });
     }
 
     setState(state, speaking) {
         const busy = speaking || ['listening', 'transcribing', 'thinking', 'working'].includes(state);
-        if (busy !== this._busy) {
-            this._busy = busy;
-            this._schedule();
-        }
+        if (busy) this.add_style_class_name('aiw-ai-busy');
+        else this.remove_style_class_name('aiw-ai-busy');
         this._label.text = speaking ? 'Talking…' : state === 'listening' ? 'Listening…'
             : ['transcribing', 'thinking', 'working'].includes(state) ? 'Thinking…' : 'AI';
-    }
-
-    paint() {
-        const c1 = Light.of(this._icon)?.[0], c2 = Light.of(this._label)?.[0];
-        if (!c1 || !c2) return;
-        if (this._icon.get_style() !== `color: ${c1};`) this._icon.set_style(`color: ${c1};`);
-        if (this._label.get_style() !== `color: ${c2};`) this._label.set_style(`color: ${c2};`);
     }
 });
 
@@ -1252,6 +1140,21 @@ export default class ClaudeExtension extends Extension {
         this._interface = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
         this._themeIds = ['changed::color-scheme', 'changed::gtk-theme']
             .map(sig => this._interface.connect(sig, () => this._applyTheme()));
+        // another icon theme chosen in Zorin's settings: ours is made again over it
+        this._themeIds.push(this._interface.connect('changed::icon-theme', () => {
+            if (!OUR_ICONS.test(this._interface.get_string('icon-theme'))) this._syncAppIcons();
+        }));
+        // a new app gets its icon a moment after it is installed; and once after log-in
+        const newIcons = seconds => {
+            if (this._installedTimer) GLib.source_remove(this._installedTimer);
+            this._installedTimer = GLib.timeout_add_seconds(GLib.PRIORITY_LOW, seconds, () => {
+                this._installedTimer = 0;
+                this._syncAppIcons(true);
+                return GLib.SOURCE_REMOVE;
+            });
+        };
+        this._installedId = Shell.AppSystem.get_default().connect('installed-changed', () => newIcons(4));
+        newIcons(20);
         this._applyTheme();
         this._monitorsId = Main.layoutManager.connect('monitors-changed', () => {
             this._layout();
@@ -1268,11 +1171,11 @@ export default class ClaudeExtension extends Extension {
         this._dbus.export(Gio.DBus.session, '/org/aiworkspace/Claude');
         this._nameId = Gio.bus_own_name_on_connection(Gio.DBus.session, 'org.aiworkspace.Claude',
             Gio.BusNameOwnerFlags.REPLACE, null, null);
-        // AI Home closed or crashed without saying so: it is not in front anymore
+        // Settings closed or crashed without saying so: it is not in front anymore
         this._homeWatch = Gio.bus_watch_name_on_connection(Gio.DBus.session, 'org.aiworkspace.Home',
             Gio.BusNameWatcherFlags.NONE, null, () => this.HomeActive(false));
 
-        this._startRainbow();
+        this._startEdges();
         this._macbar = new MacBar(this);
         this._syncMacBar();
         this._syncAiIndicator();
@@ -1457,17 +1360,16 @@ export default class ClaudeExtension extends Extension {
         return ['listening', 'transcribing', 'thinking', 'working'].includes(this._state) || !!this._speaking;
     }
 
-    // Rainbow edges on every GNOME menu (top bar, system menu, Zorin menu) and on notifications,
+    // Edges in the theme's colour on every GNOME menu (top bar, system menu, Zorin menu) and on notifications,
     // and a soft screen-edge glow while Claude works with the panel closed.
-    _startRainbow() {
-        Light.speed = () => this._lightSpeed();
-        this._rainbow = new RainbowLayer(this);
-        const layer = this._rainbow;
+    _startEdges() {
+        this._edges = new EdgeLayer(this);
+        const layer = this._edges;
         const ext = this;
         this._injections = new InjectionManager();
         this._injections.overrideMethod(PopupMenu.PopupMenu.prototype, 'open', original => function (...args) {
             original.call(this, ...args);
-            if ((ext.conf.rainbowmenus === 'on' || ext.conf.rainbowaccent === 'on') && ext.conf.enabled === 'on')
+            if (ext.conf.rainbowmenus === 'on' && ext.conf.enabled === 'on')
                 layer.track(this.box, this);
         });
         const bannerBin = Main.messageTray._bannerBin;
@@ -1476,140 +1378,136 @@ export default class ClaudeExtension extends Extension {
                 if (this.conf.rainbowmenus === 'on' && this.conf.enabled === 'on') layer.track(banner);
             });
         }
-        this._syncAppsRainbow();
         this._workGlow = new EdgeGlow();
         Main.layoutManager.uiGroup.add_child(this._workGlow);
         const m = Main.layoutManager.primaryMonitor;
         if (m) this._workGlow.layoutFor(m);
     }
 
-    // every place the desktop uses its accent colour: switched-on tiles, switches, sliders, chosen values
-    paintAccents(root) {
-        if (!root || this.conf.rainbowaccent !== 'on' || this.conf.enabled !== 'on') {
-            this.clearAccents(root);
+    // The theme's colour, everywhere: the desktop's style sheet, the hand-drawn edges, the apps, Claude's sign, app icons.
+    _syncColours() {
+        if (!this._interface || !this._edges) return;
+        const iface = this._interface;
+        const system = iface.settings_schema.has_key('accent-color') ? iface.get_string('accent-color') : null;
+        const accent = this._accent = accentOf(findTheme(this.conf.theme), iface.get_string('gtk-theme'), system);
+        // GNOME's own menus get the pane's tone only when their words are light (a light look keeps its own menus)
+        let menus = false;
+        try {
+            const words = Main.panel.statusArea.quickSettings.menu.box.get_theme_node().get_foreground_color();
+            menus = !!findTheme(this.conf.theme).color && !this._light && words.red + words.green + words.blue > 480;
+        } catch {}
+        const css = shellCss(accent, menus);
+        EDGE = rgbOf(onPane(accent, this._light));
+        try {
+            GLib.mkdir_with_parents(COLOURS_DIR, 0o755);
+            if (css !== this._shellCss) {
+                const sheet = Gio.File.new_for_path(SHELL_CSS), theme = St.ThemeContext.get_for_stage(global.stage).get_theme();
+                if (this._shellCss) theme.unload_stylesheet(sheet);
+                GLib.file_set_contents(SHELL_CSS, css);
+                theme.load_stylesheet(sheet);
+                this._shellCss = css;
+            }
+            this._syncLogo(accent);
+            this._syncApps(accent);
+        } catch (e) {
+            console.error(`AI Workspace: colours: ${e.message}`);
+        }
+        this._edges.repaint();
+        this._syncAppIcons();
+    }
+
+    _dropColours() {
+        if (this._shellCss) St.ThemeContext.get_for_stage(global.stage).get_theme().unload_stylesheet(Gio.File.new_for_path(SHELL_CSS));
+        this._shellCss = null;
+        if (this._installedTimer) GLib.source_remove(this._installedTimer);
+        this._installedTimer = 0;
+    }
+
+    _writeIfNew(path, text) {
+        try {
+            if (new TextDecoder().decode(GLib.file_get_contents(path)[1]) === text) return;
+        } catch {}
+        GLib.mkdir_with_parents(GLib.path_get_dirname(path), 0o755);
+        GLib.file_set_contents(path, text);
+    }
+
+    _syncLogo(accent) {
+        if (!GLib.file_test(LOGO_SOURCE, GLib.FileTest.EXISTS)) return;
+        this._writeIfNew(LOGO, logo(new TextDecoder().decode(GLib.file_get_contents(LOGO_SOURCE)[1]), accent, this.conf.iconshape));
+    }
+
+    // Files, Contacts, Calculator and every other app: ~/.config/gtk-3.0 and gtk-4.0/gtk.css. They pick it up when they start.
+    _syncApps(accent) {
+        const on = this.conf.rainbowapps === 'on';
+        const mac = this.conf.maclook === 'on' && this._wantedTheme().scheme !== 'light' && !!userDir('themes', MAC_THEME) &&
+            GLib.file_test(MAC_GTK4, GLib.FileTest.EXISTS);
+        if (mac && on) this._writeIfNew(MAC_CSS, macCss(new TextDecoder().decode(GLib.file_get_contents(MAC_GTK4)[1]), accent));
+        for (const version of ['gtk-3.0', 'gtk-4.0']) {
+            if (on) this._writeIfNew(APPS_CSS(version), appCss(accent, version));
+            const path = GLib.build_filenamev([GLib.get_user_config_dir(), version, 'gtk.css']);
+            let text = '';
+            try {
+                text = new TextDecoder().decode(GLib.file_get_contents(path)[1]);
+            } catch {}
+            const kept = text.split('\n').filter(line => ![GTK_MARK, OLD_MARK, MAC_MARK].some(m => line.includes(m))).join('\n');
+            const lines = [];
+            if (mac && version === 'gtk-4.0') lines.push(`@import url("file://${on ? MAC_CSS : MAC_GTK4}"); ${MAC_MARK}`);
+            if (on) lines.push(`@import url("file://${APPS_CSS(version)}"); ${GTK_MARK}`);
+            const next = lines.length ? `${lines.join('\n')}\n${kept}` : kept;
+            if (next !== text) this._writeIfNew(path, next);
+        }
+    }
+
+    // ---- one design for the icons of all apps (app/theme/icons.js), over the icon theme from before
+    _baseIcons() {
+        const now = this._interface.get_string('icon-theme');
+        if (!OUR_ICONS.test(now)) return now;
+        try {
+            return new TextDecoder().decode(GLib.file_get_contents(ICONS_BASE)[1]).trim() || 'Adwaita';
+        } catch {
+            return 'Adwaita';
+        }
+    }
+
+    _setBaseIcons(name) {
+        if (OUR_ICONS.test(this._interface.get_string('icon-theme'))) {
+            GLib.mkdir_with_parents(COLOURS_DIR, 0o755);
+            GLib.file_set_contents(ICONS_BASE, name);
+            this._syncAppIcons();
+        } else {
+            this._interface.set_string('icon-theme', name);
+        }
+    }
+
+    _syncAppIcons(again = false) {
+        if (!this._interface || !this._accent) return;
+        const iface = this._interface, base = this._baseIcons(), now = iface.get_string('icon-theme');
+        if (this.conf.appicons !== 'on') {
+            if (now !== base) iface.set_string('icon-theme', base);
             return;
         }
-        this._styled ??= new Set();
-        const walk = actor => {
-            if (actor instanceof St.Widget) {
-                const cls = actor.get_style_class_name() || '';
-                let style = null;
-                const kind = /\bquick-toggle(-arrow)?\b/.test(cls) && (actor.checked || actor.has_style_pseudo_class('checked')) ? 'fill'
-                    : /\bcalendar-today\b/.test(cls) || (/\btoggle-switch\b/.test(cls) && actor.has_style_pseudo_class('checked')) ? 'fill'
-                        : /\bslider\b/.test(cls) ? 'slider' : /\baiw-choice-value\b/.test(cls) ? 'text' : null;
-                const colours = kind && actor.mapped ? Light.of(actor) : null;
-                if (kind && !colours) style = actor.get_style();
-                else if (kind === 'fill')
-                    style = Light.fill(colours);
-                else if (kind === 'slider')
-                    style = `-barlevel-active-background-color: ${colours[0]}; -barlevel-active-border-color: ${colours[0]};`;
-                else if (kind === 'text')
-                    style = `color: ${colours[0]};`;
-                if (style !== null) {
-                    if (actor.get_style() !== style) actor.set_style(style);  // a new style relays out the menu
-                    this._styled.add(actor);
-                    // GNOME rebuilds some of its toggles and sliders: never touch one it destroyed
-                    if (!WATCHED.has(actor)) {
-                        WATCHED.add(actor);
-                        actor.connect('destroy', () => this._styled?.delete(actor));
-                    }
-                } else if (this._styled.has(actor)) {
-                    actor.set_style(null);
-                    this._styled.delete(actor);
-                }
-            }
-            for (const child of actor.get_children()) walk(child);
-        };
-        walk(root);
-    }
-
-    paintIndicator() {
-        this._ai?.paint();
-    }
-
-    // how fast the one light moves, in rounds a second
-    _lightSpeed() {
-        if (this._part_modes?.calm) return 0;  // a movie or a game: nothing else moves
-        const motion = this.conf.rainbowmotion, busy = this.isBusy();
-        if (motion === 'active') return busy ? 0.15 : 0;
-        return (motion === 'lively' ? 0.2 : 0.0625) * (busy ? 2.5 : 1);
-    }
-
-    clearAccents(root) {
-        // put back the theme's own colour: everything inside this menu (it is closing), anything no longer on the
-        // screen, or everything when called without a menu or the setting is off
-        const all = !root || this.conf.rainbowaccent !== 'on' || this.conf.enabled !== 'on';
-        for (const actor of [...this._styled ?? []]) {
-            let inside = false;
-            try {
-                inside = all || !actor.mapped || root.contains(actor);
-            } catch {
-                inside = true;  // already gone
-            }
-            if (!inside) continue;
-            try {
-                actor.set_style(null);
-            } catch {}
-            this._styled.delete(actor);
-        }
-    }
-
-    _syncAppsRainbow() {
-        const on = this.conf.enabled === 'on' && this.conf.rainbowapps === 'on';
-        const mac = this.conf.maclook === 'on' && findTheme(this.conf.theme).scheme !== 'light' && !!userDir('themes', MAC_THEME) &&
-            GLib.file_test(MAC_GTK4, GLib.FileTest.EXISTS);
+        const shape = this.conf.iconshape;
+        const name = `AIWorkspace-${shape}-${this._accent.slice(1)}-${base}`;
+        if ((now === name && !again) || this._iconsFor === name) return;
+        this._iconsFor = name;
+        // after the desktop is up, in a program of its own: nothing waits for it
+        const maker = GLib.build_filenamev([DATA, 'app', 'theme', 'icons.js']);
         try {
-            if (on) {
-                GLib.mkdir_with_parents(GLib.path_get_dirname(GTK_CSS), 0o755);
-                GLib.file_set_contents(GTK_CSS, gtkRainbowCss(findTheme(this.conf.theme).colors));
-            }
-            for (const version of ['gtk-3.0', 'gtk-4.0']) {
-                const path = GLib.build_filenamev([GLib.get_user_config_dir(), version, 'gtk.css']);
-                let text = '';
-                try {
-                    const [ok, bytes] = GLib.file_get_contents(path);
-                    if (ok) text = new TextDecoder().decode(bytes);
-                } catch {}
-                const kept = text.split('\n').filter(line => !line.includes(GTK_MARK) && !line.includes(MAC_MARK))
-                    .join('\n');
-                const lines = [];
-                if (mac && version === 'gtk-4.0') lines.push(`@import url("file://${MAC_GTK4}"); ${MAC_MARK}`);
-                if (on) lines.push(`@import url("file://${GTK_CSS}"); ${GTK_MARK}`);
-                const next = lines.length ? `${lines.join('\n')}\n${kept}` : kept;
-                if (next !== text && (lines.length || text)) {
-                    GLib.mkdir_with_parents(GLib.path_get_dirname(path), 0o755);
-                    GLib.file_set_contents(path, next);
-                }
-            }
+            const proc = Gio.Subprocess.new(['gjs', '-m', maker, name, base, this._accent, shape], Gio.SubprocessFlags.STDERR_SILENCE);
+            proc.wait_async(null, (p, res) => {
+                p.wait_finish(res);
+                if (this._iconsFor !== name) return;  // another colour was chosen meanwhile
+                this._iconsFor = null;
+                if (!this._enabled || this.conf.appicons !== 'on' || !p.get_successful()) return;
+                GLib.file_set_contents(ICONS_BASE, base);
+                if (iface.get_string('icon-theme') === name) return;
+                iface.set_string('icon-theme', name);
+                spawn(['sh', '-c', 'cd "$1" && for d in AIWorkspace-*; do [ "$d" = "$2" ] || rm -rf "./$d"; done', 'sh',
+                    GLib.build_filenamev([GLib.get_user_data_dir(), 'icons']), name]);
+            });
         } catch (e) {
-            console.error(`Claude (AI Workspace): rainbow in apps: ${e.message}`);
-        }
-    }
-
-    // the Allow and microphone buttons in Claude's panel, while it is open
-    _startPanelAccents() {
-        if (this._panelAccentTimer) return;
-        this._panelAccentTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 80, () => {
-            this._paintPanelAccents();
-            this.paintIndicator();
-            return GLib.SOURCE_CONTINUE;
-        });
-    }
-
-    _stopPanelAccents() {
-        if (this._panelAccentTimer) GLib.source_remove(this._panelAccentTimer);
-        this._panelAccentTimer = 0;
-    }
-
-    _paintPanelAccents() {
-        if (!this._allow) return;
-        const rainbow = this.conf.rainbowaccent === 'on' && this.conf.enabled === 'on';
-        for (const button of [this._allow, this._tourMain, this._mic.has_style_class_name('aiw-accent') ? this._mic : null]) {
-            if (!button?.mapped) continue;
-            const colours = rainbow ? Light.of(button) : [this._accent, this._accent];
-            if (!colours) continue;
-            const fill = Light.fill(colours);
-            if (button.get_style() !== fill) button.set_style(fill);
+            this._iconsFor = null;
+            console.error(`AI Workspace: app icons: ${e.message}`);
         }
     }
 
@@ -1716,7 +1614,7 @@ export default class ClaudeExtension extends Extension {
         case 3:
             if (this._flags.wake === false || this.conf.wake !== 'on') {
                 this._setTour(3, `«${this.wakeLabel()}» is off`,
-                    'You can turn it on later in AI Home › 4lii’s Taste.', ['Next', next]);
+                    'You can turn it on later in Settings › 4lii’s Taste.', ['Next', next]);
                 break;
             }
             this._setTour(3, `Now say «${this.wakeLabel()}» 👂`,
@@ -1740,10 +1638,9 @@ export default class ClaudeExtension extends Extension {
                 return button;
             };
             this._setTour(4, 'Your taste',
-                'Tap to change. Everything else is in AI Home › 4lii’s Taste.',
+                'Tap to change. Everything else is in Settings › 4lii’s Taste.',
                 ['Next', next], null,
-                [pick('speak', 'Talk back'), pick('voice', 'Claude’s voice'), pick('answers', 'Answers'),
-                    pick('rainbowmotion', 'Rainbow')]);
+                [pick('speak', 'Talk back'), pick('voice', 'Claude’s voice'), pick('answers', 'Answers')]);
             break;
         }
         default:
@@ -1754,9 +1651,9 @@ export default class ClaudeExtension extends Extension {
         }
     }
 
-    trackRainbow(actor) {
-        if ((this.conf.rainbowmenus === 'on' || this.conf.rainbowaccent === 'on') && this.conf.enabled === 'on')
-            this._rainbow?.track(actor);
+    trackEdge(actor) {
+        if (this.conf.rainbowmenus === 'on' && this.conf.enabled === 'on')
+            this._edges?.track(actor);
     }
 
     reminderCount() {
@@ -1824,7 +1721,7 @@ export default class ClaudeExtension extends Extension {
         }
     }
 
-    // 4lii's Taste is a page of AI Home; page: 'customize', or one of its tabs ('look', 'privacy'…)
+    // 4lii's Taste is a page of Settings; page: 'customize', or one of its tabs ('look', 'privacy'…)
     spawn(argv) {
         spawn(argv);
     }
@@ -1944,10 +1841,6 @@ export default class ClaudeExtension extends Extension {
     // ---- themes: wallpaper, light or dark, colours and icons in one click (themes.js)
     _syncTheme() {
         const theme = this._wantedTheme();
-        const palette = theme.colors ? theme.colors.map(rgbOf) : null;
-        const changed = JSON.stringify(palette) !== JSON.stringify(PALETTE);
-        PALETTE = palette;
-        if (changed && this._rainbow) this._syncAppsRainbow();
         try {
             this._applyLook(theme);
         } catch (e) {
@@ -1969,7 +1862,9 @@ export default class ClaudeExtension extends Extension {
             for (const line of saved.split('\n').filter(Boolean)) {
                 const [schema, key, ...rest] = line.split(' ');
                 const value = GLib.Variant.parse(null, rest.join(' '), null, null);
-                if (mac && ['gtk-theme', 'color-scheme'].includes(key)) {
+                if (key === 'icon-theme') {
+                    this._setBaseIcons(value.unpack());
+                } else if (mac && ['gtk-theme', 'color-scheme'].includes(key)) {
                     // the Mac look stays: remember what comes back when it is turned off
                     macLines = macLines.replace(new RegExp(`^${key}=.*$`, 'm'), () => `${key}=${value.unpack()}`);
                 } else {
@@ -1987,7 +1882,7 @@ export default class ClaudeExtension extends Extension {
         if (applied === stamp) return;
         GLib.mkdir_with_parents(THEME_DIR, 0o755);
         if (!saved) {
-            const macValue = key => new RegExp(`^${key}=(.*)$`, 'm').exec(read(MAC_PREVIOUS))?.[1];
+            const macValue = key => (key === 'icon-theme' ? this._baseIcons() : new RegExp(`^${key}=(.*)$`, 'm').exec(read(MAC_PREVIOUS))?.[1]);
             const lines = ['picture-uri', 'picture-uri-dark', 'picture-options']
                 .map(k => `${BACKGROUND} ${k} ${bg.get_value(k).print(false)}`);
             for (const k of ['gtk-theme', 'color-scheme', 'icon-theme'])
@@ -2002,7 +1897,7 @@ export default class ClaudeExtension extends Extension {
         }
         const shade = theme.scheme === 'dark' ? 'Dark' : 'Light';
         const icons = installed('icons', [`Zorin${theme.accent}-${shade}`, `Zorin${theme.accent}`]);
-        if (icons) iface.set_string('icon-theme', icons);
+        if (icons) this._setBaseIcons(icons);
         if (!mac) {
             const gtk = installed('themes', [`Zorin${theme.accent}-${shade}`]);
             if (gtk) iface.set_string('gtk-theme', gtk);
@@ -2131,7 +2026,7 @@ export default class ClaudeExtension extends Extension {
             return;
         }
         if (!this._dictation.active && !this._hasVoice()) {
-            Main.notify('Voice typing', 'Voice is not installed. Run AI Workspace update (AI Home › 4lii’s Taste › Update).');
+            Main.notify('Voice typing', 'Voice is not installed. Run AI Workspace update (Settings › 4lii’s Taste › Update).');
             return;
         }
         this._smart?.close?.();
@@ -2286,7 +2181,6 @@ export default class ClaudeExtension extends Extension {
         } catch (e) {
             console.error(`Claude (AI Workspace): Mac look: ${e.message}`);
         }
-        this._syncAppsRainbow();  // the Mac look for GTK 4 apps goes in the same gtk.css
     }
 
     // ---- the Mac dock; Zorin's taskbar steps aside while it's on, and comes back when it's off
@@ -2294,7 +2188,7 @@ export default class ClaudeExtension extends Extension {
         const want = this.conf.macdock === 'on';
         if (want && !this._dock) {
             this._setTaskbar(false);
-            this._dock = new MacDock(this, LOGO);
+            this._dock = new MacDock(this);
             this._dock.enable();
             this._dock.setLight(this._card?.has_style_class_name('aiw-light'));
         } else if (!want && this._dock) {
@@ -2333,18 +2227,16 @@ export default class ClaudeExtension extends Extension {
         });
     }
 
-    _stopRainbow() {
-        this._stopPanelAccents();
-        this.clearAccents();
+    _stopEdges() {
+        this._dropColours();
         this._injections?.clear();
         this._injections = null;
         if (this._bannerId) Main.messageTray._bannerBin?.disconnect(this._bannerId);
         this._bannerId = 0;
-        this._rainbow?.clear();
-        this._rainbow = null;
+        this._edges?.clear();
+        this._edges = null;
         if (this._glowWatch) GLib.source_remove(this._glowWatch);
         this._glowWatch = 0;
-        Light.speed = () => 0;
         this._workGlow?.stop();
         this._workGlow?.destroy();
         this._workGlow = null;
@@ -2356,7 +2248,7 @@ export default class ClaudeExtension extends Extension {
         if (!g || this._holdPreview) return;
         // Claude said nothing for 3 minutes while "busy": something is stuck, the glow must not stay on the screen
         const quietFor = GLib.get_monotonic_time() / 1e6 - (this._lastHelperAt ?? 0);
-        const want = this.conf.rainbowwork === 'on' && this.conf.enabled === 'on' && !this._visible &&
+        const want = this.conf.rainbowwork === 'on' && this.conf.enabled === 'on' && !this._visible && !this._part_modes?.calm &&
             (force || (this.isBusy() && quietFor < GLOW_GIVE_UP_S));
         if (want && !this._glowWatch) {
             this._glowWatch = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 15, () => {
@@ -2376,8 +2268,6 @@ export default class ClaudeExtension extends Extension {
             g.stop();
         }
     }
-
-    get accent() { return this._accent || ACCENTS.blue; }
 
     setSetting(key, value) {
         this.setSettings({[key]: value});
@@ -2411,9 +2301,8 @@ export default class ClaudeExtension extends Extension {
         if (key === 'macbar' || key === 'enabled') this._syncMacBar();
         if (key === 'aiindicator' || key === 'enabled') this._syncAiIndicator();
         if (key === 'smartmenu' || key === 'enabled') this._syncSmartMenu();
-        if (key === 'rainbowmenus' && value === 'off') this._rainbow?.clear();
-        if (key === 'rainbowaccent' && value === 'off') this.clearAccents();
-        if (['rainbowapps', 'rainbowmotion', 'enabled'].includes(key)) this._syncAppsRainbow();
+        if (key === 'rainbowmenus' && value === 'off') this._edges?.clear();
+        if (key === 'rainbowapps' || key === 'appicons' || key === 'iconshape') this._syncColours();
         if (key === 'rainbowwork' || key === 'enabled') this._syncWorkGlow();
         if (key === 'files') this._syncFilesScript();
         if (key === 'history' && value === 'off') this._saveHistory();
@@ -2485,16 +2374,16 @@ export default class ClaudeExtension extends Extension {
         }
     }
 
-    // AI Home (app/home/home.js): everything about Claude in one app
+    // Settings (app/home/home.js): everything about Claude in one app
     openHome(...where) {
         this.hide();
         try {
             // started like the desktop starts any app, so the window comes to the front
             Gio.AppInfo.create_from_commandline([AIW, 'home', ...where.filter(Boolean)].map(a => GLib.shell_quote(a)).join(' '),
-                'AI Home', Gio.AppInfoCreateFlags.SUPPORTS_STARTUP_NOTIFICATION)
+                'Settings', Gio.AppInfoCreateFlags.SUPPORTS_STARTUP_NOTIFICATION)
                 .launch([], global.create_app_launch_context(0, -1));
         } catch (e) {
-            Main.notify('AI Home', `Could not start: ${e.message}`);
+            Main.notify('Settings', `Could not start: ${e.message}`);
         }
     }
 
@@ -2564,7 +2453,7 @@ export default class ClaudeExtension extends Extension {
             if (this[id]) GLib.source_remove(this[id]);
             this[id] = 0;
         }
-        this._stopRainbow();
+        this._stopEdges();
         if (this._search) Main.overview.searchController.removeProvider(this._search);
         this._search = null;
         if (this._poll) GLib.source_remove(this._poll);
@@ -2581,6 +2470,8 @@ export default class ClaudeExtension extends Extension {
         this._visible = false;
         this._glow.stop();
         this._themeIds?.forEach(id => this._interface.disconnect(id));
+        if (this._installedId) Shell.AppSystem.get_default().disconnect(this._installedId);
+        this._installedId = 0;
         this._interface = null;
         if (this._monitorsId) Main.layoutManager.disconnect(this._monitorsId);
         this._monitorsId = 0;
@@ -2598,7 +2489,7 @@ export default class ClaudeExtension extends Extension {
         else this._ask(text);
     }
 
-    // ---- AI Home (app/home/home.js): the same Claude and conversation, in a window of its own.
+    // ---- Settings (app/home/home.js): the same Claude and conversation, in a window of its own.
     // It hears every message of the helper (signal Event) and asks without the panel opening.
     HomeAsk(text) {
         this._ask(text);
@@ -2612,7 +2503,7 @@ export default class ClaudeExtension extends Extension {
     HomeListen(on) {
         if (!on) this._send({type: 'stop'});
         else if (this._hasVoice()) this._send({type: 'listen'});
-        else this._emitEvent({type: 'error', text: 'Voice is not installed. Run AI Workspace update (AI Home › 4lii’s Taste › Update).'});
+        else this._emitEvent({type: 'error', text: 'Voice is not installed. Run AI Workspace update (Settings › 4lii’s Taste › Update).'});
     }
 
     HomeApprove(allow) {
@@ -2623,13 +2514,13 @@ export default class ClaudeExtension extends Extension {
         this.newConversation();
     }
 
-    HomeActive(active) {  // AI Home is in front: what Claude says goes there, the panel stays down
+    HomeActive(active) {  // Settings is in front: what Claude says goes there, the panel stays down
         this._homeActive = active;
         this._syncWatching();
     }
 
     // a live conversation listens again after a spoken answer only while someone is looking: the panel in voice
-    // mode, or AI Home in front
+    // mode, or Settings in front
     _syncWatching() {
         const on = !!((this._visible && !this._typing) || this._homeActive);
         if (on === this._watching) return;
@@ -3073,8 +2964,7 @@ export default class ClaudeExtension extends Extension {
         const row = new St.BoxLayout({style_class: 'aiw-input-row'});
         this._inputRow = row;
         const logo = new St.Icon({style_class: 'aiw-logo', icon_size: 26, y_align: Clutter.ActorAlign.CENTER,
-            gicon: Gio.File.new_for_path(LOGO).query_exists(null) ? new Gio.FileIcon({file: Gio.File.new_for_path(LOGO)})
-                : new Gio.ThemedIcon({name: 'starred-symbolic'})});
+            gicon: logoIcon()});
         row.add_child(logo);
         this._entry = new St.Entry({style_class: 'aiw-entry', x_expand: true, can_focus: true,
             hint_text: 'Ask Claude…'});
@@ -3096,7 +2986,7 @@ export default class ClaudeExtension extends Extension {
         this._card.add_child(row);
         this._help = new St.Button({style_class: 'aiw-close', x_align: Clutter.ActorAlign.CENTER, can_focus: true, label: 'Close'});
         this._help.connect('clicked', () => this.hide());
-        hint(this._help, 'Close Claude. The conversation stays in AI Home.');
+        hint(this._help, 'Close Claude. The conversation stays in Settings.');
         hint(this._mic, () => (this._entry.get_text().trim() ? 'Send' : 'Talk to Claude'));
         hint(this._keyboardButton, 'Type instead of talking');
         hint(this._wave.actor, 'Tap and talk');
@@ -3146,15 +3036,11 @@ export default class ClaudeExtension extends Extension {
         this._light = !dark;
         if (dark) this._card.remove_style_class_name('aiw-light');
         else this._card.add_style_class_name('aiw-light');
-        let name = (/^Zorin([A-Za-z]+?)-/.exec(theme) || [])[1];
-        if (!name && this._interface.settings_schema.has_key('accent-color'))
-            name = this._interface.get_string('accent-color');
-        this._accent = findTheme(this.conf.theme).colors?.[2] ?? ACCENTS[(name || 'blue').toLowerCase()] ?? ACCENTS.blue;
-        this._allow.set_style(`background-color: ${this._accent};`);
         this._macbar?.setLight(!dark);
         this._dock?.setLight(!dark);
         this._smart?.setLight(!dark);
         this._updateMic();
+        this._syncColours();
     }
 
     _updateMic() {
@@ -3165,10 +3051,8 @@ export default class ClaudeExtension extends Extension {
         this._mic.visible = typing || this._hasVoice();
         if (typing || listening) {
             this._mic.add_style_class_name('aiw-accent');
-            this._mic.set_style(`background-color: ${this._accent};`);
         } else {
             this._mic.remove_style_class_name('aiw-accent');
-            this._mic.set_style(null);
         }
     }
 
@@ -3318,7 +3202,6 @@ export default class ClaudeExtension extends Extension {
         this._syncWatching();
         this._dbus?.emit_property_changed('Visible', GLib.Variant.new_boolean(true));
         this._syncWorkGlow();
-        this._startPanelAccents();
     }
 
     hide() {
@@ -3341,7 +3224,6 @@ export default class ClaudeExtension extends Extension {
         });
         this._dbus?.emit_property_changed('Visible', GLib.Variant.new_boolean(false));
         this._syncWorkGlow();
-        this._stopPanelAccents();
     }
 
     // hold = push to talk: it listens until the Windows key is let go
@@ -3368,7 +3250,7 @@ export default class ClaudeExtension extends Extension {
         this._scroll.show();
         this._compact();
         this._syncVoice();
-        this._emitEvent({type: 'turn', text: question || ''});  // AI Home shows the same question
+        this._emitEvent({type: 'turn', text: question || ''});  // Settings shows the same question
         this._scrollDown();
         return this._turn;
     }
@@ -3524,7 +3406,7 @@ export default class ClaudeExtension extends Extension {
     // ---- the helper process
     _handle(msg) {
         this._lastHelperAt = GLib.get_monotonic_time() / 1e6;
-        if (!['dictation', 'dictated'].includes(msg.type)) this._emitEvent(msg);  // AI Home follows along
+        if (!['dictation', 'dictated'].includes(msg.type)) this._emitEvent(msg);  // Settings follows along
         switch (msg.type) {
         case 'ready':
             this._flags = msg;
@@ -3540,7 +3422,7 @@ export default class ClaudeExtension extends Extension {
                 break;
             }
             if (this._visible) this._listen();
-            else if (this._homeActive) this._send({type: 'listen'});  // AI Home is in front: it listens there
+            else if (this._homeActive) this._send({type: 'listen'});  // Settings is in front: it listens there
             else this.show(true);
             break;
         case 'dictation':  // voice typing (Windows+H)
@@ -3600,7 +3482,7 @@ export default class ClaudeExtension extends Extension {
             break;
         case 'approve':
             this._pendingApproval = msg;
-            if (!this._visible && this._homeActive) break;  // asked in AI Home
+            if (!this._visible && this._homeActive) break;  // asked in Settings
             if (!this._visible) this.show(false);
             else this._showApproval(msg);
             break;
