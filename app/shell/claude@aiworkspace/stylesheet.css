@@ -332,3 +332,66 @@
 .aiw-dictation-level { border-radius: 3px; background-color: #ff5c8a; }
 .aiw-dictation-close { border-radius: 14px; padding: 6px; background-color: rgba(255, 255, 255, 0.08); }
 .aiw-dictation-close:hover { background-color: rgba(255, 255, 255, 0.2); }
+
+/* ---- the notification center: widgets in the clock menu, notifications folded by app */
+.datemenu-popover.aiw-center, .aiw-center .popup-menu-content { border-radius: 28px; }
+.aiw-center .message { border-radius: 18px; }
+.aiw-widgets { spacing: 8px; padding: 2px 6px 8px 6px; }
+.aiw-widget-persian { font-size: 10.5pt; padding: 0 8px; }
+.aiw-widget-tiles { spacing: 6px; }
+.aiw-widget { border-radius: 18px; padding: 10px 12px; background-color: rgba(140, 140, 160, 0.16); }
+.aiw-widget:hover, .aiw-widget:focus { background-color: rgba(140, 140, 160, 0.28); }
+.aiw-widget-row { spacing: 10px; }
+.aiw-widget-icon { icon-size: 24px; }
+.aiw-widget-big { font-size: 12pt; font-weight: bold; }
+.aiw-widget-small { font-size: 9pt; }
+.aiw-group { spacing: 6px; padding: 6px 10px 10px 10px; }
+.aiw-group-button { border-radius: 12px; padding: 5px 12px; font-size: 9.5pt; background-color: rgba(140, 140, 160, 0.18); }
+.aiw-group-button:hover, .aiw-group-button:focus { background-color: rgba(140, 140, 160, 0.34); }
+
+/* ---- volume and brightness: a small pill above the dock (notifications are at the top) */
+.osd-window.aiw-osd {
+  margin: 0 0 96px 0; padding: 9px 18px; spacing: 12px; border-radius: 999px;
+  background-color: rgba(30, 30, 40, 0.90);
+  color: #f3f3f5;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.30);
+}
+.osd-window.aiw-osd.aiw-light { background-color: rgba(250, 250, 252, 0.94); color: #1d1d1f; border-color: rgba(0, 0, 0, 0.08); }
+.aiw-osd StIcon { icon-size: 20px; color: inherit; }
+.aiw-osd .level { width: 170px; height: 6px; -barlevel-height: 6px; -barlevel-background-color: rgba(140, 140, 160, 0.35); -barlevel-active-background-color: #ffffff; }
+.aiw-osd.aiw-light .level { -barlevel-active-background-color: #1d1d1f; }
+.aiw-osd-percent { font-size: 10.5pt; font-weight: bold; min-width: 28px; text-align: right; }
+
+/* ---- places for windows */
+.aiw-snap {
+  spacing: 14px; padding: 14px 16px; border-radius: 24px;
+  background-color: rgba(30, 30, 40, 0.92); border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.32);
+}
+.aiw-snap.aiw-light { background-color: rgba(250, 250, 252, 0.95); border-color: rgba(0, 0, 0, 0.08); }
+.aiw-snap-zone { border-radius: 7px; background-color: rgba(255, 255, 255, 0.18); border: 1px solid rgba(255, 255, 255, 0.22); }
+.aiw-snap.aiw-light .aiw-snap-zone { background-color: rgba(0, 0, 0, 0.10); border-color: rgba(0, 0, 0, 0.14); }
+.aiw-snap-zone:hover, .aiw-snap-zone:focus, .aiw-snap.aiw-light .aiw-snap-zone:hover, .aiw-snap.aiw-light .aiw-snap-zone:focus { background-color: #3f8efc; border-color: #9cc6ff; }
+.aiw-snap-preview { border-radius: 18px; background-color: rgba(63, 142, 252, 0.26); border: 2px solid rgba(156, 198, 255, 0.85); }
+
+/* ---- Alt+Tab with pictures */
+.switcher-list.aiw-switcher {
+  border-radius: 28px; padding: 14px;
+  background-color: rgba(30, 30, 40, 0.92); color: #f3f3f5; border: 1px solid rgba(255, 255, 255, 0.16);
+}
+.switcher-list.aiw-switcher.aiw-light { background-color: rgba(250, 250, 252, 0.95); color: #1d1d1f; border-color: rgba(0, 0, 0, 0.08); }
+.aiw-switcher .item-box { border-radius: 18px; padding: 10px; background-color: transparent; color: inherit; }
+.aiw-switcher .item-box:selected { background-color: rgba(140, 150, 180, 0.38); }
+.aiw-switcher-card { spacing: 8px; }
+.aiw-switcher-line { spacing: 7px; }
+
+/* ---- the lock screen */
+.aiw-lock-shade { background-gradient-direction: vertical; background-gradient-start: rgba(0, 0, 0, 0.16); background-gradient-end: rgba(0, 0, 0, 0.48); }
+.aiw-lock .unlock-dialog-clock { spacing: 4px; color: #ffffff; }
+.aiw-lock .unlock-dialog-clock-time { font-size: 104pt; font-weight: 700; }
+.aiw-lock .unlock-dialog-clock-date { font-size: 19pt; font-weight: 600; }
+.aiw-lock-persian { font-size: 13pt; color: rgba(255, 255, 255, 0.85); }
+.aiw-lock-info { spacing: 10px; padding: 6px 0 14px 0; }
+.aiw-lock-pill { spacing: 8px; padding: 8px 16px; border-radius: 999px; font-size: 12pt; background-color: rgba(20, 20, 30, 0.45); border: 1px solid rgba(255, 255, 255, 0.18); }
+.aiw-lock .notification, .aiw-lock .unlock-dialog-notification-source { border-radius: 20px; }

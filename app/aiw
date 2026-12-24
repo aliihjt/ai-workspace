@@ -156,8 +156,12 @@ case "$cmd" in
         ;;
     home)
         # AI Home: everything about Claude in one app, voice first.  aiw home [PAGE [TAB]]
-        # pages: talk chats memory tools customize health account taste
+        # pages: talk chats memory tools customize themes health account taste
         exec gjs -m "$APP/home/home.js" "$@"
+        ;;
+    preview-service)
+        # Space on a file in Files (started by D-Bus, see _syncPreview in extension.js)
+        exec gjs -m "$APP/preview/preview.js"
         ;;
     taste)
         # 4lii's Taste: the settings page of AI Home
@@ -221,18 +225,20 @@ case "$cmd" in
         key="${1:-}"
         value="${2:-}"
         usage="Usage: aiw set KEY VALUE   (the same settings as the 4lii's Taste window)
-  enabled|hold|wake|autolisten|speak|screen|glow|selection|memory|bridge|aiindicator|files|history|search|rainbowmenus|rainbowwork|rainbowaccent|rainbowapps|macbar|smartmenu|maclook|macdock|maccc|clipboard|dictation|live|notifications  on|off
+  enabled|hold|wake|autolisten|speak|screen|glow|selection|memory|bridge|aiindicator|files|history|search|rainbowmenus|rainbowwork|rainbowaccent|rainbowapps|macbar|smartmenu|maclook|macdock|maccc|clipboard|dictation|live|notifications|center|snap|switcher|preview|osd|lock  on|off
+  theme  own|aurora|ocean|sunset|rain|rose|forest|day
   rainbowmotion  gentle|lively|active   access  smart|ask|full (Claude's freedom)
   holdtime  short|normal|long   voice|hearlang  auto|fa|en   hearing  accurate|fast   answers  short|detailed
   wakeword  hey|claude|computer|jarvis   wakesense  easy|normal|strict"
         case "$key" in
-            enabled | hold | wake | autolisten | speak | screen | glow | selection | memory | bridge | aiindicator | files | history | search | rainbowmenus | rainbowwork | rainbowaccent | rainbowapps | macbar | smartmenu | maclook | macdock | maccc | clipboard | dictation | live | notifications)
+            enabled | hold | wake | autolisten | speak | screen | glow | selection | memory | bridge | aiindicator | files | history | search | rainbowmenus | rainbowwork | rainbowaccent | rainbowapps | macbar | smartmenu | maclook | macdock | maccc | clipboard | dictation | live | notifications | center | snap | switcher | preview | osd | lock)
                 [[ $value =~ ^(on|off)$ ]] ;;
             holdtime) [[ $value =~ ^(short|normal|long)$ ]] ;;
             voice | hearlang) [[ $value =~ ^(auto|fa|en)$ ]] ;;
             hearing) [[ $value =~ ^(accurate|fast)$ ]] ;;
             access) [[ $value =~ ^(smart|ask|full)$ ]] ;;
             rainbowmotion) [[ $value =~ ^(gentle|lively|active)$ ]] ;;
+            theme) [[ $value =~ ^(own|aurora|ocean|sunset|rain|rose|forest|day)$ ]] ;;
             answers) [[ $value =~ ^(short|detailed)$ ]] ;;
             wakeword) [[ $value =~ ^(hey|claude|computer|jarvis)$ ]] ;;
             wakesense) [[ $value =~ ^(easy|normal|strict)$ ]] ;;
@@ -259,6 +265,8 @@ case "$cmd" in
         for f in "$REMINDERS"/aiw-remind-*; do [ -f "$f" ] && remove_reminder "$(basename "$f")"; done
         rm -f "${XDG_DATA_HOME:-$HOME/.local/share}/nautilus/scripts/Ask Claude"
         remove_mac_look  # the look from before and Zorin's taskbar come back
+        remove_theme     # and the wallpaper
+        rm -f "${XDG_DATA_HOME:-$HOME/.local/share}/dbus-1/services/org.gnome.NautilusPreviewer.service"
         restore_shortcuts
         for v in gtk-3.0 gtk-4.0; do  # the rainbow in apps
             css="${XDG_CONFIG_HOME:-$HOME/.config}/$v/gtk.css"

@@ -1,4 +1,4 @@
-// "4lii's Taste": every setting of Claude in the desktop, as pages in GNOME's own settings style. Shown inside AI Home
+// "4lii's Taste": every setting of Claude in the desktop, behind a front page with search and categories. Shown inside AI Home
 // (app/home/home.js). Changes go to the running desktop over D-Bus, so they apply at once; without it they are saved
 // to the file. Plain GTK/libadwaita, no Shell imports.
 
@@ -32,31 +32,95 @@ export class TasteSettings {
         });
     }
 
-    // [id, title, Adw.PreferencesPage] for each tab
-    pages() {
-        return PAGES.map((p, n) => {
-            const page = new Adw.PreferencesPage({title: p.title, icon_name: p.icon});
-            if (n === 0) page.add(this._header());
-            if (p.simple) page.add(this._presets());
+    // The front page (Claude's switch, search, modes, categories) and a page behind each category, as one widget.
+    // extra: groups to add at the end of the front page
+    widget(...extra) {
+        this._nav = new Adw.NavigationView();
+        const front = new Adw.PreferencesPage();
+        this._parts = [this._header(), this._presets(), this._categories(), this._actions(), ...extra];
+        this._found = this._searchGroup();
+        front.add(this._searchBox());
+        for (const group of [...this._parts, this._found]) front.add(group);
+        this._nav.add(new Adw.NavigationPage({title: "4lii's Taste", tag: 'front', child: front}));
+        for (const p of PAGES) {
+            const page = new Adw.PreferencesPage();
             for (const g of p.groups) {
                 const group = new Adw.PreferencesGroup({title: g.title});
                 for (const [key, title, subtitle] of g.rows) group.add(this.row(key, title, subtitle));
                 page.add(group);
             }
-            if (n === 0) page.add(this._actions());
-            return [p.title.toLowerCase(), p.title, page];
+            if (p.weather) page.add(this._weatherCity());
+            // its own bar with a back arrow (the window's bar stays above it)
+            const view = new Adw.ToolbarView({content: page});
+            view.add_top_bar(new Adw.HeaderBar({show_start_title_buttons: false, show_end_title_buttons: false}));
+            this._nav.add(new Adw.NavigationPage({title: p.title, tag: p.id, child: view}));
+        }
+        this.sync();
+        return this._nav;
+    }
+
+    // open a category by its id; anything else: the front page
+    open(id = null) {
+        this._nav.replace_with_tags(PAGES.some(p => p.id === id) ? ['front', id] : ['front']);
+    }
+
+    _categories() {
+        const group = new Adw.PreferencesGroup();
+        for (const p of PAGES) {
+            const row = new Adw.ActionRow({title: p.title, subtitle: p.about, activatable: true});
+            const icon = new Gtk.Image({icon_name: p.icon, pixel_size: 18, valign: Gtk.Align.CENTER,
+                css_classes: ['aiw-category', `aiw-${p.color}`]});
+            row.add_prefix(icon);
+            row.add_suffix(new Gtk.Image({icon_name: 'go-next-symbolic', css_classes: ['dim-label']}));
+            row.connect('activated', () => this._nav.push_by_tag(p.id));
+            group.add(row);
+        }
+        return group;
+    }
+
+    // search: every setting in one list, filtered while you type
+    _searchBox() {
+        const group = new Adw.PreferencesGroup();
+        const entry = new Gtk.SearchEntry({placeholder_text: 'Search settings', css_classes: ['aiw-search']});
+        entry.connect('search-changed', () => {
+            const words = entry.text.toLowerCase().split(/\s+/).filter(Boolean);
+            let hits = 0;
+            for (const [row, text] of this._index) {
+                row.visible = words.length > 0 && words.every(w => text.includes(w));
+                if (row.visible) hits++;
+            }
+            for (const part of this._parts) part.visible = !words.length;
+            this._found.visible = words.length > 0;
+            this._found.title = hits ? '' : 'Nothing found';
+            this._found.description = hits ? '' : 'Try another word, like “voice”, “dock” or “color”.';
         });
+        group.add(entry);
+        return group;
+    }
+
+    _searchGroup() {
+        const group = new Adw.PreferencesGroup({visible: false});
+        this._index = [];
+        for (const p of PAGES) {
+            for (const g of p.groups) {
+                for (const [key, title, subtitle] of g.rows) {
+                    const row = this.row(key, title, subtitle || `${p.title} › ${g.title}`);
+                    row.visible = false;
+                    this._index.push([row, `${title} ${subtitle ?? ''} ${p.title} ${g.title} ${key}`.toLowerCase().replace(/colour/g, 'color')]);
+                    group.add(row);
+                }
+            }
+        }
+        return group;
     }
 
     _header() {
-        const group = new Adw.PreferencesGroup({
-            title: '',
-        });
+        const group = new Adw.PreferencesGroup();
         const logo = GLib.build_filenamev([GLib.get_user_data_dir(), 'aiworkspace', 'app', 'assets', 'ai-workspace.svg']);
-        const row = new Adw.SwitchRow({title: 'Claude', subtitle: 'On: Claude is part of your desktop'});
+        const row = new Adw.SwitchRow({title: 'Claude', subtitle: 'Part of your desktop', css_classes: ['aiw-master']});
         if (GLib.file_test(logo, GLib.FileTest.EXISTS)) {
             const image = Gtk.Image.new_from_file(logo);
-            image.set_pixel_size(32);
+            image.set_pixel_size(44);
             row.add_prefix(image);
         }
         row.connect('notify::active', () => this._set('enabled', row.active ? 'on' : 'off'));
@@ -84,12 +148,16 @@ export class TasteSettings {
 
     // Simple / Balanced / Everything: one tap sets many options
     _presets() {
-        const group = new Adw.PreferencesGroup({title: 'Start here',
-            description: 'Pick one. You can still change any single option on the other tabs.'});
+        const group = new Adw.PreferencesGroup({title: 'Mode', description: 'One tap sets many options. You can still change any of them.'});
         this._presetButtons = {};
-        const box = new Gtk.Box({css_classes: ['linked'], homogeneous: true, margin_top: 4, margin_bottom: 4});
-        for (const [name, label] of PRESET_NAMES) {
-            const button = new Gtk.ToggleButton({label, hexpand: true});
+        const box = new Gtk.Box({homogeneous: true, spacing: 12});
+        const icons = {simple: 'weather-clear-night-symbolic', balanced: 'emblem-default-symbolic', everything: 'starred-symbolic'};
+        for (const [name, title, about] of PRESET_NAMES) {
+            const card = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, spacing: 6});
+            card.append(new Gtk.Image({icon_name: icons[name], pixel_size: 22}));
+            card.append(new Gtk.Label({label: title, css_classes: ['heading']}));
+            card.append(new Gtk.Label({label: about, wrap: true, justify: Gtk.Justification.CENTER, css_classes: ['caption', 'dim-label']}));
+            const button = new Gtk.ToggleButton({child: card, css_classes: ['card', 'aiw-mode']});
             button.connect('clicked', () => {
                 if (this._syncing) return;
                 if (!button.active) {  // tapping the chosen one again keeps it chosen
@@ -102,8 +170,6 @@ export class TasteSettings {
             this._presetButtons[name] = button;
         }
         group.add(box);
-        this._presetInfo = new Gtk.Label({wrap: true, xalign: 0, css_classes: ['dim-label'], margin_top: 6});
-        group.add(this._presetInfo);
         return group;
     }
 
@@ -120,6 +186,24 @@ export class TasteSettings {
             Object.assign(this._conf, PRESETS[name]);
         }
         this.sync();
+    }
+
+    // the city of the weather widget; empty: the city of the computer's time zone
+    _weatherCity() {
+        const file = GLib.build_filenamev([GLib.get_user_data_dir(), 'aiworkspace', 'weather-city']);
+        const group = new Adw.PreferencesGroup({title: 'Weather',
+            description: 'Only the city’s name is sent to the weather service (Open-Meteo or wttr.in). Empty: the city of your time zone.'});
+        const row = new Adw.EntryRow({title: 'City, in English', show_apply_button: true});
+        try {
+            row.text = new TextDecoder().decode(GLib.file_get_contents(file)[1]).trim();
+        } catch {}
+        row.connect('apply', () => {
+            GLib.mkdir_with_parents(GLib.path_get_dirname(file), 0o755);
+            GLib.file_set_contents(file, row.text.trim());
+            this._call('Action', new GLib.Variant('(s)', ['weather']));
+        });
+        group.add(row);
+        return group;
     }
 
     _actions() {
@@ -167,7 +251,7 @@ export class TasteSettings {
             hearing: this._flags.voice === false || this._flags.accurate === false,
         };
         // the Mac look, the dock and the top bar work whether Claude is on or off
-        const own = ['enabled', 'maclook', 'macdock'];
+        const own = ['enabled', 'maclook', 'macdock', 'theme', 'center', 'snap', 'switcher', 'preview', 'osd', 'lock'];
         for (const [key, rows] of Object.entries(this._rows)) {
             for (const row of rows) {
                 if (key in CHOICES) row.selected = Math.max(0, CHOICES[key].findIndex(([v]) => v === conf[key]));
@@ -177,10 +261,6 @@ export class TasteSettings {
         }
         const preset = currentPreset(conf);
         for (const [name, button] of Object.entries(this._presetButtons ?? {})) button.active = name === preset;
-        if (this._presetInfo) {
-            this._presetInfo.label = preset ? PRESET_NAMES.find(([n]) => n === preset)[2]
-                : 'Your own mix. Pick one above to start over.';
-        }
         this._syncing = false;
     }
 }

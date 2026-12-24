@@ -277,7 +277,8 @@ class DesktopTest(unittest.TestCase):
                                  "holdtime", "voice", "answers", "hearing", "hearlang",
                                  "rainbowmenus", "rainbowwork", "rainbowmotion", "rainbowaccent", "rainbowapps",
                                  "macbar", "smartmenu", "maclook", "macdock", "wakeword", "wakesense",
-                                 "maccc", "clipboard", "dictation", "live", "notifications"})
+                                 "maccc", "clipboard", "dictation", "live", "notifications",
+                                 "center", "snap", "switcher", "osd", "lock", "preview", "theme"})
         for name in names:
             self.assertIn(name, aiw)
         # every setting has a row in the window (the Claude switch is the header)
@@ -312,7 +313,7 @@ class DesktopTest(unittest.TestCase):
         self.assertIn('exec gjs -m "$APP/home/home.js"', aiw)
         self.assertIn("aiworkspace-home.desktop", aiw)  # `aiw undo` takes it out of the dock
         # everything about Claude, voice first; the same Customize page as 4lii's Taste
-        for page in ("talk", "chats", "memory", "tools", "customize", "health", "account", "taste"):
+        for page in ("talk", "chats", "memory", "tools", "customize", "themes", "health", "account", "taste"):
             self.assertIn(f"['{page}', ", home)
         self.assertIn("new CustomizePage(", home)
         self.assertIn("openHome()", read("app", "shell", "claude@aiworkspace", "extras.js"))
@@ -328,6 +329,37 @@ class DesktopTest(unittest.TestCase):
         # one Control Center: GNOME's own
         self.assertIn("menu.addItem(tile)", read("app", "shell", "claude@aiworkspace", "extras.js"))
 
+    def test_themes(self):
+        """Every theme has its wallpaper, the same names everywhere, and `aiw undo` puts the old look back."""
+        js = read("app", "shell", "claude@aiworkspace", "themes.js")
+        ids = re.findall(r"\{id: '(\w+)'", js)
+        self.assertEqual(ids[0], "own")
+        for name in ids[1:]:
+            self.assertTrue(os.path.exists(os.path.join(ROOT, "app", "assets", "wallpapers", f"{name}.jpg")), name)
+        aiw = read("app", "aiw")
+        self.assertIn(f"theme) [[ $value =~ ^({'|'.join(ids)})$ ]]", aiw)
+        self.assertIn("remove_theme", aiw)
+        self.assertIn('"$DATA/theme/previous"', read("app", "common.sh"))
+        self.assertIn("'theme'", read("app", "shell", "claude@aiworkspace", "extension.js"))
+
+    def test_lock_screen_runs_without_claude(self):
+        """On the lock screen only the look runs: Claude (microphone, shortcuts, D-Bus) is stopped."""
+        ext = read("app", "shell", "claude@aiworkspace", "extension.js")
+        with open(os.path.join(EXT, "metadata.json"), encoding="utf-8") as f:
+            self.assertEqual(json.load(f)["session-modes"], ["user", "unlock-dialog"])
+        self.assertIn("if (locked && this._enabled) this._stop();", ext)
+        imports = re.findall(r"from '\./([\w.]+)'", read("app", "shell", "claude@aiworkspace", "lock.js"))
+        self.assertEqual(imports, ["center.js"])
+
+    def test_quick_preview(self):
+        """Space in Files: the user's D-Bus service starts `aiw preview-service`; undo removes it."""
+        ext = read("app", "shell", "claude@aiworkspace", "extension.js")
+        self.assertIn("preview-service", ext)
+        aiw = read("app", "aiw")
+        self.assertIn('exec gjs -m "$APP/preview/preview.js"', aiw)
+        self.assertIn("dbus-1/services/org.gnome.NautilusPreviewer.service", aiw)
+        self.assertIn("org.gnome.NautilusPreviewer2", read("app", "preview", "preview.js"))
+
     def test_push_to_talk(self):
         """Hold the Windows key and talk, let go and Claude answers; a shortcut like Windows+E puts it away."""
         ext = read("app", "shell", "claude@aiworkspace", "extension.js")
@@ -341,7 +373,7 @@ class DesktopTest(unittest.TestCase):
         ext = read("app", "shell", "claude@aiworkspace", "extension.js")
         schema = read("app", "shell", "claude@aiworkspace", "schemas", "org.gnome.shell.extensions.aiworkspace.gschema.xml")
         names = set(re.findall(r"addKeybinding\('([\w-]+)'", ext))
-        self.assertEqual(names, {"clipboard-history", "ask-area", "voice-typing"})
+        self.assertEqual(names, {"clipboard-history", "ask-area", "voice-typing", "snap-window"})
         for name in names:
             self.assertIn(f'<key name="{name}" type="as">', schema)
             self.assertIn(f"removeKeybinding('{name}')", ext)

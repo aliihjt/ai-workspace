@@ -80,6 +80,18 @@
   AI Home. One visible app-menu entry (the other .desktop files are NoDisplay), one Control Center (GNOME's own), at
   most Ask Claude + AI Home in any other menu, symbolic icons instead of emojis. New features go in AI Home (Tools or
   a page), never in a new menu, window or app icon.
+- The owner's big plan (2026-12-24): step 1, a very custom, complete desktop; step 2, AI in every one of those parts.
+  Step 1 (done, no AI in them yet), each an on/off setting that also works with Claude off: `center` (center.js:
+  widgets in GNOME's clock menu, notifications folded by app; weather from Open-Meteo, wttr.in as backup, cached in
+  $DATA/weather.json, city in $DATA/weather-city or the time zone's), `osd` (osd.js), `snap` + `switcher` (windows.js:
+  Windows+Z / drag to the top; dragging is left to any active */tiling/* extension, as Zorin 18 ships Tiling Shell;
+  Alt+Tab by setCustomKeybindingHandler), `lock` (lock.js), `preview` (app/preview/preview.js answers
+  org.gnome.NautilusPreviewer through a service file in ~/.local/share/dbus-1/services), `theme` (themes.js,
+  _syncTheme; old look in $DATA/theme/previous; wallpapers drawn by tools/make-wallpapers.py; a light theme makes the
+  Mac look, which is dark, step aside). The extension runs in session mode unlock-dialog too, but _syncMode stops all of
+  Claude there (_stop) and shows only LockLook. enable/disable are thin; the work is in _start/_stop.
+- 4lii's Taste (owner's wish: redesigned): a front page (search, Claude switch, mode cards, categories) and a page per
+  category (PAGES in taste.js: claude, voice, privacy, desktop, look); each setting is in exactly one category.
 - Steady screen (owner's report: random visual glitches; stability first): no Shell.BlurEffect (square on GNOME 46,
   flickers on NVIDIA); RainbowLayer places its edges in a BEFORE_REDRAW later, just above the menu (not above all),
   repaints only while the colours move, drops a menu's edge and accents as soon as it starts closing, and forgets
