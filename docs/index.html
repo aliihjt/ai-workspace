@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>4lii OS: a desktop with Claude built in</title>
+<meta name="description" content="A free desktop for Zorin OS 18 with its own look and Claude built in. Installs without a password and can be undone at any time.">
+<meta name="theme-color" content="#2a1138">
+<meta property="og:title" content="4lii OS">
+<meta property="og:description" content="A free desktop for Zorin OS 18 with its own look and Claude built in.">
+<meta property="og:image" content="https://aliihjt.github.io/ai-workspace/img/share.jpg">
+<meta property="og:type" content="website">
+<link rel="icon" href="4lii-os.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/display.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the page</a>
+<header class="band top">
+  <a class="name" href="#main">
+    <svg viewBox="8 8 112 112" width="34" height="34" aria-hidden="true"><rect x="8" y="8" width="112" height="112" rx="37"/><path d="M54.09 33.65L34.09 71.15A5.00 5.00 0 0 0 42.91 75.85L62.91 38.35A5.00 5.00 0 0 0 54.09 33.65zM38.50 78.50L89.50 78.50A5.00 5.00 0 0 0 89.50 68.50L38.50 68.50A5.00 5.00 0 0 0 38.50 78.50zM69.50 55.50L69.50 92.00A5.00 5.00 0 0 0 79.50 92.00L79.50 55.50A5.00 5.00 0 0 0 69.50 55.50z"/></svg>
+    4lii OS
+  </a>
+  <nav aria-label="Page">
+    <a href="#claude">Claude</a>
+    <a href="#desktop">Desktop</a>
+    <a href="#privacy">Privacy</a>
+    <a href="#install">Install</a>
+  </nav>
+</header>
+
+<main id="main">
+<section class="band hero">
+  <div class="say">
+    <h1>A desktop with Claude built in</h1>
+    <div>
+      <p>4lii OS gives your PC its own look, its own tools, and an assistant that can do things on it. It is free and installs on top of Zorin OS 18.</p>
+      <p class="do"><a class="button" href="#install">Install it</a> <a href="https://github.com/aliihjt/ai-workspace">See the code on GitHub</a></p>
+    </div>
+  </div>
+  <fieldset class="themes">
+    <legend>Pick a theme. The whole desktop follows it, and so does this page.</legend>
+    <div id="themes"></div>
+  </fieldset>
+  <img id="shot" class="shot" src="img/sunset.webp" srcset="img/sunset-800.webp 800w, img/sunset.webp 1600w" sizes="(max-width: 1330px) 92vw, 1240px" width="1600" height="1000" fetchpriority="high" alt="The 4lii OS desktop in the Sunset theme: Settings with the Talk page, Files, a calculator, widgets and the dock, all in one colour">
+</section>
+
+<section class="band field two" id="claude">
+  <div>
+    <h2>Hold the Windows key and say it</h2>
+    <p>Ask out loud or type. Claude opens apps, changes settings, sorts your files, sets reminders and explains what is on your screen. Then it answers, in a voice if you used yours.</p>
+    <p>Anything risky waits for your <b>Allow</b>. You can make it ask before every change, or switch Claude off and keep the desktop.</p>
+    <p>It hears and speaks English and Persian.</p>
+  </div>
+  <img src="img/claude.webp" width="980" height="866" loading="lazy" alt="Claude’s panel over the Files app. It was asked to put photos in folders by year and waits for Allow or Don’t allow.">
+</section>
+
+<section class="band" id="desktop">
+  <div class="lead">
+    <h2>A complete desktop, with or without Claude</h2>
+    <p>Every part has its own switch. Try Simple, Balanced or Everything, then change what you like.</p>
+  </div>
+  <div class="views">
+    <figure class="wide"><img src="img/taste.webp" width="980" height="760" loading="lazy" alt="The Settings app on the page 4lii’s Taste, with three modes and the categories Claude, Voice, Privacy, Desktop and Look">
+      <figcaption><b>One Settings app</b> for the computer, the desktop and Claude, with one search.</figcaption></figure>
+    <figure><img src="img/control.webp" width="460" height="640" loading="lazy" alt="The Control Center with the System tile open: processor, memory and internet speed">
+      <figcaption><b>Control Center</b> with volume per app, modes, and what your PC is busy with.</figcaption></figure>
+    <figure class="mid"><img src="img/center.webp" width="800" height="690" loading="lazy" alt="The notification center: notifications grouped by app, a calendar and the weather">
+      <figcaption><b>Notifications</b> grouped by app, next to the calendar and the weather.</figcaption></figure>
+    <div class="also">
+      <h3>Also on board</h3>
+      <ul>
+        <li><b>Buttons where you need them:</b> emoji and voice typing beside the cursor, Copy and Ask Claude beside selected text</li>
+        <li><b>Window layouts</b> in halves, thirds and quarters</li>
+        <li><b>Quick preview</b> of a file with the Space key</li>
+        <li><b>Screenshots</b> you can draw on and cut right away</li>
+        <li><b>Clipboard history</b> of the last 30 things you copied</li>
+        <li><b>Your open apps come back</b> after a restart</li>
+        <li><b>All app icons</b> in one rounded design and one colour</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="band field" id="privacy">
+  <h2>What leaves your PC, and what stays</h2>
+  <div class="split">
+    <div>
+      <h3>Stays on your PC</h3>
+      <ul>
+        <li>Your voice. Hearing, speaking and “Hey Claude” all run offline.</li>
+        <li>Your clipboard history. It is kept in memory only and gone when you lock or log out.</li>
+        <li>Your password. Claude never asks for it and never uses it.</li>
+        <li>Everything, while the screen is locked. Claude is stopped then.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Goes to Claude, when you ask</h3>
+      <ul>
+        <li>Your question as text, with what you asked it to remember.</li>
+        <li>What the question is about: selected text, a file, or a picture of the screen.</li>
+        <li>Your notifications, only when you ask what you missed.</li>
+      </ul>
+      <p>These go to Anthropic through your own Claude account. The weather comes from Open-Meteo, which gets the place you set.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="install">
+  <div class="lead">
+    <h2>Install it in about 20 minutes</h2>
+    <p>It installs for your user only, so it needs no password. It downloads about 1.2 GB, most of it for voice.</p>
+  </div>
+  <div class="split">
+    <div>
+      <h3>You need</h3>
+      <ul>
+        <li>A PC with <a href="https://zorin.com/os/">Zorin OS 18</a>. Ubuntu 24.04 with GNOME works too.</li>
+        <li>For Claude: a Claude account that includes Claude Code. The desktop works without one.</li>
+      </ul>
+      <h3>Changed your mind?</h3>
+      <p>Open Settings › 4lii’s Taste and choose <b>Remove 4lii OS</b>. Your old wallpaper, icons and shortcuts come back, and your files stay where they are.</p>
+    </div>
+    <ol>
+      <li><p>Open <b>Terminal</b> from the app menu.</p></li>
+      <li><p>Paste this line with Ctrl+Shift+V and press Enter.</p>
+        <div class="code"><pre tabindex="0"><code id="line">cd ~/Downloads &amp;&amp; wget -O AI-Workspace.tar.gz https://github.com/aliihjt/ai-workspace/releases/download/linux-latest/AI-Workspace.tar.gz &amp;&amp; tar -xzf AI-Workspace.tar.gz &amp;&amp; bash AI-Workspace/Setup.sh</code></pre>
+        <button class="button" id="copy" type="button">Copy the line</button></div>
+        <p class="small">The file is still called AI-Workspace, the first name of the project.</p></li>
+      <li><p>When it says <b>All done</b>, log out and log in again. A short welcome helps you sign in to Claude and test your microphone.</p></li>
+    </ol>
+  </div>
+</section>
+</main>
+
+<footer class="band field">
+  <p>4lii OS is an independent project. It is not made or endorsed by Zorin, Ubuntu, GNOME or Anthropic; their names belong to them. The dark app style is <a href="https://github.com/vinceliuice/WhiteSur-gtk-theme">WhiteSur</a> by Vince Liu.</p>
+  <p><a href="https://github.com/aliihjt/ai-workspace">Code</a> <a href="https://github.com/aliihjt/ai-workspace#readme">Full guide</a> <a href="https://github.com/aliihjt/ai-workspace/issues">Report a problem</a></p>
+</footer>
+<script src="site.js"></script>
+</body>
+</html>
