@@ -86,7 +86,10 @@
   actors GNOME destroys; set_style/text only when changed; no CSS animation in apps; the work glow gives up after
   GLOW_GIVE_UP_S of silence from the helper. desktop-test section 16 turns the extension off and on and fails on any
   new Gjs-CRITICAL.
-- CI runs the whole setup on ubuntu-24.04; only `main` publishes
+- Fast mode for now (the owner's choice, 2026-12-24, while many options are added): each change the owner asks for is
+  merged to main and published at once; the owner tests it on the PC. CI does only the quick check; the whole setup and
+  desktop test (try-it) runs by hand (workflow_dispatch). Go back to testing first when the owner says so.
+- CI can run the whole setup on ubuntu-24.04; only `main` publishes
   releases/download/linux-latest/AI-Workspace.tar.gz, which installed PCs update from daily.
 - Checks: `python3 -m unittest discover -s tests`, `shellcheck -x Setup.sh app/setup.sh app/aiw app/common.sh`,
   `dbus-run-session -- bash tools/desktop-test.sh shots` (needs gnome-shell).
