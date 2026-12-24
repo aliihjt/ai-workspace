@@ -11,6 +11,7 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as MessageTray from 'resource:///org/gnome/shell/ui/messageTray.js';
 
+import {ask} from './ai.js';
 import {lastWeather, persianDate} from './center.js';
 import {Popup} from './extras.js';
 import {hint} from './hint.js';
@@ -209,9 +210,69 @@ export class DesktopWidgets {
         };
         const popup = this._popup = new Popup('aiw-note', () => {
             this._popup = null;
+            this._asking?.cancel();
+            this._asking = null;
         });
         const head = new St.BoxLayout({style_class: 'aiw-clip-head'});
         head.add_child(new St.Label({text: 'Note', style_class: 'aiw-popup-title', x_expand: true, y_align: Clutter.ActorAlign.CENTER}));
+        const say = new St.Label({style_class: 'aiw-popup-help', visible: false});
+        say.clutter_text.set({line_wrap: true, line_wrap_mode: Pango.WrapMode.WORD_CHAR, ellipsize: Pango.EllipsizeMode.NONE});
+        const tell = text => {
+            say.text = text;
+            say.visible = !!text;
+        };
+        const offer = new St.Button({style_class: 'aiw-group-button', can_focus: true, visible: false, x_align: Clutter.ActorAlign.START});
+        let offered = null;
+        offer.connect('clicked', () => {
+            offer.hide();
+            offered?.();
+        });
+        const show = (label, run) => {
+            offer.label = label;
+            offered = run;
+            offer.show();
+        };
+        const claude = (label, words, task, data, then) => {
+            const button = new St.Button({label, style_class: 'aiw-group-button', can_focus: true});
+            button.connect('clicked', () => {
+                offer.hide();
+                if (!entry.get_text().trim()) {
+                    tell('Write something first.');
+                    return;
+                }
+                tell('Claude is reading your note…');
+                this._asking?.cancel();
+                this._asking = ask(task, {text: entry.get_text(), ...data()}, (got, error) => {
+                    this._asking = null;
+                    if (got) then(got);
+                    else tell(error);
+                });
+            });
+            head.add_child(hint(button, words));
+        };
+        if (this._ext.canAI('ainote')) {
+            claude('Tidy up', 'Claude puts it in order. Nothing is left out, and you can go back.', 'note', () => ({}), ({text}) => {
+                const before = entry.get_text();
+                entry.set_text(text);
+                tell('Tidied up.');
+                show('Back to how it was', () => {
+                    entry.set_text(before);
+                    tell('');
+                });
+            });
+            claude('Remind me', 'Claude finds the times and days in it', 'reminders', () => {
+                const local = GLib.DateTime.new_now_local();
+                return {now: local.format('%Y-%m-%d %H:%M %A'),
+                    persian: new Date().toLocaleDateString('en-US-u-ca-persian', {year: 'numeric', month: 'long', day: 'numeric'})};
+            }, ({reminders}) => {
+                tell(reminders.map(r => `${r.when}   ${r.text}`).join('\n'));
+                show(reminders.length > 1 ? `Set these ${reminders.length} reminders` : 'Set this reminder', () => {
+                    for (const r of reminders)
+                        Gio.Subprocess.new([AIW, 'remind', '--at', r.when, r.text], Gio.SubprocessFlags.STDOUT_SILENCE | Gio.SubprocessFlags.STDERR_SILENCE);
+                    tell(reminders.length > 1 ? 'They are set. The bell rings on time.' : 'It is set. The bell rings on time.');
+                });
+            });
+        }
         const done = new St.Button({label: 'Done', style_class: 'aiw-popup-link', can_focus: true});
         done.connect('clicked', () => popup.close());
         head.add_child(done);
@@ -235,6 +296,8 @@ export class DesktopWidgets {
             else if (ok && y < v.value) v.value = y;
         });
         popup.card.add_child(scroll);
+        popup.card.add_child(say);
+        popup.card.add_child(offer);
         this._ext.trackRainbow(popup.card);
         popup.place();
         entry.grab_key_focus();

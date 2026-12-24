@@ -10,6 +10,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 const DATA = GLib.build_filenamev([GLib.get_user_data_dir(), 'aiworkspace']);
 const FILE = GLib.build_filenamev([DATA, 'session.json']);  // [{id, windows: [{x, y, w, h, max, workspace}]}]
+const BEFORE = GLib.build_filenamev([DATA, 'session-before.json']);  // what was open before this log-in, for “Where was I?”
 const TRYING = GLib.build_filenamev([DATA, 'session-restoring']);
 const SEEN = GLib.build_filenamev([GLib.get_user_runtime_dir(), 'aiworkspace-session']);  // this log-in was handled
 const LOOK_S = 20, WAIT_S = 4, PATIENCE_S = 60, MOST = 8;
@@ -22,8 +23,12 @@ const readText = path => {
     }
 };
 
+// only you can read it: window titles are in it
+const write = (path, text) => GLib.file_set_contents_full(path, text, GLib.FileSetContentsFlags.CONSISTENT, 0o600);
+
 export class SessionRestore {
-    constructor() {
+    constructor(ext) {
+        this._ext = ext;
         this._timers = new Set();
         this._waiting = new Map();
         const session = `${new Gio.Credentials().get_unix_pid()} ${GLib.getenv('XDG_SESSION_ID') ?? ''}`;
@@ -35,6 +40,12 @@ export class SessionRestore {
         try {
             GLib.file_set_contents(SEEN, session);
         } catch {}
+        if (fresh) {
+            try {
+                if (this._titles() && Array.isArray(last) && last.length) write(BEFORE, JSON.stringify(last));
+                else GLib.unlink(BEFORE);
+            } catch {}
+        }
         // the last time it never got to the end: one of the apps may have taken the desktop with it. Not again.
         const broken = GLib.file_test(TRYING, GLib.FileTest.EXISTS);
         if (broken) GLib.unlink(TRYING);
@@ -52,8 +63,19 @@ export class SessionRestore {
         return id;
     }
 
+    // what the windows were about is only kept when Claude may answer “Where was I?”
+    _titles() { return this._ext.canAI('airestore'); }
+
+    // was something open before this log-in? (the smart menu asks)
+    get before() { return this._titles() && GLib.file_test(BEFORE, GLib.FileTest.EXISTS); }
+
+    syncAI() {
+        if (!this._titles() && GLib.file_test(BEFORE, GLib.FileTest.EXISTS)) GLib.unlink(BEFORE);
+    }
+
     // ---- what is open, kept while you work
     _now() {
+        const titles = this._titles();
         const tracker = Shell.WindowTracker.get_default();
         const apps = new Map();
         for (const win of global.display.get_tab_list(Meta.TabList.NORMAL_ALL, null)) {
@@ -61,28 +83,30 @@ export class SessionRestore {
             const id = app?.get_id();
             if (!id || app.is_window_backed() || win.get_window_type() !== Meta.WindowType.NORMAL) continue;
             const r = win.get_frame_rect();
-            if (!apps.has(id)) apps.set(id, []);
-            apps.get(id).push({x: r.x, y: r.y, w: r.width, h: r.height, max: win.get_maximized() === Meta.MaximizeFlags.BOTH,
-                workspace: win.get_workspace()?.index() ?? 0});
+            if (!apps.has(id)) apps.set(id, {name: app.get_name(), windows: []});
+            apps.get(id).windows.push({x: r.x, y: r.y, w: r.width, h: r.height, max: win.get_maximized() === Meta.MaximizeFlags.BOTH,
+                workspace: win.get_workspace()?.index() ?? 0, ...titles ? {title: (win.get_title() ?? '').slice(0, 200)} : {}});
         }
-        return JSON.stringify([...apps].map(([id, windows]) => ({id, windows})));
+        return JSON.stringify([...apps].map(([id, {name, windows}]) => ({id, name, windows})));
     }
 
     // Written when it stayed the same for a while: at log-out the apps close one after another, and that must not count
     _watch() {
         this._written = readText(FILE);
-        let before = this._now();
+        // a title may change all the time (a song, a video): only which windows are open must hold still
+        const places = open => open.replace(/"title":"(?:[^"\\]|\\.)*"/g, '');
+        let before = places(this._now());
         const id = GLib.timeout_add_seconds(GLib.PRIORITY_LOW, LOOK_S, () => {
             const open = this._now();
-            if (open === before && open !== this._written) {
+            if (places(open) === before && open !== this._written) {
                 try {
-                    GLib.file_set_contents(FILE, open);
+                    write(FILE, open);
                     this._written = open;
                 } catch (e) {
                     console.error(`AI Workspace: open apps: ${e.message}`);
                 }
             }
-            before = open;
+            before = places(open);
             return GLib.SOURCE_CONTINUE;
         });
         this._timers.add(id);

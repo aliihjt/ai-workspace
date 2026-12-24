@@ -197,8 +197,35 @@ case "$cmd" in
         esac
         ;;
     mode)
-        # aiw mode work|movie|game|sleep|off   (the modes of the Control Center)
-        [[ ${1:-} =~ ^(work|movie|game|sleep|off)$ ]] || { echo 'Usage: aiw mode work|movie|game|sleep|off'; exit 1; }
+        # aiw mode work|movie|game|sleep|off   |   make "for studying at night"   |   list   |   remove ID
+        made=$(python3 -c 'import json, sys
+for m in json.load(open(sys.argv[1])): print(m["id"], m["name"], m["about"], sep="|")' "$DATA/modes.json" 2>/dev/null) || made=''
+        case "${1:-}" in
+            make)
+                said=$(python3 -c 'import json, sys; print(json.dumps({"wish": sys.argv[1], "save": True}))' "${2:-}" |
+                    python3 "$APP/assistant/quick.py" mode)
+                id=$(python3 -c 'import json, sys; a = json.loads(sys.argv[1]); print(a["id"] if a["ok"] else ""); print(a.get("error", ""), file=sys.stderr)' "$said") || exit 1
+                [ -n "$id" ] || exit 1
+                set -- "$id"
+                made="$id|"
+                ;;
+            list)
+                echo 'work movie game sleep off'
+                [ -z "$made" ] || echo "$made"
+                exit 0
+                ;;
+            remove)
+                grep -q "^${2:-?}|" <<<"$made" || { echo "No mode ${2:-}"; exit 1; }
+                if grep -qF "\"id\":\"$2\"" "$DATA/mode.json" 2>/dev/null; then "$HERE/aiw" mode off >/dev/null; sleep 0.5; fi
+                python3 -c 'import json, sys
+modes = [m for m in json.load(open(sys.argv[1])) if m["id"] != sys.argv[2]]
+json.dump(modes, open(sys.argv[1], "w"), ensure_ascii=False)' "$DATA/modes.json" "$2"
+                echo "Removed $2."
+                exit 0
+                ;;
+        esac
+        [[ ${1:-} =~ ^(work|movie|game|sleep|off)$ ]] || { [[ ${1:-} =~ ^my-[a-z0-9-]+$ ]] && grep -q "^$1|" <<<"$made"; } ||
+            { echo 'Usage: aiw mode work|movie|game|sleep|off | make "for studying at night" | list | remove ID'; exit 1; }
         gdbus call --session --dest org.aiworkspace.Claude --object-path /org/aiworkspace/Claude \
             --method org.aiworkspace.Claude.Action "mode-$1" >/dev/null 2>&1 ||
             { echo 'The desktop is not running it yet. Log out and in again.' >&2; exit 1; }
@@ -222,9 +249,12 @@ case "$cmd" in
         ;;
     level)
         # aiw level volume 40|+10|-10|mute|unmute   |   aiw level brightness 60|+10|-10   (with the pop-up)
+        #     |   aiw level app "Firefox" 40
+        kind=${1:-} value=${2:-}
+        if [ "$kind" = app ]; then kind="app:$value" value=${3:-}; fi
         # "--": a value like -10 is not an option of gdbus
         said=$(gdbus call --session --dest org.aiworkspace.Claude --object-path /org/aiworkspace/Claude \
-            --method org.aiworkspace.Claude.Level -- "${1:-}" "${2:-}" 2>/dev/null) ||
+            --method org.aiworkspace.Claude.Level -- "$kind" "$value" 2>/dev/null) ||
             { echo 'Claude in the desktop is not running. Log out and in again.' >&2; exit 1; }
         said=${said#??}
         echo "${said%???}"
@@ -291,13 +321,13 @@ case "$cmd" in
         key="${1:-}"
         value="${2:-}"
         usage="Usage: aiw set KEY VALUE   (the same settings as the 4lii's Taste window)
-  enabled|hold|wake|autolisten|speak|screen|glow|selection|memory|bridge|aiindicator|files|history|search|rainbowmenus|rainbowwork|rainbowaccent|rainbowapps|macbar|smartmenu|maclook|macdock|maccc|clipboard|dictation|live|notifications|center|snap|switcher|preview|osd|lock|shots|appvolume|sysmon|modes|autodark|widgets|langpill|emoji|restore|floating|aibuttons|aicenter|aiwindows|aipreview|ailock  on|off
+  enabled|hold|wake|autolisten|speak|screen|glow|selection|memory|bridge|aiindicator|files|history|search|rainbowmenus|rainbowwork|rainbowaccent|rainbowapps|macbar|smartmenu|maclook|macdock|maccc|clipboard|dictation|live|notifications|center|snap|switcher|preview|osd|lock|shots|appvolume|sysmon|modes|autodark|widgets|langpill|emoji|restore|floating|aibuttons|aicenter|aiwindows|aipreview|ailock|aiwriting|aishots|aisystem|aimodes|ainote|airestore  on|off
   theme  own|aurora|ocean|sunset|rain|rose|forest|day, or one Claude made (aiw theme list)
   rainbowmotion  gentle|lively|active   access  smart|ask|full (Claude's freedom)
   holdtime  short|normal|long   voice|hearlang  auto|fa|en   hearing  accurate|fast   answers  short|detailed
   wakeword  hey|claude|computer|jarvis   wakesense  easy|normal|strict"
         case "$key" in
-            enabled | hold | wake | autolisten | speak | screen | glow | selection | memory | bridge | aiindicator | files | history | search | rainbowmenus | rainbowwork | rainbowaccent | rainbowapps | macbar | smartmenu | maclook | macdock | maccc | clipboard | dictation | live | notifications | center | snap | switcher | preview | osd | lock | shots | appvolume | sysmon | modes | autodark | widgets | langpill | emoji | restore | floating | aibuttons | aicenter | aiwindows | aipreview | ailock)
+            enabled | hold | wake | autolisten | speak | screen | glow | selection | memory | bridge | aiindicator | files | history | search | rainbowmenus | rainbowwork | rainbowaccent | rainbowapps | macbar | smartmenu | maclook | macdock | maccc | clipboard | dictation | live | notifications | center | snap | switcher | preview | osd | lock | shots | appvolume | sysmon | modes | autodark | widgets | langpill | emoji | restore | floating | aibuttons | aicenter | aiwindows | aipreview | ailock | aiwriting | aishots | aisystem | aimodes | ainote | airestore)
                 [[ $value =~ ^(on|off)$ ]] ;;
             holdtime) [[ $value =~ ^(short|normal|long)$ ]] ;;
             voice | hearlang) [[ $value =~ ^(auto|fa|en)$ ]] ;;

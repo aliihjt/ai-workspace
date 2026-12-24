@@ -42,6 +42,15 @@
   - **Quick preview**: Space on a file, then **Summarize**, **Explain simply**, **In Persian**, or press **A** and ask.
   - **Themes**: AI Home › Themes › *Describe a theme*: Claude chooses the colours and your PC paints the wallpaper.
   - **Volume and brightness**: ask Claude ("volume 40", "a bit darker"); the pop-up shows its sparkle.
+  - **Writing**, in any app: the sparkle next to your cursor writes for you or fixes what you wrote (also words typed with
+    the wrong keyboard language). Select text for **Fix**, **Translate** or **Explain**. Nothing changes until **Put it in**.
+    In the emoji picker, the sparkle finds emoji that fit your words.
+  - **Screenshots**: ask about one, take the words out of it, or **Hide private parts** in the editor (look it over yourself too).
+  - **This PC**: **What makes it slow?** in the System tile; **Ask Claude** in Storage (what can go) and Startup apps (which
+    ones you need). It only advises, you click.
+  - **Modes and sound**: "a mode for studying at night" makes a new mode; "music quieter" sets the volume of each app.
+  - **Note on the desktop**: **Tidy up**, and **Remind me** for the times and days in it.
+  - **Where was I?**: after a restart, in the menu of the Windows key: what you were doing.
   - **Lock screen**: a line about the day's weather, written before the screen locks. Claude never runs while it is locked.
 - 🪟 **Window layouts**: press **Windows+Z** (or drag a window to the top of the screen) and pick its place: halves, thirds
   or quarters. If Zorin's own window tiling is on, it keeps doing the dragging. **Alt+Tab** shows the windows themselves.

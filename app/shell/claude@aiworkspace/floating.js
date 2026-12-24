@@ -1,11 +1,12 @@
 // Floating buttons: they come by themselves, where they are needed, in any app, and go away again.
-//  - while you type: emoji, voice typing and the clipboard, next to the cursor
-//  - when you select text: copy it, or ask Claude about it
+//  - while you type: emoji, voice typing, Claude (writer.js) and the clipboard, next to the cursor
+//  - when you select text: copy it, or Claude explains, translates or rewrites it
 //  - when you moved a window: put it on the left, on the right or on the whole screen
 // They never take the keyboard, and never come in a password, a number or an address, in a terminal or over a full screen.
 // Where the cursor is comes from the desktop's own typing service (the one that places the windows of input methods).
 
 import Clutter from 'gi://Clutter';
+import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Meta from 'gi://Meta';
 import St from 'gi://St';
@@ -46,13 +47,17 @@ export class FloatingButtons {
             this._hints = hints;
         });
         on(ibus, 'set-cursor-location', (_m, r) => this._caretMoved(r));
-        on(ibus, 'focus-out', () => this._kind === 'typing' && this._hide());
+        on(ibus, 'focus-out', () => {
+            this._writing = null;
+            if (this._kind === 'typing') this._hide();
+        });
         on(global.display.get_selection(), 'owner-changed', (_s, type, source) => {
             if (type === Meta.SelectionType.SELECTION_PRIMARY) this._selected(!!source);
         });
         on(global.display, 'grab-op-begin', () => this._hide());
         on(global.display, 'grab-op-end', (_d, win, op) => (op & ~1024) === Meta.GrabOp.MOVING && this._moved(win));
         on(global.display, 'notify::focus-window', () => {
+            this._writing = null;
             this._stop('typing');
             this._stop('selection');
             this._hide();
@@ -97,6 +102,7 @@ export class FloatingButtons {
         const f = win.get_frame_rect();
         if (r.x < f.x - 4 || r.x > f.x + f.width + 4 || r.y < f.y - 4 || r.y > f.y + f.height + 4) return;
         this._caret = r;
+        this._writing = win;       // the cursor is in a text field of this window
         // a new line may be right under the buttons: out of the way at once
         if (this._kind === 'typing' && Math.abs(r.y - this._line) > 4) this._hide();
         this._later('typing', PAUSE_MS, () => {
@@ -111,6 +117,8 @@ export class FloatingButtons {
         return [
             [ext._part_emoji, 'face-smile-symbolic', 'Emoji', () => ext._part_emoji?.toggle({x: r.x, top: r.y, bottom: r.y + r.height})],
             [ext.canDictate(), 'audio-input-microphone-symbolic', 'Speak, and it is typed here', () => ext.toggleDictation()],
+            [ext.canAI('aiwriting'), ext.claudeIcon(), 'Claude writes it, or fixes what you wrote',
+                () => ext.openWriter({editable: true, at: {x: r.x, top: r.y, bottom: r.y + r.height}})],
             [ext._clip?.items.length, 'edit-paste-symbolic', 'Paste something you copied before', () => ext.showClipboard()],
         ];
     }
@@ -134,16 +142,21 @@ export class FloatingButtons {
                     const inside = x >= f.x && x <= f.x + f.width && y >= f.y && y <= f.y + f.height;
                     const c = this._caret;
                     const at = inside || !c ? {x, top: y - 14, bottom: y + 18} : {x: c.x, top: c.y, bottom: c.y + c.height};
-                    this._show('selection', this._selectionButtons(text), at.x, at.top - GAP, at.bottom + GAP);
+                    this._show('selection', this._selectionButtons(text, at, this._writing === win), at.x, at.top - GAP, at.bottom + GAP);
                 });
             });
             return false;
         });
     }
 
-    _selectionButtons(text) {
+    _selectionButtons(text, at, editable) {
+        const write = this._ext.canAI('aiwriting');
+        const open = start => () => this._ext.openWriter({text, editable, at, start});
         return [
             [true, 'edit-copy-symbolic', 'Copy', () => St.Clipboard.get_default().set_text(St.ClipboardType.CLIPBOARD, text)],
+            [write && editable, null, 'Fix it', open('fix'), 'Fix'],
+            [write, null, 'Translate it', open('translate'), 'Translate'],
+            [write && !editable, null, 'Explain it', open('explain'), 'Explain'],
             [this._ext.conf.enabled === 'on', null, 'Ask Claude about it', () => this._ext.askAbout('clip', text), 'Ask Claude'],
         ];
     }
@@ -160,6 +173,7 @@ export class FloatingButtons {
                 [true, [0, 0, 0.5, 1], 'Left half', put([0, 0, 0.5, 1])],
                 [true, [0.5, 0, 0.5, 1], 'Right half', put([0.5, 0, 0.5, 1])],
                 [true, [0, 0, 1, 1], 'Whole screen', put([0, 0, 1, 1])],
+                [this._ext.canAI('aiwindows'), this._ext.claudeIcon(), 'Claude places all your windows', () => snap.arrange()],
                 [true, 'view-more-horizontal-symbolic', 'More places', () => snap.pick()],
             ], f.x + f.width / 2, f.y - GAP, f.y + 48, true);
         });
@@ -175,7 +189,7 @@ export class FloatingButtons {
             reactive: true, track_hover: true, opacity: 0});
         for (const [, face, words, run, label] of buttons) {
             const child = label ? new St.Label({text: label, y_align: Clutter.ActorAlign.CENTER})
-                : Array.isArray(face) ? this._picture(face) : new St.Icon({icon_name: face, icon_size: 16});
+                : Array.isArray(face) ? this._picture(face) : face instanceof Gio.Icon ? new St.Icon({gicon: face, icon_size: 16}) : new St.Icon({icon_name: face, icon_size: 16});
             const button = new St.Button({style_class: 'aiw-float-button', child, accessible_name: words});
             button.connect('clicked', () => {
                 this._hide();

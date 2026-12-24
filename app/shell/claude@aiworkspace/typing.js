@@ -8,6 +8,7 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {getInputSourceManager} from 'resource:///org/gnome/shell/ui/status/keyboard.js';
 
+import {ask} from './ai.js';
 import {Popup, pasteText} from './extras.js';
 import {hint} from './hint.js';
 
@@ -42,6 +43,8 @@ export class EmojiPicker {
         const recent = (readJson(RECENT) ?? []).filter(e => typeof e === 'string');
         const popup = this._popup = new Popup('aiw-emoji', () => {
             this._popup = null;
+            this._asking?.cancel();
+            this._asking = null;
         });
         const card = popup.card;
         const entry = new St.Entry({hint_text: 'Search emoji, in English or Persian…', style_class: 'aiw-popup-entry', can_focus: true, x_expand: true});
@@ -50,7 +53,9 @@ export class EmojiPicker {
         const scroll = new St.ScrollView({style_class: 'aiw-emoji-scroll', hscrollbar_policy: St.PolicyType.NEVER,
             vscrollbar_policy: St.PolicyType.AUTOMATIC, overlay_scrollbars: true});
         scroll.set_child(grid);
-        card.add_child(entry);
+        const line = new St.BoxLayout({style_class: 'aiw-clip-head'});
+        line.add_child(entry);
+        card.add_child(line);
         card.add_child(tabs);
         card.add_child(scroll);
 
@@ -91,7 +96,37 @@ export class EmojiPicker {
         this._groups.forEach(([name, items], i) => tab(GROUP_ICONS[i] ?? 'emoji-symbols-symbolic', name, items));
         choose(0);
 
+        const say = text => {
+            fill([]);
+            grid.get_first_child().text = text;
+        };
+        if (this._ext.canAI('aiwriting')) {
+            const claude = new St.Button({style_class: 'aiw-emoji-tab', can_focus: true, accessible_name: 'Claude suggests',
+                child: new St.Icon({gicon: this._ext.claudeIcon(), icon_size: 18}), y_align: Clutter.ActorAlign.CENTER});
+            claude.connect('clicked', () => {
+                const wish = entry.text.trim();
+                entry.grab_key_focus();
+                choose(-1);
+                if (!wish) {
+                    say('Write a feeling or your message in the line above, then click here.');
+                    return;
+                }
+                say('Claude is looking…');
+                this._asking?.cancel();
+                this._asking = ask('emoji', {wish}, (got, error) => {
+                    this._asking = null;
+                    // only real emojis: what the picker knows, with or without the sign that makes them colourful
+                    const plain = e => e.replace(/\ufe0f/g, '');
+                    const items = (got?.emojis ?? []).map(e => all.find(([x]) => plain(x) === plain(e))).filter(Boolean);
+                    if (items.length) fill([...new Set(items)]);
+                    else say(error ?? 'Claude found none. Say it another way.');
+                });
+            });
+            line.add_child(hint(claude, 'Claude finds the ones that fit a feeling or your message'));
+        }
         entry.clutter_text.connect('text-changed', () => {
+            this._asking?.cancel();
+            this._asking = null;
             // the Persian letters ی and ک come in two forms, by keyboard
             const words = entry.get_text().toLowerCase().replace(/\u064A/g, '\u06CC').replace(/\u0643/g, '\u06A9').split(/\s+/).filter(Boolean);
             if (!words.length) {
@@ -118,15 +153,7 @@ export class EmojiPicker {
             return Clutter.EVENT_STOP;
         });
         this._ext.trackRainbow(card);
-        if (at) {
-            const m = Main.layoutManager.monitors.find(({x, y, width, height}) => at.x >= x && at.x < x + width && at.top >= y && at.top < y + height) ??
-                Main.layoutManager.primaryMonitor;
-            const [, w] = card.get_preferred_width(-1), [, h] = card.get_preferred_height(-1);
-            const under = at.bottom + 12 + h <= m.y + m.height;
-            popup.place(Math.max(m.x + 8, Math.min(at.x - 40, m.x + m.width - w - 8)), under ? at.bottom + 12 : Math.max(m.y + 40, at.top - h - 12));
-        } else {
-            popup.place();
-        }
+        popup.near(at);
         entry.grab_key_focus();
     }
 

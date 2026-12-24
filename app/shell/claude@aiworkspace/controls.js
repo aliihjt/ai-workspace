@@ -14,8 +14,9 @@ import * as QuickSettings from 'resource:///org/gnome/shell/ui/quickSettings.js'
 import {Slider} from 'resource:///org/gnome/shell/ui/slider.js';
 import * as Volume from 'resource:///org/gnome/shell/ui/status/volume.js';
 
+import {AskLine} from './askline.js';
 import {hint, unhint} from './hint.js';
-import {MODES} from './modes.js';
+import {allModes} from './modes.js';
 
 const DATA = GLib.build_filenamev([GLib.get_user_data_dir(), 'aiworkspace']);
 const LIVE = GLib.build_filenamev([DATA, 'app', 'system', 'live.py']);
@@ -30,7 +31,8 @@ function removeItems(section) {
 
 // ------------------------------------------------------------------ the volume of each app, under the volume slider
 export class AppVolume {
-    constructor() {
+    constructor(ext) {
+        this._ext = ext;
         this._rows = new Map();  // app name → {item, slider, streams}
         this._tries = 0;
         if (this._attach()) return;
@@ -51,6 +53,15 @@ export class AppVolume {
         this._title = new PopupMenu.PopupSeparatorMenuItem('Apps');
         this._section.addMenuItem(this._title);
         output.menu.addMenuItem(this._section, 1);
+        this._apps = new PopupMenu.PopupMenuSection();
+        this._section.addMenuItem(this._apps);
+        this._line = new AskLine(this._ext, {key: 'aimodes', task: 'sound', write: 'Music quieter, the film louder…', button: 'Tell Claude',
+            words: 'Claude sets the volume of each app the way you say it',
+            data: wish => ({wish, apps: [...this._rows].map(([name, {streams: [s]}]) => ({name,
+                level: s.is_muted ? 0 : Math.round(s.volume / this._mixer.get_vol_max_norm() * 100)}))}),
+            done: ({levels}) => levels.filter(({name, level}) => this.setLevel(name, level)).map(({name, level}) => `${name}: ${level}%`).join(', ') || 'Nothing changed.'});
+        this._section.addMenuItem(this._line.item);
+        this._openId = output.menu.connect('open-state-changed', (_m, open) => open || this._line.reset());
         // the arrow next to the slider: GNOME shows it only with more than one speaker
         const part = this;
         output._sync = function () {
@@ -119,10 +130,24 @@ export class AppVolume {
         });
         hint(mute, () => (streams[0].is_muted ? `Sound of ${name} on` : `Mute ${name}`));
         const ids = [['notify::volume', show], ['notify::is-muted', show]].map(([signal, f]) => streams[0].connect(signal, f));
-        this._section.addMenuItem(item);
+        this._apps.addMenuItem(item);
         this._rows.set(name, {item, streams, ids});
         show();
     }
+
+    // for Claude (`aiw level app NAME 40` and the line under the apps); false when that app plays nothing now
+    setLevel(name, level) {
+        const row = this._rows.get(name) ?? [...this._rows].find(([n]) => n.toLowerCase().includes(name.toLowerCase()))?.[1];
+        if (!row || !name) return false;
+        for (const stream of row.streams) {
+            stream.volume = Math.round(level / 100 * this._mixer.get_vol_max_norm());
+            stream.push_volume();
+            if (stream.is_muted !== (level === 0)) stream.change_is_muted(level === 0);
+        }
+        return true;
+    }
+
+    syncAI() { this._line?.sync(); }
 
     _drop(name) {
         const {item, streams, ids} = this._rows.get(name);
@@ -137,6 +162,7 @@ export class AppVolume {
         this._timer = 0;
         if (!this._output) return;
         for (const id of this._ids) this._mixer.disconnect(id);
+        this._output.menu.disconnect(this._openId);
         for (const name of [...this._rows.keys()]) this._drop(name);
         this._section.destroy();
         unhint(this._output._menuButton);
@@ -184,6 +210,10 @@ export class SystemMonitor {
             this._tile.menu.addMenuItem(item);
             this._facts[id] = {item, value, bar};
         }
+        this._line = new AskLine(ext, {key: 'aisystem', task: 'slow', button: 'What makes it slow?',
+            words: 'Claude looks at these numbers and says in simple words what is going on',
+            data: () => this._numbers(), done: ({text}) => text});
+        this._tile.menu.addMenuItem(this._line.item);
         this._tile.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem('Open apps, the heaviest first'));
         this._apps = new PopupMenu.PopupMenuSection();
         this._tile.menu.addMenuItem(this._apps);
@@ -220,7 +250,18 @@ export class SystemMonitor {
         });
     }
 
+    _numbers() {
+        const now = this._now;
+        if (!now) return null;
+        return {cpu: now.cpu, memory: `${size(now.memory[0])} of ${size(now.memory[1])}`, heat: now.heat ? `${now.heat} °C` : '',
+            apps: this._weigh(now.procs).slice(0, 8).map(({app, cpu, memory}) => ({name: app.get_name(), cpu: Math.round(cpu), memory: size(memory)}))};
+    }
+
+    syncAI() { this._line?.sync(); }
+
     _stop() {
+        this._line?.reset();
+        this._now = null;
         this._cancel?.cancel();
         this._proc?.force_exit();
         this._proc = null;
@@ -241,6 +282,7 @@ export class SystemMonitor {
     }
 
     _show(now) {
+        this._now = now;
         this._tile.subtitle = now.heat ? `${now.cpu}%  ·  ${now.heat} °C` : `CPU ${now.cpu}%`;
         this._set('cpu', `${now.cpu}%`, now.cpu / 100);
         this._set('memory', `${size(now.memory[0])} of ${size(now.memory[1])}`, now.memory[0] / now.memory[1]);
@@ -250,7 +292,7 @@ export class SystemMonitor {
     }
 
     // an app and all the helper processes it started
-    _showApps(procs) {
+    _weigh(procs) {
         const children = new Map();
         for (const [pid, [parent]] of Object.entries(procs)) {
             if (!children.has(parent)) children.set(parent, []);
@@ -272,8 +314,11 @@ export class SystemMonitor {
             if (seen.size) apps.push({app, cpu, memory, pids: app.get_pids()});
         }
         // GNOME's own order of weight: memory, and the processor counts more
-        apps.sort((a, b) => b.memory / GB + b.cpu / 10 - a.memory / GB - a.cpu / 10);
-        const shown = apps.slice(0, APPS);
+        return apps.sort((a, b) => b.memory / GB + b.cpu / 10 - a.memory / GB - a.cpu / 10);
+    }
+
+    _showApps(procs) {
+        const shown = this._weigh(procs).slice(0, APPS);
         // the same apps as before: only the numbers change, so a click never lands on another app
         if (!this._list || this._list.length !== shown.length || shown.some(s => !this._list.some(r => r.app === s.app))) {
             removeItems(this._apps);
@@ -363,27 +408,52 @@ export class Modes {
         this._tile.connect('clicked', () => (this._state ? this.set('off') : this._tile.menu.open()));
         hint(this._tile, () => (this._state ? 'Turn the mode off: everything goes back' : 'Work, Movie, Game or Sleep'));
         this._items = new Map();
-        for (const mode of MODES) {
-            const item = new PopupMenu.PopupImageMenuItem(mode.name, mode.icon);
-            item.connect('activate', () => this.set(this._state?.id === mode.id ? 'off' : mode.id));
-            hint(item, mode.about);
-            this._tile.menu.addMenuItem(item);
-            this._items.set(mode.id, item);
-        }
+        this._list = new PopupMenu.PopupMenuSection();
+        this._tile.menu.addMenuItem(this._list);
+        this._line = new AskLine(ext, {key: 'aimodes', task: 'mode', write: 'A mode for studying at night…', button: 'Make it',
+            words: 'Claude makes a new mode from your words. AI Home › Tools takes it away again.',
+            data: wish => ({wish, save: true}),
+            done: ({id, mode}) => {
+                this._fill();
+                this.set(id);
+                return `${mode.name} is on. ${mode.about}`;
+            }});
+        this._tile.menu.addMenuItem(this._line.item);
+        this._tile.menu.connect('open-state-changed', (_m, open) => (open ? this._fill() : this._line.reset()));
+        this._fill();
         panel.menu.addItem(this._tile);
         panel._indicators.insert_child_at_index(this._indicator, 0);
         this._sync();
     }
 
+    syncAI() { this._line?.sync(); }
+
+    // Claude's own modes come and go
+    _fill() {
+        const modes = allModes(), now = JSON.stringify(modes);
+        if (this._filled === now) return;
+        this._filled = now;
+        removeItems(this._list);
+        this._items.clear();
+        for (const mode of modes) {
+            const item = new PopupMenu.PopupImageMenuItem(mode.name, mode.icon);
+            item.connect('activate', () => this.set(this._state?.id === mode.id ? 'off' : mode.id));
+            hint(item, mode.about);
+            item.setOrnament(mode.id === this._state?.id ? PopupMenu.Ornament.CHECK : PopupMenu.Ornament.NONE);
+            this._list.addMenuItem(item);
+            this._items.set(mode.id, item);
+        }
+    }
+
     get id() { return this._state?.id ?? 'off'; }
     get calm() { return !!this._mode()?.calm; }
 
-    _mode() { return MODES.find(m => m.id === this._state?.id) ?? null; }
+    _mode() { return allModes().find(m => m.id === this._state?.id) ?? null; }
 
     _load() {
         try {
             const state = JSON.parse(new TextDecoder().decode(GLib.file_get_contents(MODE_FILE)[1]));
-            return MODES.some(m => m.id === state.id) && Array.isArray(state.old) ? state : null;
+            return typeof state.id === 'string' && Array.isArray(state.old) ? state : null;
         } catch {
             return null;
         }
@@ -400,7 +470,7 @@ export class Modes {
 
     set(id) {
         if (id === this.id) return;
-        const mode = MODES.find(m => m.id === id);
+        const mode = allModes().find(m => m.id === id);
         if (!mode && id !== 'off') return;
         this._leave();
         if (mode) this._enter(mode);
@@ -417,7 +487,7 @@ export class Modes {
             settings.set_boolean(key, value);
         }
         const sink = Volume.getMixerControl().get_default_sink();
-        if (mode.volume && sink) {
+        if (mode.volume !== undefined && sink) {
             const max = Volume.getMixerControl().get_vol_max_norm(), now = Math.round(sink.volume / max * 100);
             if (now > mode.volume) {
                 state.volume = [now, mode.volume];
