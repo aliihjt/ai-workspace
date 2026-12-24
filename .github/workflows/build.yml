@@ -19,7 +19,8 @@ permissions:
   contents: write
 
 concurrency:
-  group: build-${{ github.ref }}
+  # a run started by hand is long: a push must not stop it
+  group: build-${{ github.ref }}${{ github.event_name == 'workflow_dispatch' && github.run_id || '' }}
   cancel-in-progress: true
 
 jobs:
