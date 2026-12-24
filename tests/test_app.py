@@ -239,7 +239,8 @@ class DesktopTest(unittest.TestCase):
         """Everything on screen is in English (the owner's choice); Persian still works for talking and typing."""
         persian = re.compile(r"[\u0600-\u06FF]")
         for path in (("app", "shell", "claude@aiworkspace", "extension.js"), ("app", "shell", "claude@aiworkspace", "taste.js"),
-                     ("app", "shell", "claude@aiworkspace", "prefs.js"), ("app", "aiw"), ("app", "setup.sh")):
+                     ("app", "shell", "claude@aiworkspace", "prefs.js"),
+                     ("app", "shell", "claude@aiworkspace", "settings.js"), ("app", "aiw"), ("app", "setup.sh")):
             for line in read(*path).splitlines():
                 if persian.search(line):
                     # only the pattern that recognises a typed Persian question may hold Persian letters
@@ -251,18 +252,24 @@ class DesktopTest(unittest.TestCase):
                        read("app", "assistant", "assistant.py"), read("app", "aiw"))
         self.assertIn("4lii's Taste", js)
         prefs = read("app", "shell", "claude@aiworkspace", "prefs.js")
+        settings = read("app", "shell", "claude@aiworkspace", "settings.js")
+        home = read("app", "home", "home.js")
         ext = read("app", "shell", "claude@aiworkspace", "extension.js")
-        # 4lii's Taste is a settings window (with the Settings apps), not a tile in the top-right menu
+        # 4lii's Taste is a page of AI Home, not a tile in the top-right menu; GNOME's Extensions app opens it too
+        self.assertIn("new TasteSettings(call)", home)
+        self.assertNotIn("resource:///org/gnome", settings)
+        self.assertIn("'home', 'taste'", prefs)
         self.assertIn("export default class TastePreferences extends ExtensionPreferences", prefs)
         self.assertNotIn("quickSettings.addExternalIndicator", ext)
         self.assertIn("from './taste.js'", ext)
-        self.assertIn("from './taste.js'", prefs)
+        self.assertIn("from './taste.js'", settings)
         for method in ("Set", "Action", "Flags"):
             self.assertIn(f'<method name="{method}">', ext)
-            self.assertIn(f"'{method}'", prefs)
-        launcher = read("app", "setup.sh")
-        self.assertIn("aiworkspace-taste.desktop", launcher)
-        self.assertIn("CATEGORIES='Settings;", launcher)
+            self.assertIn(f"'{method}'", settings)
+        # every button there does something in the desktop
+        done = ext[ext.index("    Action(name) {"):]
+        for action in re.findall(r"\['(\w+)', '", js[js.index("export const ACTIONS"):].split("];")[0]):
+            self.assertRegex(done[:1500], rf"\b{action}\b")
         keys = re.search(r"const DEFAULTS = \{(.*?)\};", js, re.S).group(1)
         names = set(re.findall(r"(\w+): '", keys))
         self.assertEqual(names, {"enabled", "hold", "wake", "speak", "screen", "glow", "autolisten", "selection",
@@ -305,11 +312,21 @@ class DesktopTest(unittest.TestCase):
         self.assertIn('exec gjs -m "$APP/home/home.js"', aiw)
         self.assertIn("aiworkspace-home.desktop", aiw)  # `aiw undo` takes it out of the dock
         # everything about Claude, voice first; the same Customize page as 4lii's Taste
-        for page in ("talk", "chats", "memory", "customize", "health", "account"):
+        for page in ("talk", "chats", "memory", "tools", "customize", "health", "account", "taste"):
             self.assertIn(f"['{page}', ", home)
         self.assertIn("new CustomizePage(", home)
-        self.assertIn("new CustomizePage(", read("app", "shell", "claude@aiworkspace", "prefs.js"))
         self.assertIn("openHome()", read("app", "shell", "claude@aiworkspace", "extras.js"))
+
+    def test_one_place(self):
+        """One app in the app menu (AI Home); the other entries are hidden, those of older versions are removed."""
+        setup = read("app", "setup.sh")
+        entries = re.findall(r'write_desktop "\$APPS/aiworkspace-(\w+)\.desktop"((?:\\\n|[^\n])*)', setup)
+        self.assertEqual({name for name, _ in entries}, {"home", "ask", "claude", "undo"})
+        self.assertEqual([name for name, rest in entries if "$hidden" not in rest], ["home"])
+        for old in ("taste", "health", "update"):
+            self.assertIn(f'"$APPS/aiworkspace-{old}.desktop"', setup[setup.index("rm -f"):])
+        # one Control Center: GNOME's own
+        self.assertIn("menu.addItem(tile)", read("app", "shell", "claude@aiworkspace", "extras.js"))
 
     def test_push_to_talk(self):
         """Hold the Windows key and talk, let go and Claude answers; a shortcut like Windows+E puts it away."""

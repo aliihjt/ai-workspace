@@ -112,9 +112,12 @@ export class MacDock {
             running.forEach(app => this._add(this._appItem(app, false)));
         }
         this._box.add_child(new St.Widget({style_class: 'aiw-dock-separator', y_align: Clutter.ActorAlign.CENTER}));
+        // Claude is AI Home in the dock; without it pinned, a Claude button keeps a way in
         const logo = Gio.File.new_for_path(this._logo);
-        this._add(this._special('Claude', logo.query_exists(null) ? new Gio.FileIcon({file: logo})
-            : new Gio.ThemedIcon({name: 'starred-symbolic'}), () => this._ext.show(false)));
+        if (!AppFavorites.getAppFavorites().isFavorite('aiworkspace-home.desktop')) {
+            this._add(this._special('Claude', logo.query_exists(null) ? new Gio.FileIcon({file: logo})
+                : new Gio.ThemedIcon({name: 'starred-symbolic'}), () => this._ext.show(false)));
+        }
         this._add(this._special('Trash', new Gio.ThemedIcon({name: 'user-trash'}),
             () => Gio.AppInfo.launch_default_for_uri('trash:///', null)));
         this._syncDots();
@@ -196,7 +199,7 @@ export class MacDock {
             menu.addAction('Quit', () => app.request_quit());
         }
         menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
-        menu.addAction('Dock Settings…', () => this._ext.openTaste());
+        menu.addAction('Dock Settings…', () => this._ext.openTaste('look'));
         menu.connect('open-state-changed', (_m, open) => {
             if (!open) GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
                 if (this._menu === menu) this._menu = null;

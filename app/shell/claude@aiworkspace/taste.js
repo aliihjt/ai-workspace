@@ -27,7 +27,7 @@ export const CHOICES = {
     wakesense: [['easy', 'Easy'], ['normal', 'Normal'], ['strict', 'Strict']],
 };
 
-// The settings window: pages › groups › rows [key, title, subtitle]
+// The settings page in AI Home: tabs › groups › rows [key, title, subtitle]
 export const PAGES = [
     {title: 'Simple', icon: 'emblem-default-symbolic', simple: true, groups: [
         {title: 'Most used', rows: [
@@ -89,7 +89,7 @@ export const PAGES = [
             ['maclook', 'Mac look', 'A dark macOS-style look for apps, and the Mac cursor'],
             ['macdock', 'Dock at the bottom', 'Right-click an app in the dock to keep it there or remove it'],
             ['macbar', 'Top bar like macOS'],
-            ['maccc', 'Control Center like macOS', 'The top-right menu as Mac-style modules. More controls opens GNOME’s.'],
+            ['maccc', 'Claude in the Control Center', 'Ask Claude and AI Home in the top-right menu, with rounder Mac-style tiles'],
         ]},
         {title: 'Look and panel', rows: [
             ['aiindicator', 'Show AI in the top bar'],
@@ -123,15 +123,11 @@ export function currentPreset(conf) {
     return null;
 }
 
-// buttons in the settings window (run by the extension over D-Bus: Action)
+// buttons on the settings page (run by the extension over D-Bus: Action). Others have their own place in AI Home:
+// Tools (area, clipboard, missed), PC Health, Chats (clearhistory), Memory (forget), + (new)
 export const ACTIONS = [
     ['tour', 'Welcome tour', 'Show me around again'],
     ['waketest', 'Test “Hey Claude”', 'Checks the microphone and shows what Claude hears'],
-    ['health', 'PC health check', 'Claude looks at memory, disk, heat and the NVIDIA driver, and says what to fix'],
-    ['missed', 'What did I miss?', 'Claude sums up the notifications waiting for you'],
-    ['new', 'New conversation', 'Claude starts fresh'],
-    ['clearhistory', 'Clear history', 'Remove old questions and answers from the panel'],
-    ['forget', 'Forget what Claude remembers', 'Empties ~/AI/memory.md'],
     ['update', 'Update AI Workspace', 'Get the newest version now'],
 ];
 

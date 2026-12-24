@@ -148,13 +148,13 @@ LOOK_AT_SETTINGS = ["Bash(gsettings get:*)", "Bash(gsettings list-keys:*)", "Bas
                     "Bash(gsettings list-schemas:*)", "Bash(gsettings range:*)", "Bash(gsettings describe:*)",
                     "Bash(aiw tweak list:*)"]
 CUSTOMIZE = (
-    "they asked from “Customize your OS how you want” (4lii's Taste): change their computer (Zorin OS, GNOME) the "
+    "they asked from “Customize your OS how you want” (AI Home): change their computer (Zorin OS, GNOME) the "
     "way they describe. Make every settings change with  aiw tweak set SCHEMA KEY VALUE \"what it does, in a few "
     "words\"  (VALUE as gsettings takes it, e.g. 1.25, true or \"'prefer-dark'\"; one setting per command), so "
-    "they can undo it in 4lii's Taste. Find the right keys with gsettings list-recursively, get, range and describe "
+    "they can undo it in AI Home. Find the right keys with gsettings list-recursively, get, range and describe "
     "(these only look). They are asked to allow each change, so do one change per command. For things that are not "
     "a GNOME setting (files, themes, apps), say what you will do first. Never use sudo. When done, say in one or two "
-    "sentences what changed and that they can undo it in 4lii's Taste › Customize"
+    "sentences what changed and that they can undo it in AI Home › Customize"
 )
 # Claude's own notes about the person ("Remembers you")
 MEMORY_TOOLS = ["Edit(~/AI/memory.md)", "Write(~/AI/memory.md)"]

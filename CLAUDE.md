@@ -17,9 +17,8 @@
   (stdlib only; Claude Code stream-json with --permission-prompt-tool stdio; offline voice with sherpa-onnx Whisper).
   Also: "Hey Claude" (offline keyword spotter, app/assistant/wake-words.txt), talking back (Piper fa/en), and a
   screen picture (~/AI/.screen/now.png) offered to Claude. All options live in "4lii's Taste" (owner's name for it),
-  the extension's own settings window (prefs.js, libadwaita; options in taste.js), listed with the Settings apps
-  (aiworkspace-taste.desktop › `aiw taste`) — NOT in the top-right menu (the owner's choice); it talks to the
-  extension over D-Bus (Set / Action / Flags); settings file ~/.config/aiworkspace/settings, also `aiw set`. More: Whisper small for Persian ("Hearing: Accurate"), selected text (PRIMARY) and right-click files
+  a page of AI Home (settings.js, libadwaita; options in taste.js; `aiw taste`; prefs.js only opens it)
+  — NOT in the top-right menu (the owner's choice); it talks to the extension over D-Bus (Set / Action / Flags); settings file ~/.config/aiworkspace/settings, also `aiw set`. More: Whisper small for Persian ("Hearing: Accurate"), selected text (PRIMARY) and right-click files
   (app/nautilus/Ask Claude) as context, reminders (`aiw remind`, persistent systemd user timers), memory
   (~/AI/memory.md in the system prompt), quick actions (--allowedTools list in assistant.py), panel history
   ($DATA/history.json), an in-shell search provider ("Ask Claude: …"), and the rainbow (owner's wish): RainbowLayer
@@ -35,8 +34,8 @@
   pasted with pasteText() in extras.js (clipboard + Ctrl+V by key position, so the Persian layout works; old clipboard
   put back); Windows+H is freed from GNOME's minimize while on (super-h-was-minimize). PC health check:
   app/assistant/health.py (`aiw health`, read-only, stdlib), always allowed for Claude (PC_HELP in the system prompt),
-  4lii's Taste action `health`, the "PC Health Check" menu entry (`aiw health ask`).
-  "Customize your OS how you want" (owner's wish; only in 4lii's Taste, page Customize in prefs.js): the person types
+  AI Home › PC Health, `aiw health ask`.
+  "Customize your OS how you want" (owner's wish; AI Home › Customize, customize.js): the person types
   what to change › D-Bus Customize(text) › assistant "customize" mode (CUSTOMIZE context; only looking is allowed,
   every change asks, even with access=full, until a new conversation). Claude changes GNOME settings with
   `aiw tweak set SCHEMA KEY VALUE "what"` (common.sh tweak_*; $DATA/tweaks/tweak-<ns>: date, what, schema, key, old,
@@ -59,11 +58,11 @@
   _nudgeMissed offers the summary (a MessageTray notification) after unlock or Do Not Disturb off when 3+ new ones came
   ($DATA/missed-seen). AI Home (owner's wish): app/home/home.js (gjs -m, GTK 4 + libadwaita, `aiw home`,
   aiworkspace-home.desktop, pinned to the dock once: $DATA/home-pinned) with pages Talk (voice-first orb), Chats,
-  Memory, Customize (customize.js, shared with prefs.js), PC Health, Claude account (claude-desktop, the official Linux
+  Memory, Tools, Customize (customize.js), 4lii's Taste (settings.js), PC Health, Claude account (claude-desktop, the official Linux
   beta app, when installed; open_claude prefers it). It drives the same Claude through the extension's D-Bus
   (HomeAsk/HomeCustomize/HomeListen/HomeApprove/HomeActive/NewConversation/History) and follows signal Event (every
   helper message); while it is in front (HomeActive) approvals and answers stay in it. Glass look (owner's wish, "Apple
-  2026 glass"): tinted gradient panes, light edges, 30px corners (stylesheet.css; AI Home's CSS in home.js).
+  2026 glass"): tinted gradient panes, light edges, 30px corners (stylesheet.css; not AI Home: it uses GNOME's own light/dark style).
   Voice first, like the new Siri (owner's wish): calling Claude with the voice on (voiceFirst(): voice installed +
   autolisten) opens the panel listening with VoiceWave (rainbow bars that follow the level) and no text box; only the
   current turn shows; ⌨ or any typed letter switches to the keyboard (_setTyping). Asking with words (Ask, menus,
@@ -73,11 +72,14 @@
   on the fly; off = --disallowedTools. claude.ai chats and claude.ai memory can't be reached from Claude Code.
   Friendlier (owner's wish): presets Simple/Balanced/Everything (taste.js PRESETS, D-Bus Preset), example
   questions + help line in the panel, one-time tips ($DATA/tips-seen).
-  extras.js (owner's wish): ControlCenter (Mac-style; shows GNOME's own quick toggles/sliders, opens instead of
-  quickSettings.menu via InjectionManager; maccc), ClipboardHistory (Windows+V, memory only; frees <Super>v from
+  extras.js (owner's wish): ControlCenter (adds Ask Claude + AI Home tiles and rounder style to GNOME's own quickSettings.menu; maccc), ClipboardHistory (Windows+V, memory only; frees <Super>v from
   toggle-message-tray, flag $DATA/super-v-was-notifications), AreaPicker (Windows+Shift+S › ~/AI/.screen/area.png ›
   assistant 'area' context). Shortcuts live in the extension's schema (schemas/, compiled by install_extension).
   tools/desktop-test.sh tests it on a headless GNOME Shell and takes screenshots.
+- One place (owner's wish: "too many menus", "look like a system feature, not add-ons"): everything about Claude is in
+  AI Home. One visible app-menu entry (the other .desktop files are NoDisplay), one Control Center (GNOME's own), at
+  most Ask Claude + AI Home in any other menu, symbolic icons instead of emojis. New features go in AI Home (Tools or
+  a page), never in a new menu, window or app icon.
 - Steady screen (owner's report: random visual glitches; stability first): no Shell.BlurEffect (square on GNOME 46,
   flickers on NVIDIA); RainbowLayer places its edges in a BEFORE_REDRAW later, just above the menu (not above all),
   repaints only while the colours move, drops a menu's edge and accents as soon as it starts closing, and forgets

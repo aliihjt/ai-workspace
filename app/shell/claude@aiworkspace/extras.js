@@ -1,4 +1,4 @@
-// More of the OS: a Control Center like macOS, clipboard history (Windows+V), "Ask about part of the screen"
+// More of the OS: the Control Center, clipboard history (Windows+V), "Ask about part of the screen"
 // (Windows+Shift+S) and pasting text where the cursor is (voice typing uses it too). All are in 4lii's Taste.
 
 import Clutter from 'gi://Clutter';
@@ -9,7 +9,7 @@ import Shell from 'gi://Shell';
 import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
-import * as Slider from 'resource:///org/gnome/shell/ui/slider.js';
+import * as QuickSettings from 'resource:///org/gnome/shell/ui/quickSettings.js';
 
 // ---- a centred card that closes on Esc or a click outside it
 class Popup {
@@ -338,205 +338,37 @@ export class AreaPicker {
     }
 }
 
-// ---- Control Center like macOS: big rounded modules for Wi-Fi/Bluetooth, Focus, display, sound and Claude.
-// The switches are GNOME's own (this only shows them differently); "More controls" opens GNOME's full menu.
+// ---- one Control Center: GNOME's own top-right menu (every switch, Wi-Fi and Bluetooth lists, sliders), with
+// rounder Mac-style tiles and two more tiles, Ask Claude and AI Home. No second menu.
 export class ControlCenter {
     constructor(ext) {
         this._ext = ext;
-        this._ids = [];
+        this._tiles = [];
     }
 
-    get open() { return !!this._popup; }
-
-    toggle() {
-        if (this._popup) this._popup.close();
-        else this.show();
-    }
-
-    close() {
-        this._popup?.close();
-    }
-
-    // GNOME's quick settings: its switches (title + checked) and sliders
-    _gnome() {
-        const qs = Main.panel.statusArea.quickSettings;
-        const grid = qs?.menu?._grid;
-        const items = grid ? grid.get_children().filter(c => c.visible) : [];
-        const toggles = items.filter(c => 'checked' in c && typeof c.title === 'string' && !c.slider);
-        const sliders = items.filter(c => c.slider);
-        const icon = s => `${s.icon_name ?? ''} ${s.gicon?.to_string?.() ?? ''}`;
-        return {
-            toggles,
-            volume: sliders.find(s => /audio-volume|audio-speakers|audio-headphones/.test(icon(s))) ??
-                sliders.find(s => !/microphone|brightness/.test(icon(s))),
-            brightness: sliders.find(s => /brightness/.test(icon(s))),
-        };
-    }
-
-    show() {
-        const panel = Main.panel;
-        const popup = new Popup('aiw-cc', () => {
-            this._ids.forEach(([obj, id]) => obj.disconnect(id));
-            this._ids = [];
-            this._popup = null;
-        });
-        this._popup = popup;
-        const card = popup.card;
-        const {toggles, volume, brightness} = this._gnome();
-        const connectivity = toggles.filter(t => /wi-?fi|wired|network|bluetooth|airplane|vpn|hotspot/i
-            .test(`${t.title} ${t.icon_name ?? ''}`)).slice(0, 3);
-        const others = toggles.filter(t => !connectivity.includes(t));
-
-        // row 1: connectivity (left), Focus + one more switch (right)
-        const row1 = new St.BoxLayout({style_class: 'aiw-cc-row'});
-        const conn = new St.BoxLayout({vertical: true, style_class: 'aiw-cc-module aiw-cc-conn', x_expand: true});
-        for (const t of connectivity) conn.add_child(this._wide(t));
-        if (!connectivity.length) conn.add_child(new St.Label({text: 'No network switches', style_class: 'aiw-cc-dim'}));
-        row1.add_child(conn);
-        const right = new St.BoxLayout({vertical: true, style_class: 'aiw-cc-col', x_expand: true});
-        right.add_child(this._focus());
-        const dark = others.find(t => /dark/i.test(t.title));
-        if (dark) right.add_child(this._wide(dark, true));
-        row1.add_child(right);
-        card.add_child(row1);
-
-        // display and sound
-        if (brightness) card.add_child(this._slider('Display', brightness));
-        if (volume) card.add_child(this._slider('Sound', volume));
-
-        // the other switches, as small tiles
-        const rest = others.filter(t => t !== dark);
-        for (let i = 0; i < rest.length; i += 2) {
-            const row = new St.BoxLayout({style_class: 'aiw-cc-row'});
-            for (const t of rest.slice(i, i + 2)) row.add_child(this._wide(t, true));
-            card.add_child(row);
-        }
-
-        // Claude: eight buttons, two by two
-        const claude = new St.BoxLayout({style_class: 'aiw-cc-module aiw-cc-claude', vertical: true});
-        let pair = null;
-        for (const [label, run] of [
-            ['✦  Ask Claude', () => this._ext.show(this._ext.voiceFirst())],
-            ['🏠  AI Home', () => this._ext.openHome()],
-            ['⬚  Ask about the screen', () => this._ext.askAboutArea()],
-            ['📋  Clipboard', () => this._ext.showClipboard()],
-            ['🎙  Voice typing', () => this._ext.toggleDictation()],
-            ['🩺  PC health', () => this._ext.checkHealth()],
-            ['⚙  4lii’s Taste', () => this._ext.openTaste()],
-            ['🔔  What I missed', () => this._ext.whatDidIMiss()],
+    enable() {
+        const menu = Main.panel.statusArea.quickSettings?.menu;
+        if (!menu || this._menu) return;
+        this._menu = menu;
+        menu.box.add_style_class_name('aiw-cc');
+        for (const [title, icon, run] of [
+            ['Ask Claude', this._ext.claudeIcon(), () => this._ext.show(this._ext.voiceFirst())],
+            ['AI Home', new Gio.ThemedIcon({name: 'user-home-symbolic'}), () => this._ext.openHome()],
         ]) {
-            const b = new St.Button({label, style_class: 'aiw-cc-action', x_expand: true, can_focus: true});
-            b.connect('clicked', () => {
-                popup.close();
+            const tile = new QuickSettings.QuickToggle({title, gicon: icon, toggleMode: false});
+            tile.connect('clicked', () => {
+                menu.close();
                 run();
             });
-            if (!pair || pair.get_n_children() === 2) {
-                pair = new St.BoxLayout({style_class: 'aiw-cc-pair'});
-                pair.layout_manager.homogeneous = true;
-                claude.add_child(pair);
-            }
-            pair.add_child(b);
+            menu.addItem(tile);
+            this._tiles.push(tile);
         }
-        card.add_child(claude);
-
-        // footer
-        const foot = new St.BoxLayout({style_class: 'aiw-cc-foot'});
-        const more = new St.Button({label: 'More controls…', style_class: 'aiw-popup-link', can_focus: true,
-            x_expand: true, x_align: Clutter.ActorAlign.START});
-        more.connect('clicked', () => {
-            popup.close();
-            this._ext.openGnomeQuickSettings();
-        });
-        foot.add_child(more);
-        for (const [icon, name, run] of [
-            ['system-lock-screen-symbolic', 'Lock', () => Main.screenShield.lock(true)],
-            ['org.gnome.Settings-symbolic', 'Settings', () => Shell.AppSystem.get_default()
-                .lookup_app('org.gnome.Settings.desktop')?.activate()],
-            ['system-shutdown-symbolic', 'Power Off…', () => GLib.spawn_command_line_async('gnome-session-quit --power-off')],
-        ]) {
-            const b = new St.Button({style_class: 'aiw-cc-round', can_focus: true, accessible_name: name,
-                child: new St.Icon({icon_name: icon, icon_size: 16})});
-            b.connect('clicked', () => {
-                popup.close();
-                run();
-            });
-            foot.add_child(b);
-        }
-        card.add_child(foot);
-
-        this._ext.trackRainbow(card);
-        // top right, under the top bar, like a Mac
-        const m = Main.layoutManager.primaryMonitor;
-        const [, w] = card.get_preferred_width(-1);
-        popup.place(m.x + m.width - w - 10, m.y + panel.height + 8);
-        card.get_first_child()?.get_first_child()?.get_first_child()?.grab_key_focus();
     }
 
-    // a GNOME switch shown Mac style: round icon, name, state; click switches it
-    _wide(toggle, small = false) {
-        const icon = new St.Icon({style_class: 'aiw-cc-icon', icon_size: 16});
-        const title = new St.Label({style_class: 'aiw-cc-title'});
-        const sub = new St.Label({style_class: 'aiw-cc-sub'});
-        const text = new St.BoxLayout({vertical: true, y_align: Clutter.ActorAlign.CENTER});
-        text.add_child(title);
-        text.add_child(sub);
-        const box = new St.BoxLayout({style_class: 'aiw-cc-line'});
-        box.add_child(icon);
-        box.add_child(text);
-        const button = new St.Button({child: box, can_focus: true, x_expand: true,
-            style_class: small ? 'aiw-cc-module aiw-cc-tile' : 'aiw-cc-item'});
-        const sync = () => {
-            if (toggle.gicon) icon.gicon = toggle.gicon;
-            else icon.icon_name = toggle.icon_name || 'emblem-system-symbolic';
-            title.text = toggle.title ?? '';
-            sub.text = toggle.subtitle || (toggle.checked ? 'On' : 'Off');
-            if (toggle.checked) icon.add_style_class_name('aiw-cc-on');
-            else icon.remove_style_class_name('aiw-cc-on');
-        };
-        sync();
-        for (const p of ['checked', 'title', 'subtitle', 'gicon', 'icon-name'])
-            this._ids.push([toggle, toggle.connect(`notify::${p}`, sync)]);
-        button.connect('clicked', () => toggle.emit('clicked', 1));
-        return button;
-    }
-
-    // Focus: no notification pop-ups
-    _focus() {
-        const settings = new Gio.Settings({schema_id: 'org.gnome.desktop.notifications'});
-        const fake = {
-            get checked() { return !settings.get_boolean('show-banners'); },
-            title: 'Focus', icon_name: 'notifications-disabled-symbolic',
-            get subtitle() { return this.checked ? 'Do Not Disturb' : 'Off'; },
-            connect: (sig, fn) => settings.connect('changed::show-banners', fn),
-            disconnect: id => settings.disconnect(id),
-            emit: () => settings.set_boolean('show-banners', !settings.get_boolean('show-banners')),
-        };
-        const button = this._wide(fake, true);
-        return button;
-    }
-
-    // Display / Sound: a slider that moves GNOME's own
-    _slider(name, item) {
-        const module = new St.BoxLayout({vertical: true, style_class: 'aiw-cc-module aiw-cc-slider'});
-        module.add_child(new St.Label({text: name, style_class: 'aiw-cc-title'}));
-        const line = new St.BoxLayout({style_class: 'aiw-cc-line'});
-        line.add_child(new St.Icon({icon_name: name === 'Display' ? 'display-brightness-symbolic'
-            : 'audio-volume-high-symbolic', icon_size: 16, style_class: 'aiw-cc-dim'}));
-        const slider = new Slider.Slider(item.slider.value);
-        slider.x_expand = true;
-        slider.accessible_name = name;
-        let syncing = false;
-        slider.connect('notify::value', () => {
-            if (syncing) return;
-            item.slider.value = slider.value;
-        });
-        this._ids.push([item.slider, item.slider.connect('notify::value', () => {
-            syncing = true;
-            slider.value = item.slider.value;
-            syncing = false;
-        })]);
-        line.add_child(slider);
-        module.add_child(line);
-        return module;
+    disable() {
+        this._tiles.forEach(t => t.destroy());
+        this._tiles = [];
+        this._menu?.box.remove_style_class_name('aiw-cc');
+        this._menu = null;
     }
 }

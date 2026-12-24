@@ -606,7 +606,7 @@ tweak_set() {  # schema key value "what it does"
     id="tweak-$(date +%s%N)"
     printf '%s\n' "$(date '+%Y-%m-%d %H:%M')" "${what//$'\n'/ }" "$schema" "$key" "$old" "$new" >"$TWEAKS/$id"
     echo "Changed: $what"
-    echo "To undo it: 4lii's Taste › Customize, or  aiw tweak undo $id"
+    echo "To undo it: AI Home › Customize, or  aiw tweak undo $id"
 }
 
 tweak_undo() {  # id
