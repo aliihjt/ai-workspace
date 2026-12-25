@@ -131,6 +131,9 @@ export class UpdatesPage {
         const before = read('app', 'version.txt');
         this._say('Updating 4lii OS…', 'This can take a few minutes. You can close this window and go on working.', {busy: true});
         const done = () => this.check(before);
+        try {
+            GLib.file_set_contents(GLib.build_filenamev([DATA, 'update-now']), '');  // the person asked: low data does not hold it back
+        } catch {}
         this._run(['systemctl', '--user', 'start', SERVICE], out => {
             if (/fail|not found|not loaded/i.test(out)) this._run([this._aiw, 'update'], done);
             else done();

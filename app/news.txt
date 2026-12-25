@@ -1,4 +1,5 @@
 2026-12-25
+- Files, internet and privacy: find a photo by what is in it, tidy up Downloads, files that are there twice, how much internet you use and what is left of your package, low data, another DNS with one click, and who used the camera and the microphone
 - Around your work: a live capsule in the top bar (calls, timers, downloads, music), a big clock when you are away, rain, sea or a café in the background, a focus timer, how long you use each app, and the Persian month with holidays in the clock menu
 - Small tools for every day, in the Control Center’s Tools page: copy the words in a picture or video (Persian too, read on this PC), pick a colour, keep a window on top or small in a corner, keep the PC awake, open several apps together in their places, and snippets: a short word becomes a long text
 - More from the iPhone: copy a log-in code with one button, its internet, its screen in a window, its new photos over the cable, a word when its battery is low, and (if you want) this PC locks when you leave with it. All in the Control Center’s new iPhone page
@@ -8,4 +9,3 @@
 - Unlock the PC with your face: Settings › Sign-in and backup › Face. Your password always keeps working
 - Forgot a file’s name? Type what it is in the menu, like “the contract from last month”, and click “Find this file with Claude”
 - Claude in the new parts: names for many files, a summary or Persian on the captions, advice for games, and what an update broke
-- Nothing to remember: when a feature would help, it offers itself with one small button (Settings › 4lii's Taste › Suggestions)

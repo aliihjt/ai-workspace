@@ -466,7 +466,7 @@ class DesktopTest(unittest.TestCase):
                                  "aibuttons", "aicenter", "aiwindows", "aipreview", "ailock",
                                  "aiwriting", "aishots", "aisystem", "aimodes", "aicontrol", "ainote", "airestore", "aifind", "ainames", "aicaptions", "aigames",
                                  "phone", "phonenotify", "phonecalls", "phonemedia", "phonesound", "phonecode", "phonelock",
-                                 "island", "standby", "sounds", "focus", "eyebreaks", "screentime", "persiancal", "screentools", "windowtools", "awake", "sets", "snippets",
+                                 "dns", "lowdata", "netuse", "sensors", "photosearch", "tidy", "island", "standby", "sounds", "focus", "eyebreaks", "screentime", "persiancal", "screentools", "windowtools", "awake", "sets", "snippets",
                                  "phonebattery", "phonepause", "aiphone"})
         for name in names:
             self.assertIn(name, aiw)
@@ -495,7 +495,7 @@ class DesktopTest(unittest.TestCase):
         self.assertIn("this._emitEvent(msg)", ext)
         # only GTK, libadwaita, GLib and the extension's own shared files: nothing to install
         for module in re.findall(r"^import .* from '([^']+)';", home, re.M):
-            self.assertTrue(module.startswith(("gi://", "../shell/claude@aiworkspace/")) or module in ("./about.js", "./updates.js", "./pc.js", "./system.js", "./games.js", "./phone.js", "./snippets.js", "./screentime.js", "./cloud.js", "./safety.js", "cairo", "system"),
+            self.assertTrue(module.startswith(("gi://", "../shell/claude@aiworkspace/")) or module in ("./about.js", "./updates.js", "./pc.js", "./system.js", "./games.js", "./phone.js", "./snippets.js", "./files.js", "./internet.js", "./screentime.js", "./cloud.js", "./safety.js", "cairo", "system"),
                             module)
         self.assertNotIn("resource:///org/gnome/shell", read("app", "shell", "claude@aiworkspace", "customize.js"))
         setup = read("app", "setup.sh")
@@ -851,6 +851,116 @@ console.log(JSON.stringify({ashura: [day(2026, 6, 25), day(2025, 7, 6), day(2024
             self.assertEqual(len(made), sounds.LONG * sounds.RATE, name)
             self.assertGreater(max(made), 5000, name)
             self.assertLess(abs(made[0] - made[-1]), 9000, name)  # no click where it starts again
+
+    def test_internet(self):
+        with tempfile.TemporaryDirectory() as d:
+            os.makedirs(os.path.join(d, "bin"))
+            state = os.path.join(d, "nm.json")
+            with open(state, "w", encoding="utf-8") as f:
+                json.dump({"ipv4.dns": "", "ipv4.ignore-auto-dns": "no", "ipv6.dns": "", "ipv6.ignore-auto-dns": "no", "connection.metered": "unknown", "log": []}, f)
+            for name, code in (("nmcli", f"""import json, sys
+a = sys.argv[1:]
+s = json.load(open({state!r}))
+if "--active" in a:
+    print("v1:vpn:tun0:My VPN\\nu1:802-11-wireless:wlan0:Home\\\\: 5G")
+elif a[:1] == ["-g"] and "connection" in a:
+    print("\\n".join(s[k] for k in a[1].split(",")))
+elif a[:2] == ["connection", "modify"]:
+    assert a[2] == "u1"
+    s.update(zip(a[3::2], a[4::2]))
+elif a[:2] == ["device", "reapply"]:
+    s["log"].append(a[2])
+json.dump(s, open({state!r}, "w"))
+"""), ("systemctl", "")):
+                path = os.path.join(d, "bin", name)
+                with open(path, "w", encoding="utf-8") as f:
+                    f.write("#!/usr/bin/env python3\n" + code)
+                os.chmod(path, 0o755)
+            env = dict(os.environ, PATH=os.path.join(d, "bin") + ":" + os.environ["PATH"], XDG_DATA_HOME=d)
+
+            def net(*args):
+                return json.loads(subprocess.run([sys.executable, os.path.join(APP, "system", "net.py"), *args], capture_output=True, text=True, check=True, env=env).stdout)
+
+            def saved():
+                with open(state, encoding="utf-8") as f:
+                    return json.load(f)
+            self.assertEqual(net("state")["network"], "Home: 5G")  # the real network, not the VPN on top of it
+            self.assertEqual(net("dns", "shecan")["dns"], "shecan")
+            self.assertEqual((saved()["ipv4.dns"], saved()["ipv6.ignore-auto-dns"]), ("178.22.122.100 185.51.200.2", "yes"))
+            net("dns", "quad9")
+            self.assertEqual(net("dns", "auto")["dns"], "auto")
+            self.assertEqual((saved()["ipv4.dns"], saved()["ipv4.ignore-auto-dns"]), ("", "no"))
+            self.assertIn("error", net("dns", "1.1.1.999; reboot"))
+            self.assertTrue(net("low", "on")["low"])
+            self.assertEqual(saved()["connection.metered"], "yes")
+            self.assertFalse(net("low", "off")["low"])
+            self.assertEqual(saved()["connection.metered"], "unknown")
+            self.assertEqual(set(saved()["log"]), {"wlan0"})
+            shutil.copy(os.path.join(EXT, "netdays.js"), os.path.join(d, "n.mjs"))
+            with open(os.path.join(d, "t.mjs"), "w", encoding="utf-8") as f:
+                f.write("""import {added, period, used} from './n.mjs';
+const limit = {gb: 50, days: 30, from: '2026-11-20'};
+console.log(JSON.stringify([period(limit, '2026-12-19'), period(limit, '2026-12-20'), period({}, '2026-12-25').from,
+    used({days: {'2026-12-19': [9, 9], '2026-12-20': [1, 2], '2026-12-21': [3, 4]}}, '2026-12-20'),
+    added({a: [100, 10]}, {a: [150, 20], b: [7, 7]}), added({a: [100, 10]}, {a: [30, 5]}), added(null, {a: [5, 5]})]));""")
+            out = json.loads(subprocess.run(["node", os.path.join(d, "t.mjs")], capture_output=True, text=True, check=True).stdout)
+            self.assertEqual(out, [{"from": "2026-11-20", "left": 1}, {"from": "2026-12-20", "left": 30}, "2026-11-26", 10, [50, 10], [30, 5], [0, 0]])
+
+    def test_tidy(self):
+        with tempfile.TemporaryDirectory() as d:
+            down = os.path.join(d, "Downloads")
+            for path, data in (("Downloads/a.jpg", b"x"), ("Downloads/film.mkv.part", b"x"), ("Downloads/new.pdf", b"x"), ("Downloads/book.pdf", b"b" * 200000), ("Downloads/odd.xyz", b"x"),
+                               ("Downloads/pack.tar.gz", b"x"), ("Pictures/a.jpg", b"other"), ("Documents/my book.pdf", b"b" * 200000), ("Documents/near.pdf", b"b" * 199999 + b"c"),
+                               ("Documents/code/.git/x", b"x"), ("Documents/code/book.pdf", b"b" * 200000)):
+                os.makedirs(os.path.dirname(os.path.join(d, path)), exist_ok=True)
+                with open(os.path.join(d, path), "wb") as f:
+                    f.write(data)
+            env = dict(os.environ, HOME=d, XDG_DATA_HOME=os.path.join(d, "data"), XDG_CONFIG_HOME=os.path.join(d, "conf"))
+            # a file's change time can't be set back: the clock goes on instead
+            code = "import sys, time; sys.path.insert(0, sys.argv[1]); import tidy; now = time.time; tidy.time.time = lambda: now() + 3600; sys.argv = sys.argv[1:]; tidy.main()"
+
+            def tidy(what, give=None):
+                return json.loads(subprocess.run([sys.executable, "-c", code, os.path.join(APP, "files"), what], input=json.dumps(give), capture_output=True, text=True, check=True, env=env).stdout)
+            found = {f["name"]: os.path.relpath(f["to"], d) for f in tidy("downloads")}
+            self.assertEqual(found, {"a.jpg": "Pictures", "book.pdf": "Documents", "new.pdf": "Documents", "pack.tar.gz": "Downloads/Archives"})
+            twice = tidy("twice")
+            self.assertEqual([[os.path.relpath(p, d) for p in g["paths"]] for g in twice["groups"]], [["Documents/my book.pdf", "Downloads/book.pdf"]])
+            self.assertEqual(twice["waste"], 200000)
+            self.assertEqual(tidy("move", tidy("downloads")), {"moved": 4, "errors": []})
+            self.assertEqual(sorted(os.listdir(os.path.join(d, "Pictures"))), ["a (2).jpg", "a.jpg"])
+            self.assertEqual(sorted(os.listdir(down)), ["Archives", "film.mkv.part", "odd.xyz"])
+            self.assertEqual(tidy("undo")["moved"], 4)
+            self.assertIn("book.pdf", os.listdir(down))
+            self.assertEqual(tidy("move", [{"path": "/etc/hostname", "to": d}])["moved"], 0)
+
+    def test_photo_words(self):
+        sys.path.insert(0, os.path.join(APP, "files"))
+        try:
+            import photos
+        finally:
+            sys.path.pop(0)
+        vocab = {w: i for i, w in enumerate(["[UNK]", "[CLS]", "[SEP]", "گر", "##به", "موج", "##سواری", "a", "dog", "."])}
+        self.assertEqual(photos.pieces("گربه", vocab), [1, 3, 4, 2])
+        self.assertEqual(photos.pieces("موج\u200cسواری", vocab), [1, 5, 6, 2])  # the half space joins, as in the model's own way
+        self.assertEqual(photos.pieces("a dog. xx", vocab), [1, 7, 8, 9, 0, 2])
+        for name, (url, want, _size) in photos.FILES.items():
+            self.assertRegex(want, "^[0-9a-f]{64}$", name)
+            self.assertTrue(url.startswith(("https://huggingface.co/", "https://files.pythonhosted.org/")))
+
+    def test_camera_watch(self):
+        sys.path.insert(0, os.path.join(APP, "system"))
+        try:
+            import sensors
+        finally:
+            sys.path.pop(0)
+        node, link, client = (f"PipeWire:Interface:{k}" for k in ("Node", "Link", "Client"))
+        dump = [{"id": 1, "type": node, "info": {"props": {"media.class": "Video/Source", "device.api": "v4l2"}}},
+                {"id": 2, "type": node, "info": {"props": {"media.class": "Stream/Input/Video", "client.id": 9}}}, {"id": 9, "type": client, "info": {"props": {"application.process.binary": "firefox"}}},
+                {"id": 3, "type": node, "info": {"props": {"media.class": "Video/Source", "node.name": "gnome-shell"}}}, {"id": 4, "type": node, "info": {"props": {"node.name": "obs"}}},
+                {"id": 5, "type": link, "info": {"output-node-id": 1, "input-node-id": 2}}, {"id": 6, "type": link, "info": {"output-node-id": 3, "input-node-id": 4}}]
+        self.assertEqual(sensors.through_pipewire(dump), {"firefox"})  # a shared screen is no camera
+        with tempfile.NamedTemporaryFile() as f:
+            self.assertIn(os.getpid(), sensors.holders([f.name]).values())
 
     def test_rename_many(self):
         # no screen in renamer.js, so Node can run it too (the machine that publishes has no GNOME)

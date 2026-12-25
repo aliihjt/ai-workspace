@@ -178,6 +178,11 @@
   `standby` (idle watch, never while the session is kept awake by a film), `sounds` (app/system/sounds.py makes them from noise, plays with paplay --raw), `focus` ($DATA/focus.json: goes on over the
   lock screen, gives show-banners back), `eyebreaks` (off by default), `screentime` ($DATA/screentime.json, 60 days; app/home/screentime.js). persian.js = the calendar without a screen (tested in Node): sun
   holidays are a list, moon ones follow when the new moon is 15 hours old at Tehran's sunset (it matched six known dates but one, kept in OFFICIAL) and say they can move by a day; month.js draws it (`persiancal`).
+- Files, internet, privacy (same list): app/files/photos.py = photo search (CLIP: Xenova's picture model + Sentence Transformers' many-language words, pinned from Hugging Face, ONNX Runtime and
+  NumPy wheels for Python 3.12 from PyPI, all in $DATA/photos, only after "Get it"; a picture counts when these words fit it better than OTHERS); app/files/tidy.py (downloads, move + undo, twice; the page
+  sends copies to the trash, never deletes); app/home/files.js, internet.js. net.js in the shell: `dns` + `lowdata` over app/system/net.py (NetworkManager's settings of the network in use, the values before in $DATA/dns.json
+  and low-data.json; low data = metered + aiw-cloud-* stopped + `aiw update --by-itself` waits, "Update now" writes $DATA/update-now), `netuse` (sysfs counters every 5 minutes, $DATA/netuse.json; package in netlimit.json;
+  netdays.js is tested in Node), `sensors` (sensors.py: inotify on /dev/video*, nothing runs without a camera; microphone from the mixer; $DATA/sensors.json). No Google DNS.
 - The Control Center (owner's wish, 2026-12-25: "like iOS 27, with all toggles and settings of all features"): controlcenter.js (`maccc`, works with
   Claude off) lays GNOME's own quick settings menu out like a phone's. GNOME's tiles stay in the menu's `_grid`, hidden; Controls.add(id, spec) makes a
   control from a tile (tile:), a slider or our own code (get / press / more); sizes s m l v w; pages in START, the person's layout in

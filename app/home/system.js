@@ -209,7 +209,7 @@ function makeRow([kind, where, key, title, subtitle, options, typeKey]) {
     return row;
 }
 
-export function systemPage(page) {
+export function systemPage(page, extra = null) {
     const widget = new Adw.PreferencesPage();
     const rows = page.rows.map(makeRow).filter(Boolean);
     if (rows.length) {
@@ -224,6 +224,7 @@ export function systemPage(page) {
         row.connect('activated', () => openPanel(row, panel));
         more.add(row);
     }
+    if (extra) widget.add(extra);
     widget.add(more);
     return widget;
 }

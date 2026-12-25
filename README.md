@@ -76,6 +76,9 @@ It updates itself every day; Settings › **Updates** shows what is new and can 
   Persian, says whether a game runs on your PC, and which update broke something. He only suggests; you click.
 - **Games:** Steam from Flathub (Windows games run through Proton), frame rate and heat on the game, a frame limit, pause and
   sleep, Remote Play, and the state of the graphics driver, all in Settings › Games.
+- **Files:** find a photo by what is in it (Persian and English, without the internet), a folder for each file in Downloads, and files that are there twice.
+- **Internet and privacy:** internet use day by day with a warning before your package is used up, low data (updates and cloud files wait), another DNS
+  server with one click, and which app used the camera or the microphone, and when.
 - **Around your work:** a live capsule in the top bar (a call, a timer, a download, music), a big clock when you are away, rain, sea, wind, fire or a
   café in the background, a focus timer with breaks, screen time for each app (only this PC knows it), and the Persian month with its holidays.
 - **Small tools for every day:** the words in any picture or video on the screen (English and Persian, read on the PC), the colour of any
@@ -222,6 +225,12 @@ Open **Settings › 4lii's Taste**. Start with **Simple**, **Balanced** or **Eve
 | Say when its battery is low | Once, at 20% |
 | Lock when it goes away | You leave with the iPhone: this PC warns, then locks. It comes back unlocked only with your password. |
 | Window layouts | Move a window and buttons for its place appear; or drag it to the top. When Zorin’s own tiling is on, it does the dragging. |
+| Find photos by what is in them | In the menu’s search: “dog on the beach”. It works without the internet; Settings › Files gets it ready |
+| Tidy Downloads | A line with a button when Downloads is full of files; you choose what moves where |
+| Internet use | How much each day, and a warning before your package is used up |
+| Low data | In the Control Center: updates and cloud files wait, for slow or costly internet |
+| DNS button | In the Control Center: another DNS server with one click, and back |
+| Camera and microphone | Says when an app uses the camera, and keeps a list of who used both, in Settings › Privacy |
 | Live capsule | What goes on now, small in the top bar: a call, a timer, a download, music. Click it for its buttons. |
 | Persian calendar | The clock menu shows the Persian month with holidays and occasions; one button shows the other calendar |
 | Big clock when you are away | After 3 minutes: the time, both dates, the weather and the music, until you touch something or the screen goes dark |

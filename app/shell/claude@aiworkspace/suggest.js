@@ -19,7 +19,7 @@ import {PHONE_SET} from './phonecalls.js';
 const DATA = GLib.build_filenamev([GLib.get_user_data_dir(), 'aiworkspace']);
 const FILE = GLib.build_filenamev([DATA, 'suggestions.json']);
 const AIW = GLib.build_filenamev([GLib.get_home_dir(), '.local', 'bin', 'aiw']);
-const STAY_S = 12, GAP_MIN = 10, IGNORED = 3, MANY_WINDOWS = 7, CALL_S = 8;
+const STAY_S = 12, GAP_MIN = 10, IGNORED = 3, MANY_WINDOWS = 7, MANY_FILES = 40, CALL_S = 8;
 const FILES = 'x-special/gnome-copied-files';
 const MEDIA = /\.(jpe?g|png|heic|webp|gif|mp4|mov|mkv|webm)$/i;  // what goes to phones; one copied document is just a copy
 const today = () => GLib.DateTime.new_now_local().format('%Y-%m-%d');
@@ -57,6 +57,7 @@ export class Suggestions {
         this._volumes = Gio.VolumeMonitor.get();
         for (const signal of ['mount-added', 'volume-added']) on(this._volumes, signal, (_m, thing) => this._plugged(thing));
         this._later('disk', 90 * 1000, () => this._disk());
+        this._later('tidy', 240 * 1000, () => this._tidy());
         this._evening();
     }
 
@@ -137,6 +138,21 @@ export class Suggestions {
                     this._offer('call', 'In a call?', [['No pop-ups until I say so', () => this._ext._part_modes?.set('work')]]);
             });
         }
+    }
+
+    _tidy() {
+        const folder = GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_DOWNLOAD);
+        if (this._ext.conf.tidy !== 'on' || !folder || folder === GLib.get_home_dir()) return;
+        Gio.File.new_for_path(folder).enumerate_children_async('standard::type', Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS, GLib.PRIORITY_LOW, null, (f, res) => {
+            try {
+                const all = f.enumerate_children_finish(res);
+                all.next_files_async(500, GLib.PRIORITY_LOW, null, (_a, got) => {
+                    const n = all.next_files_finish(got).filter(i => i.get_file_type() === Gio.FileType.REGULAR).length;
+                    all.close_async(GLib.PRIORITY_LOW, null, null);
+                    if (!this._gone && n >= MANY_FILES) this._offer('tidy', `${n} files are in Downloads`, [['Tidy up', () => this._ext.openHome('files', 'tidy')]]);
+                });
+            } catch {}
+        });
     }
 
     _disk() {
