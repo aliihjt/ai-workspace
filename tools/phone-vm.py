@@ -40,6 +40,7 @@ try:
             systemctl --user start pipewire pipewire-pulse wireplumber; cd /opt
             timeout 420 python3 tools/phone-test.py /opt/v/bin/python 2>&1""", 460, "sara")
         print(said, flush=True)
+        print(vm.ssh("sed -r 's/\\x1b\\[[0-9;]*m//g' /tmp/radio.log | grep -E '^[0-9.]+ .*(ADVERTIS|CONNECTION_COMPLETE|CREATE_CONN)' | cut -c1-120 | tail -80", 60)[1], flush=True)
         if code:
             print(vm.ssh("n=$(grep -n 'CREATE_CONNECTION_COMMAND' /tmp/radio.log | grep -v LE_ | head -1 | cut -d: -f1); sed -r 's/\\x1b\\[[0-9;]*m//g' /tmp/radio.log | tail -n +${n:-1} | head -900", 60)[1], flush=True)
 finally:

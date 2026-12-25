@@ -384,13 +384,13 @@ class Phone:
                 self.said = "failed" if want else False
                 # an answer that came too late: Bluetooth may have it after all, and would refuse it for ever
                 self.bluez(self.adapter, manager, "UnregisterAdvertisement", GLib.Variant("(o)", (OURS,)), lambda *_: None)
-                self._later("_again", 1500 if "AlreadyExists" in error else 20000, self._advert_again)
+                self._later("_again", 1500 if "AlreadyExists" in error or "Timeout" in error else 20000, self._advert_again)
             self._later("_looking", 150, self._look)
 
         def on(*_):
             self.said = want
             if want:
-                self.bluez(self.adapter, manager, "RegisterAdvertisement", GLib.Variant("(oa{sv})", (OURS, {})), done)
+                self.bluez(self.adapter, manager, "RegisterAdvertisement", GLib.Variant("(oa{sv})", (OURS, {})), done, 5000)  # it takes milliseconds, or BlueZ never answers
             else:
                 done(None, None)
         if self.said == "failed":

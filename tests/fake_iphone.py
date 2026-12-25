@@ -45,6 +45,7 @@ class IPhone:
         self.agent = self.profile = self.advert = self.line = None
         self.notes, self.written, self.lights, self.number, self.name, self.out, self.apps = {}, [], [0, 0, 0, 1, 4, 0, 4], "", "", False, {}
         self.listening, self.refuse = set(), 0
+        self.deaf, self.held = 0, None  # advertisements that are never answered, as the real BlueZ does at times
         for path, names in (("/", ["org.freedesktop.DBus.ObjectManager"]), ("/test", ["test.iPhone"]), ("/org/bluez", ["org.bluez.AgentManager1", "org.bluez.ProfileManager1"]),
                             (A, ["org.bluez.Adapter1", "org.bluez.LEAdvertisingManager1", "org.freedesktop.DBus.Properties"]), (D, ["org.bluez.Device1", "org.freedesktop.DBus.Properties"]),
                             *((c, ["org.bluez.GattCharacteristic1"]) for c in UUID)):
@@ -95,6 +96,12 @@ class IPhone:
             self.profile = None
         elif method == "UnregisterAgent":
             self.agent = None
+        elif method == "RegisterAdvertisement" and self.held:
+            answer.return_dbus_error("org.bluez.Error.AlreadyExists", "Already Exists")
+            return
+        elif method == "RegisterAdvertisement" and self.deaf:
+            self.deaf, self.held = self.deaf - 1, answer
+            return
         elif method == "RegisterAdvertisement":
             def props(got, error):
                 self.advert = got[0] if got else error
@@ -102,7 +109,7 @@ class IPhone:
             self.call(sender, args[0], "org.freedesktop.DBus.Properties", "GetAll", GLib.Variant("(s)", ("org.bluez.LEAdvertisement1",)), props)
             return
         elif method == "UnregisterAdvertisement":
-            self.advert = None
+            self.advert = self.held = None
         elif method == "RemoveDevice":
             self.hang_line()
             self.remove(args[0])
@@ -296,6 +303,8 @@ class IPhone:
             self.light(2, 0)
         elif word == "refuse":
             self.refuse = v["times"]
+        elif word == "deaf":
+            self.deaf = v["times"]
         return {"advert": self.advert, "agent": bool(self.agent), "profile": self.profile and self.profile[2], "line": bool(self.line), "written": self.written[-60:],
                 "adapter": self.objects[A]["org.bluez.Adapter1"], "device": self.objects.get(D, {}).get("org.bluez.Device1"), "code": getattr(self, "code", None)}
 

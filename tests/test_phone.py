@@ -148,8 +148,9 @@ class TestPhone(unittest.TestCase):
             text = f.read()
         self.assertNotIn("hfp_hf", text)
         self.assertNotIn("a2dp_sink", text)  # the music stays on the phone
+        self.do("deaf", times=1)  # BlueZ never answers the first time: the phone can come back soon all the same
         self.do("away")
-        self.assertFalse(self.until(lambda: (x := self.do("look"))["advert"] and x)["advert"]["Discoverable"])
+        self.assertFalse(self.until(lambda: (x := self.do("look"))["advert"] and x, 12)["advert"]["Discoverable"])
         self.do("near")
         self.until(lambda: self.state()["notifications"], 25)
         self.ask("Forget")
