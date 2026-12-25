@@ -49,6 +49,8 @@ import {Plans} from './plans.js';
 import {Guide} from './guide.js';
 import {Shelf} from './shelf.js';
 import {Gestures, SoftWindows, ScrollLevels, FindPointer, LiveWallpaper} from './feel.js';
+import {LockedFolder} from './vault.js';
+import {Guest, GuestMode, putBack} from './guest.js';
 import {Shots} from './shots.js';
 import {FloatingButtons} from './floating.js';
 import {EmojiPicker, LanguagePill} from './typing.js';
@@ -1218,6 +1220,8 @@ const PARTS = [
     ['scrolllevels', ext => new ScrollLevels(ext)],
     ['findpointer', ext => new FindPointer(ext)],
     ['livewall', ext => new LiveWallpaper(ext)],
+    ['locked', ext => new LockedFolder(ext)],
+    ['guest', ext => new Guest(ext)],
     ['readaloud', ext => new ReadAloud(ext)],
     ['aierror', ext => new ExplainErrors(ext)],
     ['aitranslate', ext => new TranslateScreen(ext)],
@@ -1249,6 +1253,7 @@ export default class ClaudeExtension extends Extension {
     // The extension also runs on the lock screen, but only for how it looks (lock.js): when the screen locks,
     // everything of Claude stops (no microphone, no shortcuts, nothing on D-Bus), and starts again after unlocking.
     enable() {
+        putBack();  // guest mode was on when the session ended
         this._modeId = Main.sessionMode.connect('updated', () => this._syncMode());
         this._syncMode();
     }
@@ -1258,12 +1263,42 @@ export default class ClaudeExtension extends Extension {
         this._modeId = 0;
         this._lock?.destroy();
         this._lock = null;
+        this._endGuest();
         if (this._enabled) this._stop();
+    }
+
+    // ---- someone else uses this PC for a moment (guest.js): all our parts rest, as on the lock screen
+    startGuest() {
+        if (this._guest || !this._enabled || Main.sessionMode.isLocked) return;
+        const light = this.isLight();
+        this._stop();
+        this._setTaskbar(false);
+        try {
+            this._guest = new GuestMode(light, () => {
+                Main.screenShield?.lock(true);  // the password; _syncMode does the rest
+                if (Main.screenShield?.active) return;
+                this._endGuest();
+                this._syncMode();
+            });
+        } catch (e) {
+            console.error(`AI Workspace: guest mode: ${e.message}`);
+            putBack();
+            this._start();
+        }
+    }
+
+    _endGuest() {
+        const guest = this._guest;
+        this._guest = null;
+        guest?.end();
+        if (guest && readSettings().macdock !== 'on') this._setTaskbar(true);
     }
 
     _syncMode() {
         const locked = Main.sessionMode.currentMode === 'unlock-dialog';
         if (locked && this._enabled) this._stop();
+        if (locked) this._endGuest();
+        if (this._guest) return;
         if (!locked) {
             this._lock?.destroy();
             this._lock = null;
@@ -2162,6 +2197,8 @@ export default class ClaudeExtension extends Extension {
             guide: () => this._part_aiguide?.toggle(),
             practice: () => this.practice(),
             shelf: () => this._part_shelf?.toggle(),
+            locked: () => this._part_locked?.toggle(),
+            guest: () => this._part_guest?.start(),
             awake: () => this._part_awake?._tile.emit('clicked', 1),
             phonescreen: () => this._part_phone?.tools.screen(),
             phonephotos: () => this._part_phone?.tools.photos(),
@@ -2619,7 +2656,7 @@ export default class ClaudeExtension extends Extension {
 
     _syncFilesScript() {
         // Files › right-click › Scripts
-        for (const [key, name] of [['files', 'Ask Claude'], ['filetools', 'Rename files'], ['studio', 'Ready to post or send'], ['filetools', 'Send to a phone or PC']]) {
+        for (const [key, name] of [['files', 'Ask Claude'], ['filetools', 'Rename files'], ['locked', 'Lock away'], ['studio', 'Ready to post or send'], ['filetools', 'Send to a phone or PC']]) {
             const source = GLib.build_filenamev([NAUTILUS_SOURCES, name]), path = GLib.build_filenamev([NAUTILUS_SCRIPTS, name]);
             const link = Gio.File.new_for_path(path);
             try {

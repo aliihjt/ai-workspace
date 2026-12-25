@@ -214,6 +214,9 @@
   BUTTON2 or BUTTON3 in the pointer's mask), `scrolllevels`, `findpointer`, `livewall` (off by default; moves only on a bare desktop, not on battery), `softwindows`; shelf.js (sees
   file drags by the DND selection, reads the list during the drag) + app/files/shelf.js (GTK window with real drags, $DATA/shelf.json); deskcards.js = the widgets `wplans`, `wcountdown`,
   `wprices` (app/system/prices.py, tgju.org, toman; `aiw prices`), `wmusic`, `wphoto`.
+- Privacy (same list): app/system/vault.py = the locked folder (`locked`, `aiw locked`; gocryptfs by unpack.py; encrypted in ~/.4lii-locked, which `aiw undo` never deletes; ~/Locked is there
+  only while it is open; the password only through pipes; locks with the screen, at log-out and after 30 minutes), vault.js in the shell and in app/home. Claude may never read it. guest.js = `guest`
+  (startGuest in extension.js: _stop() as on the lock screen, own bar, only windows it started; guestweb.js = the browser with an empty folder; ending = the lock screen). Say everywhere that it is no wall.
 - 4lii's Taste (owner's wish: redesigned): a front page (search, Claude switch, mode cards, categories) and a page per
   category (PAGES in taste.js: claude, voice, privacy, desktop, look); each setting is in exactly one category.
 - One colour (owner's wish, 2026-12-24: "forget the AI colour, match everything with the theme"): no rainbow, no moving colours,

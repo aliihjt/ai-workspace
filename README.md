@@ -103,6 +103,8 @@ It updates itself every day; Settings › **Updates** shows what is new and can 
 - **Desktop feel:** drag files to the right edge and they wait on a shelf; hold the right button on a title bar and draw a line
   to go back, close or put away; scroll on the top bar for the sound; shake the mouse to find it; windows that open softly.
 - **Widgets:** clock, weather, notes, timer, today's plans, days until, currency and gold in toman, music, a photo frame.
+- **Locked folder:** its own password, encrypted with gocryptfs; it locks itself with the screen. Right-click files › Scripts › Lock away.
+- **Guest mode:** lend the PC for a moment: a clean browser, a calculator and games, and nothing of yours on the screen. Your password ends it.
 - **Show me how:** say what you want to do; Claude puts a frame around the button to press, step by step.
 - **English practice:** a spoken conversation at your level, with gentle corrections.
 - **Screen recorder:** the screen, a part or a window, with your voice, the PC's sound and you in a small circle.
@@ -287,6 +289,8 @@ Open **Settings › 4lii's Taste**. Start with **Simple**, **Balanced** or **Eve
 | Rest for the eyes | After each 20 minutes at the screen: 20 seconds to look far away |
 | Screen time | How long you use each app, in Settings › This PC. Only this PC knows it. |
 | Background sounds | In the Control Center: rain, sea, wind, fire or a café, made on this PC |
+| Guest mode | For lending this PC for a moment: only a clean browser, a calculator and games. Your windows, chats and notifications are away; ending it asks for the password. |
+| Locked folder | A folder with its own password, encrypted. It locks itself with the screen. Made in Settings › Privacy. |
 | Camera and microphone | Says when an app uses the camera, and keeps a list of who used both, in Settings › Privacy |
 | Internet use | How much each day, and a warning before your package is used up |
 | Low data | In the Control Center: updates and cloud files wait, for slow or costly internet |

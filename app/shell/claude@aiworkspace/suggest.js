@@ -22,6 +22,8 @@ const FILE = GLib.build_filenamev([DATA, 'suggestions.json']);
 const AIW = GLib.build_filenamev([GLib.get_home_dir(), '.local', 'bin', 'aiw']);
 const STAY_S = 12, GAP_MIN = 10, IGNORED = 3, MANY_WINDOWS = 7, MANY_FILES = 40, CALL_S = 8;
 const FILES = 'x-special/gnome-copied-files';
+// names of papers that nobody else should see
+const PRIVATE = /passport|pass ?word|\bid.?card|identity|bank|contract|salary|tax|medical|پاسپورت|گذرنامه|کارت.?ملی|شناسنامه|رمز|قرارداد|بانک|حقوق|مالیات|پزشک/i;
 const MEDIA = /\.(jpe?g|png|heic|webp|gif|mp4|mov|mkv|webm)$/i;  // what goes to phones; one copied document is just a copy
 const today = () => GLib.DateTime.new_now_local().format('%Y-%m-%d');
 
@@ -112,6 +114,8 @@ export class Suggestions {
             if (!files.length || this._ext.conf.filetools !== 'on') return;
             const send = ['Send to a phone or PC', () => run([AIW, 'send', ...files])];
             const keep = this._ext._part_shelf ? [['Put on the shelf', () => this._ext._part_shelf?.keep(files)]] : [];
+            if (this._ext._part_locked && files.some(p => PRIVATE.test(GLib.path_get_basename(p))) &&
+                this._offer('locked', 'This looks private', [['Lock it away', () => this._ext._part_locked?.put(files)]])) return;
             const pictures = files.every(p => /\.(jpe?g|png|heic|webp)$/i.test(p)), videos = files.length === 1 && /\.(mp4|mov|mkv|webm)$/i.test(files[0]);
             if (this._ext.conf.studio === 'on' && (pictures || videos) &&
                 this._offer(pictures ? 'studio' : 'video', pictures ? `You copied ${files.length === 1 ? 'a picture' : `${files.length} pictures`}` : 'You copied a video',

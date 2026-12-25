@@ -20,7 +20,9 @@
       "Bash(dd:*)",
       "Bash(wipefs:*)",
       "Bash(ufw:*)",
-      "Read(~/.local/share/aiworkspace/recall/**)"
+      "Read(~/.local/share/aiworkspace/recall/**)",
+      "Read(~/Locked/**)",
+      "Bash(python3 *vault.py*)"
     ]
   }
 }

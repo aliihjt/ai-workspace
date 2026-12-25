@@ -1,0 +1,4 @@
+#!/bin/bash
+# Files › right-click › Scripts › Lock away: moves them into the locked folder (it asks for the password when it is locked).
+mapfile -t paths <<<"${NAUTILUS_SCRIPT_SELECTED_FILE_PATHS%$'\n'}"
+exec "$HOME/.local/bin/aiw" locked put "${paths[@]}"

@@ -676,6 +676,13 @@
 .aiw-desk-price { font-weight: 700; }
 .aiw-desk-song { font-size: 12pt; font-weight: 700; }
 .aiw-desk-photo { border-radius: 14px; }
+/* guest mode */
+.aiw-guest-bar { spacing: 10px; padding: 8px 16px; }
+.aiw-guest-words { font-weight: bold; padding: 0 6px; }
+.aiw-guest-bar.aiw-light { color: rgba(0, 0, 0, 0.8); }
+.aiw-guest-key { padding: 6px; }
+.aiw-guest-key:hover { background-color: rgba(128, 128, 128, 0.25); }
+.aiw-guest-end { padding: 8px 18px; border-radius: 16px; font-weight: bold; }
 /* the shelf's place while files are dragged */
 .aiw-shelf-zone { padding: 14px; spacing: 10px; border-radius: 24px; font-size: 10pt; }
 /* mouse gestures */
