@@ -170,9 +170,11 @@ p = '/etc/gaze/config.toml'; t = open(p).read()
 i = t.index('[liveness]'); open(p, 'w').write(t[:i] + t[i:].replace('enabled = true', 'enabled = false', 1))
 X
         systemctl restart gazed; sleep 3""")
-    said = ssh("gjs -m ~/cam/enroll.js sara me ~/cam", 130, "sara")[1]
+    said = ssh("gjs -m ~/cam/enroll.js sara me ~/cam", 220, "sara")[1]
     print(said, flush=True)
     camera("me")
+    if "completed" not in said:
+        sys.exit("The pretend head turns were not good enough: nothing about the face was tried.")
     check("it knows the face", "me" in ssh("gaze list-faces", 30, "sara")[1], ssh("gaze list-faces", 30, "sara")[1])
     print("my face:", ssh("timeout 30 gaze test -v 2>&1 | tail -15", 60, "sara")[1], flush=True)
     ssh("sed -i '/^.liveness/,/^enabled/s/^enabled = false/enabled = true/' /etc/gaze/config.toml; systemctl restart gazed; sleep 3")

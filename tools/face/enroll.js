@@ -3,11 +3,12 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
 const [user, name, dir] = ARGV, bus = Gio.DBus.system, loop = new GLib.MainLoop(null, false);
-const N = 'com.gundulabs.Gaze', PATH = '/com/gundulabs/Gaze', OTHER = {left: 'right', right: 'left', up: 'down', down: 'up', straight: 'straight'};
+const N = 'com.gundulabs.Gaze', PATH = '/com/gundulabs/Gaze', OTHER = {left: 'right', right: 'left', up: 'down', down: 'up', straight: 'straight'}, STEPS = {left: 14, right: 14};
 const call = (method, args) => bus.call_sync(N, PATH, N, method, args, null, 0, 30000, null);
-let last = '', pose = 'straight', n = 0;
+let last = '', pose = 'straight', n = 0, shown = '';
 const show = () => {  // a stronger turn each time, and the other way round too
-    const file = `${dir}/${n % 6 < 3 ? pose : OTHER[pose]}-${n % 3}.jpg`;
+    const steps = STEPS[pose] ?? 3, file = `${dir}/${n % (2 * steps) < steps ? pose : OTHER[pose]}-${n % steps}.jpg`;
+    shown = file.split('/').pop();
     n++;
     GLib.spawn_command_line_sync(`cp ${file} ${dir}/now.new`);
     GLib.rename(`${dir}/now.new`, `${dir}/now.jpg`);
@@ -16,7 +17,7 @@ const show = () => {  // a stronger turn each time, and the other way round too
 bus.signal_subscribe(N, N, null, PATH, null, 0, (b, s, p, i, signal, args) => {
     if (signal === 'PreviewFrame') return;
     const v = args.recursiveUnpack(), line = JSON.stringify([signal, ...v.slice(0, 5)]);
-    if (line !== last) print(last = line);
+    if (line !== last) print(`${last = line}  ${shown}`);
     if (signal !== 'EnrollStatus') return;
     const asked = /look-(\w+)/.exec(v[4])?.[1];
     if (asked && asked !== pose) {
@@ -28,7 +29,7 @@ bus.signal_subscribe(N, N, null, PATH, null, 0, (b, s, p, i, signal, args) => {
 });
 show();
 GLib.timeout_add(0, 1500, show);
-GLib.timeout_add_seconds(0, 80, () => loop.quit());
+GLib.timeout_add_seconds(0, 180, () => loop.quit());
 call('Claim', new GLib.Variant('(s)', [user]));
 call('EnrollStart', new GLib.Variant('(s)', [name]));
 loop.run();
