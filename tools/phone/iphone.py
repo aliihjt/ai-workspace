@@ -59,6 +59,11 @@ class Radio(Controller):
     def __init__(self, *args, **more):
         super().__init__(*args, **more)
         self.lmp_features, self.acl_data_packet_length = BOTH, 1021
+        # Linux leaves out the sound of calls when the radio does not say that it knows these
+        self.supported_commands = self.supported_commands | {hci.HCI_READ_VOICE_SETTING_COMMAND, hci.HCI_WRITE_VOICE_SETTING_COMMAND,
+                                                             hci.HCI_SETUP_SYNCHRONOUS_CONNECTION_COMMAND,
+                                                             hci.HCI_ACCEPT_SYNCHRONOUS_CONNECTION_REQUEST_COMMAND,
+                                                             hci.HCI_REJECT_SYNCHRONOUS_CONNECTION_REQUEST_COMMAND}
 
     def event(self, code, data):
         raw = bytes([4, code, len(data)]) + data
