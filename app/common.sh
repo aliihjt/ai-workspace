@@ -513,6 +513,17 @@ EOF
 }
 
 # Claude in the desktop: a GNOME Shell extension (hold the Windows key). It turns on at the next log-in.
+# the iPhone's part starts when the desktop or Settings asks it something; one that runs already makes way for the new version
+PHONE_SERVICE="${XDG_DATA_HOME:-$HOME/.local/share}/dbus-1/services/org.aiworkspace.Phone.service"
+install_phone_service() {
+    mkdir -p "$(dirname "$PHONE_SERVICE")"
+    printf '[D-BUS Service]\nName=org.aiworkspace.Phone\nExec=%s phone serve\n' "$LOCALBIN/aiw" >"$PHONE_SERVICE"
+    gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus \
+        --method org.freedesktop.DBus.ReloadConfig >/dev/null 2>&1
+    busctl --user --auto-start=no call org.aiworkspace.Phone /org/aiworkspace/Phone org.aiworkspace.Phone Restart >/dev/null 2>&1
+    return 0
+}
+
 install_extension() {
     mkdir -p "$EXTENSIONS"
     ln -sfn "$APP/shell/$EXT_UUID" "$EXTENSIONS/$EXT_UUID"

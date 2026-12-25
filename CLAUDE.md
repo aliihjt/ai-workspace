@@ -135,6 +135,13 @@
   Its service has no internet (a systemd drop-in): its AI library has Microsoft usage statistics in it; so a model that is not in files.txt
   (another security level in Gaze's window) can't be fetched.
   InsightFace gives its models for non-commercial research only: they are downloaded on the PC, never put in our release or ISO.
+- The iPhone over Bluetooth (owner's wish, 2026-12-25): app/phone/phone.py (`aiw phone`, D-Bus org.aiworkspace.Phone, started by its service file:
+  install_phone_service; an update asks it to `Restart`), without root and without an app on the phone: Apple's ANCS (notifications, sent on as GNOME's own)
+  and AMS (media, as an MPRIS player) in apple.py, hands-free calls (HFP, our own profile in BlueZ; sound over SCO) in handsfree.py, call lists and
+  contacts by PBAP only when the iPhone gives them. WirePlumber must leave the hands-free role to us (80-4lii-phone files, `phone.py clean`
+  removes them). phone.js = call card + Control Center tile, app/home/phone.js = Settings › Phone, phonecalls.js = shared. Settings `phone`,
+  `phonenotify`, `phonecalls`, `phonemedia`, `phonesound`, `aiphone` (quick.py phone; Claude never dials, a button does). The device class would need
+  root: not allowed. Tests: tests/test_phone.py (pretend BlueZ), build.yml input phone=true (real BlueZ and a virtual iPhone in a virtual PC).
 - Claude in the features of the list of 40 (owner's wish, 2026-12-24), each behind its own setting: `aifind` = the smart menu's "Find this file with
   Claude" (quick.py find: Claude turns the words into a plan, find.py by_plan searches here; no file name is sent); `ainames` = rename.js;
   `aicaptions` = Sum up / In Persian on the captions bar (words only in memory); `aigames` = games.js (advice, buttons for the frame limit

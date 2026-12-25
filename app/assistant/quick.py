@@ -7,7 +7,7 @@ so a notification or a file can't make it do anything. Only a picture or a PDF n
 for a copy of that one file in an empty folder. What comes back is checked here before the desktop uses it.
 
 Tasks: brief, app, line, arrange, theme, file, write, words, private, slow, storage, startup, mode, emoji, note,
-reminders, sound, find, rename, heard, game, changed. Answer: {"ok": true, ...} or {"ok": false, "error": "…"}.
+reminders, sound, find, rename, heard, game, phone, changed. Answer: {"ok": true, ...} or {"ok": false, "error": "…"}.
 Only the Python standard library.
 """
 import datetime
@@ -649,6 +649,36 @@ def game(data):
     return {"text": got["text"].strip()[:1200], "limit": got["limit"] if got["limit"] in LIMITS else -1, "numbers": bool(got["numbers"])}
 
 
+# ---------------------------------------------------------------- the iPhone: who called, what the notifications say
+def phone(data):
+    wish = str(data.get("wish") or "").strip()[:400]
+    if not wish:
+        raise Failed("Ask something about your phone.")
+    clock = lambda at: datetime.datetime.fromtimestamp(at).strftime("%a %d %b %H:%M")  # noqa: E731
+    numbers, calls, notes = {}, [], []
+    for c in (data.get("calls") or [])[:60]:
+        kind = "they called out" if c.get("out") else "missed" if c.get("missed") else "answered or declined"
+        numbers[str(c.get("number") or "")] = str(c.get("name") or "")
+        calls.append(f"{clock(c['at'])} | {kind} | {str(c.get('name') or 'no name')[:60]} | {c.get('number') or 'no number'} | {int(c.get('seconds') or 0)} s")
+    for n in (data.get("notifications") or [])[:80]:
+        notes.append(f"{clock(n['at'])} | {str(n.get('app'))[:40]} | {str(n.get('title'))[:80]} | {' '.join(str(n.get('text')).split())[:300]}")
+    if not calls and not notes:
+        raise Failed("Nothing of the iPhone is here yet: no calls and no notifications.")
+    got = claude(
+        "You answer one question of a person about their iPhone, which is connected to their PC. You see the calls this PC knows and the "
+        "notifications since they logged in, nothing else: if the answer is not in them, say so. text: the answer in at most five short "
+        "sentences, what matters most first; sum up, do not read everything out. Never repeat a one-time code or password unless they ask for it. "
+        "number: only if they want to call someone or a call back is clearly the next step, that person's number exactly as in the list; otherwise "
+        "an empty text. You call nobody yourself: a button comes under your answer. " + PLAIN + " " + language("Write in the language of the person."),
+        f"Now: {clock(time.time())}. {str(data.get('now') or '')[:300]}\n\n<calls>\n" + "\n".join(calls) + "\n</calls>\n\n<notifications>\n" + "\n".join(notes)
+        + f"\n</notifications>\n\nThe person: {wish}",
+        shape(text={"type": "string"}, number={"type": "string"}), model="sonnet" if len(notes) > 25 else "haiku", timeout=70)
+    number = got["number"].strip()
+    if number not in numbers:  # only a number that is really in the list
+        number = ""
+    return {"text": got["text"].strip()[:1500], "number": number, "name": numbers.get(number, "") if number else ""}
+
+
 # ---------------------------------------------------------------- something stopped working: what changed lately
 APT_LOG = "/var/log/apt/history.log"
 
@@ -694,7 +724,7 @@ def changed(data):
 TASKS = {"brief": brief, "app": one_app, "line": lock_line, "arrange": arrange, "theme": theme, "file": about_file,
          "write": write, "words": words, "private": private, "slow": slow, "storage": storage, "startup": startup, "mode": mode,
          "emoji": emoji, "note": note, "reminders": reminders_in, "sound": sound,
-         "find": find, "rename": rename, "heard": heard, "game": game, "changed": changed}
+         "find": find, "rename": rename, "heard": heard, "game": game, "phone": phone, "changed": changed}
 
 
 def main():

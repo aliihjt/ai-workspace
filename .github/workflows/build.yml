@@ -18,6 +18,10 @@ on:
         description: Only try signing in with the face, in a virtual PC with a pretend camera
         type: boolean
         default: false
+      phone:
+        description: Only try the iPhone's part, with a virtual iPhone
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -42,9 +46,23 @@ jobs:
       - name: Tests
         run: python3 -m unittest discover -s tests -v
 
+  phone:
+    if: github.event_name == 'workflow_dispatch' && inputs.phone
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Room and the tools for a virtual PC
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q qemu-system-x86 qemu-utils cloud-image-utils imagemagick >/dev/null
+          sudo chmod 666 /dev/kvm
+      - name: Pair, notifications, media, calls, away and back
+        run: python3 tools/phone-vm.py out
+
   try-it:
     needs: check
-    if: github.event_name == 'workflow_dispatch' && !inputs.iso && !inputs.face
+    if: github.event_name == 'workflow_dispatch' && !inputs.iso && !inputs.face && !inputs.phone
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:

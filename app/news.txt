@@ -1,4 +1,5 @@
 2026-12-25
+- Your iPhone on this PC, over Bluetooth: notifications, calls and what it plays. Settings › Phone › Connect an iPhone
 - Unlock the PC with your face: Settings › Sign-in and backup › Face. Your password always keeps working
 - Forgot a file’s name? Type what it is in the menu, like “the contract from last month”, and click “Find this file with Claude”
 - Claude in the new parts: names for many files, a summary or Persian on the captions, advice for games, and what an update broke

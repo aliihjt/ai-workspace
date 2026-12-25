@@ -20,6 +20,7 @@ import {StartupPage, StoragePage} from './pc.js';
 import {OS_NAME, aboutPage} from './about.js';
 import {CloudPage} from './cloud.js';
 import {GamesPage} from './games.js';
+import {PhonePage} from './phone.js';
 import {SafetyPage} from './safety.js';
 import {UpdatesPage} from './updates.js';
 import {SYSTEM, systemPage, wordsOf} from './system.js';
@@ -52,6 +53,8 @@ const CSS = `
 .aiw-theme picture { border-radius: 12px; }
 .aiw-theme.chosen { box-shadow: inset 0 0 0 3px @accent_bg_color; }
 .aiw-category { min-width: 34px; min-height: 34px; border-radius: 10px; color: @accent_fg_color; margin: 6px 4px 6px 0; background: @accent_bg_color; }
+.aiw-step { min-width: 26px; min-height: 26px; border-radius: 999px; font-weight: 700; background-color: alpha(currentColor, 0.12); }
+.aiw-code label.title { font-size: 22pt; font-weight: 800; letter-spacing: 3px; }
 .aiw-section { font-size: 9.5pt; font-weight: 700; opacity: 0.6; padding: 14px 10px 4px 10px; }
 .aiw-find { margin: 2px 10px 8px 10px; border-radius: 999px; }
 .aiw-master { padding: 6px 0; }
@@ -219,11 +222,12 @@ class HomeWindow {
             ['themes', 'Themes', 'applications-graphics-symbolic', 'Pick one, or describe one', () => this._themesPage()],
             ['games', 'Games', 'applications-games-symbolic', 'Steam, frame rate, graphics driver',
                 () => (this._games = new GamesPage(run, this.taste, name => () => call('Action', new GLib.Variant('(s)', [name])))).widget],
+            ['phone', 'Phone', 'phone-symbolic', 'iPhone: notifications, calls, what it plays', () => (this._phone = new PhonePage(run, this.taste)).widget],
             ['health', 'This PC', 'computer-symbolic', 'Health, storage, startup apps', () => this._pcPage()],
             ['account', 'Claude account', 'avatar-default-symbolic', 'Sign-in and the Claude app', () => this._accountPage()],
             ['taste', "4lii's Taste", 'emblem-system-symbolic', 'Dock, menus, voice, privacy, look', () => this._tastePage()],
         ];
-        const desktop = ['themes', 'taste', 'games', 'health'];
+        const desktop = ['phone', 'themes', 'taste', 'games', 'health'];
         const order = [...pages.filter(([id]) => !desktop.includes(id)).map(p => ['Claude', ...p]),
             ...desktop.map(id => ['This desktop', ...pages.find(p => p[0] === id)]),
             ...SYSTEM.map(p => ['System', p.id, p.title, p.icon, p.about, null]),
@@ -312,7 +316,7 @@ class HomeWindow {
         if (id === 'taste') this.taste.open(tab);
         if (id === 'health') this._openPc(tab);
         if (id === 'updates') this._updates.open();
-        ({games: this._games, cloud: this._cloud, safety: this._safety})[id]?.open();
+        ({phone: this._phone, games: this._games, cloud: this._cloud, safety: this._safety})[id]?.open();
         if (id === 'chats') this._fillChats();
         if (id === 'memory') this._fillMemory();
     }

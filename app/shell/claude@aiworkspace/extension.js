@@ -29,6 +29,7 @@ import {dropHints, hint} from './hint.js';
 import {Captions} from './captions.js';
 import {HotCorners} from './corners.js';
 import {GameTile} from './gametile.js';
+import {Phone} from './phone.js';
 import {Suggestions} from './suggest.js';
 import {convert, findFeatures, findFiles, findSettings, latinDigits} from './search.js';
 import {SessionRestore} from './session.js';
@@ -1174,6 +1175,7 @@ const PARTS = [
     ['stage', ext => new Stage(ext)],
     ['captions', ext => new Captions(ext)],
     ['gametile', ext => new GameTile(ext)],
+    ['phone', ext => new Phone(ext)],
     ['suggest', ext => new Suggestions(ext)],
 ];
 const THEME_DIR = GLib.build_filenamev([DATA, 'theme']);

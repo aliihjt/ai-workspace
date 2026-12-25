@@ -21,8 +21,8 @@ export class ClaudeLine {
         this._said.title_lines = 0;
         this._buttons = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, spacing: 6, valign: Gtk.Align.CENTER});
         this._said.add_suffix(this._buttons);
-        entry.connect('apply', () => {
-            const wish = entry.text.trim(), given = wish && data(wish);
+        this.ask = wish => {
+            const given = wish && data(wish);
             if (!given) return;
             entry.sensitive = false;
             this.say('Claude is looking…');
@@ -31,7 +31,8 @@ export class ClaudeLine {
                 if (got) this.say(...done(got));
                 else this.say(error);
             });
-        });
+        };
+        entry.connect('apply', () => this.ask(entry.text.trim()));
         this.widget.add(entry);
         this.widget.add(this._said);
     }
