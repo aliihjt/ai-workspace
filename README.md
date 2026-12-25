@@ -132,7 +132,8 @@ The computer, the desktop and Claude share one **Settings** app with one search.
 | Clipboard history: in memory only, gone when you lock or log out | What the question is about: selected text, a file or a picture of the screen |
 | Your password: Claude never asks for it and never uses it | Your notifications, only when you ask what you missed |
 
-Claude is stopped while the screen is locked. What goes to Claude goes to Anthropic through your own account.
+While the screen is locked, your Claude is stopped. **Ask Claude** there answers short questions and gets only the words you say or type, the time
+and the weather: nothing of yours (Settings › 4lii's Taste › Claude turns it off). What goes to Claude goes to Anthropic through your own account.
 The weather comes from Open-Meteo (or wttr.in), which gets only the place you set.
 Currency and gold prices come from tgju.org, which gets nothing about you but the request.
 
@@ -171,6 +172,7 @@ Open **Settings › 4lii's Taste**. Start with **Simple**, **Balanced** or **Eve
 | Sensitivity | Easy: wakes even when you say it quietly, sometimes by mistake. Strict: only when it’s clear. |
 | Length | Short: a sentence or two. Detailed: with the reasons and steps. |
 | Keep history | The last 30 questions and answers, between log-ins |
+| Ask Claude on the lock screen | Short questions: the time, the weather, anything general. It sees nothing of yours there, and what needs the PC waits until you unlock. |
 | Show me how | Say what you want to do, and Claude puts a frame around the button to press, step by step. You press it yourself |
 | English practice | Speak English with Claude: he talks at your level and corrects you gently |
 | Plans | Select a text and click “To-do”: Claude finds what is to do and when. In Settings › Plans: planning in your words, and a look back at your week. |

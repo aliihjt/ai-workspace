@@ -69,6 +69,19 @@ def fake_voice(home, extras=False):
     return f"{sys.executable} {tone}"
 
 
+class HearTest(unittest.TestCase):
+    def test_one_question_on_the_lock_screen(self):
+        home = tempfile.mkdtemp()
+        env = dict(os.environ, HOME=home, XDG_DATA_HOME=os.path.join(home, "data"), XDG_CONFIG_HOME=os.path.join(home, ".config"))
+        env["AIW_RECORDER"] = fake_voice(home)
+        r = subprocess.run([sys.executable, os.path.join(os.path.dirname(HELPER), "hear.py")], input="", capture_output=True, text=True, env=env, timeout=40)
+        got = [json.loads(line) for line in r.stdout.splitlines()]
+        heard = [m for m in got if m["type"] == "heard"]
+        self.assertEqual(len(heard), 1, r.stderr)
+        self.assertTrue(heard[0]["text"])
+        self.assertFalse([m for m in got if m["type"] not in ("state", "level", "heard")])
+
+
 class Helper:
     def __init__(self, voice=False, extras=False, wake=False):
         self.home = tempfile.mkdtemp()

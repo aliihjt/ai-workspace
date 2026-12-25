@@ -458,10 +458,42 @@
 .aiw-switcher-line { spacing: 7px; }
 
 /* ---- the lock screen */
-.aiw-lock-shade { background-gradient-direction: vertical; background-gradient-start: rgba(0, 0, 0, 0.16); background-gradient-end: rgba(0, 0, 0, 0.48); }
+.aiw-lock-shade { background-gradient-direction: vertical; background-gradient-start: rgba(0, 0, 0, 0.26); background-gradient-end: rgba(0, 0, 0, 0.56); }
 .aiw-lock .unlock-dialog-clock { spacing: 4px; color: #ffffff; }
-.aiw-lock .unlock-dialog-clock-time { font-size: 104pt; font-weight: 700; }
-.aiw-lock .unlock-dialog-clock-date { font-size: 19pt; font-weight: 600; }
+.aiw-lock .unlock-dialog-clock-time { font-size: 104pt; font-weight: 700; color: #ffffff; text-shadow: none; }
+.aiw-lock .unlock-dialog-clock-date { font-size: 19pt; font-weight: 600; color: #ffffff; text-shadow: none; }
+.aiw-lock .unlock-dialog-clock-hint { font-size: 11pt; font-weight: 500; color: rgba(255, 255, 255, 0.80); background-color: transparent; border: none; padding: 8px 0 0 0; }
+/* the password page: GNOME's parts, our look */
+.aiw-lock-small { spacing: 2px; padding-bottom: 34px; color: #ffffff; }
+.aiw-lock-small-time { font-size: 44pt; font-weight: 700; font-feature-settings: "tnum"; }
+.aiw-lock-small-date { font-size: 12pt; font-weight: 500; color: rgba(255, 255, 255, 0.85); }
+.aiw-lock .login-dialog-prompt-layout { width: 340px; spacing: 14px; padding: 0; background-color: transparent; border: none; box-shadow: none; }
+.aiw-lock .user-widget.vertical { spacing: 14px; padding: 0; background-color: transparent; }
+.aiw-lock .user-widget.vertical .user-icon { icon-size: 112px; border-radius: 999px; color: #ffffff; background-color: rgba(20, 20, 30, 0.45); border: 2px solid rgba(255, 255, 255, 0.30); box-shadow: none; }
+.aiw-lock .user-widget.vertical .user-icon StIcon { padding: 26px; border-radius: 999px; color: #ffffff; background-color: transparent; }
+.aiw-lock .user-widget.vertical .user-widget-label { font-size: 17pt; font-weight: 600; color: #ffffff; text-shadow: none; }
+.aiw-lock .login-dialog-prompt-entry { min-height: 22px; padding: 10px 18px; border-radius: 999px; font-size: 12pt; color: #ffffff; caret-color: #ffffff; background-color: rgba(20, 20, 30, 0.50); border: 1px solid rgba(255, 255, 255, 0.24); box-shadow: none; }
+.aiw-lock .login-dialog-prompt-entry StLabel.hint-text { color: rgba(255, 255, 255, 0.66); }
+.aiw-lock .login-dialog-prompt-entry StIcon { color: rgba(255, 255, 255, 0.85); }
+.aiw-lock .login-dialog-message, .aiw-lock .caps-lock-warning-label { font-size: 11pt; font-weight: 500; color: rgba(255, 255, 255, 0.92); }
+.aiw-lock .login-dialog-button { width: 40px; height: 40px; padding: 0; border-radius: 999px; color: #ffffff; background-color: rgba(20, 20, 30, 0.45); border: 1px solid rgba(255, 255, 255, 0.18); box-shadow: none; }
+.aiw-lock .login-dialog-button:hover, .aiw-lock .login-dialog-button:focus { background-color: rgba(255, 255, 255, 0.24); }
+/* Claude on the lock screen */
+.aiw-lock-ask { margin-bottom: 34px; padding: 11px 20px; border-radius: 999px; font-size: 12pt; font-weight: 600; color: #ffffff; background-color: rgba(20, 20, 30, 0.50); border: 1px solid rgba(255, 255, 255, 0.22); }
+.aiw-lock-ask:hover, .aiw-lock-ask:focus { background-color: rgba(255, 255, 255, 0.24); }
+.aiw-lock-ask-face { spacing: 9px; }
+.aiw-lock-card { width: 440px; margin-bottom: 34px; padding: 14px 16px 16px 16px; spacing: 10px; border-radius: 28px; color: #f3f3f5; background-color: rgba(28, 28, 36, 0.94); border: 1px solid rgba(255, 255, 255, 0.18); }
+.aiw-lock-card-head { spacing: 8px; }
+.aiw-lock-card-title { font-size: 11pt; font-weight: bold; }
+.aiw-lock-card-question, .aiw-lock-card-answer { width: 406px; }
+.aiw-lock-card-question { font-size: 11pt; color: rgba(243, 243, 245, 0.70); }
+.aiw-lock-card-answer { font-size: 13pt; font-weight: 500; }
+.aiw-lock-card-row { spacing: 8px; }
+.aiw-lock-card-entry { padding: 9px 16px; border-radius: 999px; font-size: 11.5pt; color: #f3f3f5; background-color: rgba(255, 255, 255, 0.12); border: none; box-shadow: none; }
+.aiw-lock-card-entry StLabel.hint-text { color: rgba(243, 243, 245, 0.66); }
+.aiw-lock-round { width: 34px; height: 34px; padding: 0; border-radius: 999px; color: #f3f3f5; background-color: rgba(255, 255, 255, 0.12); }
+.aiw-lock-round:hover, .aiw-lock-round:focus { background-color: rgba(255, 255, 255, 0.26); }
+.aiw-lock-after { padding: 8px 18px; border-radius: 999px; font-size: 11pt; font-weight: 600; }
 .aiw-lock-persian { font-size: 13pt; color: rgba(255, 255, 255, 0.85); }
 .aiw-lock-sign { color: #ffffff; margin-bottom: 14px; }
 .aiw-start-box { spacing: 22px; }

@@ -106,7 +106,9 @@ open(sys.argv[2], "w", encoding="utf-8").write("\n".join(lines))
 EOF
 ln -s /usr/share/plymouth/themes/4lii/4lii.plymouth "$root/etc/alternatives/default.plymouth"
 cp "$SRC/assets/4lii-login.svg" "$root/usr/share/4lii-os/login.svg"
-printf "[org/gnome/login-screen]\nlogo='/usr/share/4lii-os/login.svg'\n" >"$root/usr/share/gdm/dconf/95-4lii-os"
+cp "$SRC/assets/wallpapers/ocean.jpg" "$root/usr/share/4lii-os/login.jpg"
+printf "%s\n" '[org/gnome/login-screen]' "logo='/usr/share/4lii-os/login.svg'" '' '[com/ubuntu/login-screen]' \
+    "background-picture-uri='file:///usr/share/4lii-os/login.jpg'" "background-size='cover'" "background-repeat='no-repeat'" >"$root/usr/share/gdm/dconf/95-4lii-os"
 # no "Upgrade to a newer Ubuntu" window: 4lii OS is made for this one's GNOME
 mkdir -p "$root/etc/update-manager"
 printf '[DEFAULT]\nPrompt=never\n' >"$root/etc/update-manager/release-upgrades"

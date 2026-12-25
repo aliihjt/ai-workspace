@@ -159,6 +159,11 @@
   Moments it knows: files copied (shelf, rename, send, make ready, lock away by their names), a price copied (inToman), the same text copied 3 times (snippet), 3 screenshots (recorder), 5 notifications in
   5 minutes, 2 hours at the screen, 3+ apps after log-in (app set), a new app's first window, the end of the week, sound off, a call, a full disk or Downloads, late evening, the iPhone. A test fails for a
   button with only a sign on it and no hint.
+- The lock screen (owner's report, 2026-12-25: "still has a Zorin theme; redesign it and add Claude"): lock.js styles GNOME's own parts, the password page too (.aiw-lock in
+  stylesheet.css, colours in shellCss, which stays loaded while locked), and must clean up after itself: GNOME switches extensions off and on while locked. lockask.js (`asklock`) = "Ask Claude" there:
+  only the question, the time and the weather (quick.py locked, no tools), the microphone only after a click (hear.py), closes after 45 s, 30 questions; what needs the PC waits in the panel's
+  text box after unlocking and is never sent by itself (anyone could have written it). The log-in screen's picture is in `aiw boot on` (com.ubuntu.login-screen in the same one dconf file).
+  Test it with a real ScreenShield: `new ScreenShield()`, lock(false), lightOff.
 - Floating buttons (owner's wish, 2026-12-24: "no shortcut method; floating buttons that appear when needed, in the whole
   system"): floating.js (`floating`), one pill (FloatingButtons._show(kind, buttons, place)) for typing (caret from
   Main.inputMethod and IBusManager), selected text (PRIMARY) and a moved window. New features get a button there, where they

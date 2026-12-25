@@ -6,7 +6,7 @@ stands alone: it is not part of the conversation in Claude's panel, nothing of i
 so a notification or a file can't make it do anything. Only a picture or a PDF needs one tool (Read), and then only
 for a copy of that one file in an empty folder. What comes back is checked here before the desktop uses it.
 
-Tasks: brief, app, line, arrange, theme, file, write, words, private, slow, storage, startup, mode, emoji, note,
+Tasks: brief, app, line, locked, arrange, theme, file, write, words, private, slow, storage, startup, mode, emoji, note,
 reminders, sound, find, rename, heard, game, phone, changed, controls, goon, studio, post, subs, reply, guide, plans, planner, week, translate, error, folder. Answer: {"ok": true, ...} or {"ok": false, "error": "…"}.
 Only the Python standard library.
 """
@@ -143,6 +143,28 @@ def one_app(data):
         "Sum up the waiting notifications of one app in one to three short sentences: who wants what, what needs an "
         "answer or action first. " + PLAIN + " " + language("Write in the language of the notifications."),
         "\n".join(lines_of(data.get("items"))) or "none")}
+
+
+# ---------------------------------------------------------------- a question on the lock screen
+def locked(data):
+    """Anyone can ask there, so Claude knows nothing of the person and can do nothing"""
+    question = str(data["question"]).strip()[:500]
+    before = [b for b in data.get("before") or [] if isinstance(b, dict)][-3:]
+    got = claude(
+        "You are Claude on the lock screen of a computer. Anyone may be standing there, perhaps not its owner. You know only what "
+        "is below: no files, notifications, plans, names, memory or internet, and you can't do anything on the computer. Answer "
+        "the question in at most three short sentences, in the language it is asked in, in plain text without markdown or emojis. "
+        "When it asks you to do something on the computer, or for anything about its owner or what is on it, set after to true and say in one "
+        "sentence that you can help with that after unlocking. Never guess about the owner, and never help to get past the lock. When it needs fresh news or prices, "
+        "say you can't look that up here. If it looks like a password, don't repeat it: say it was not sent to the password field.",
+        f"Now: {data.get('now', '')}\nWeather: {data.get('weather') or 'not known'}\n" +
+        "".join(f"Asked before: {str(b.get('question', ''))[:500]}\nYou said: {str(b.get('answer', ''))[:600]}\n" for b in before) +
+        f"The question: {question}",
+        shape(say={"type": "string"}, after={"type": "boolean"}))
+    say = got["say"].strip().replace("**", "")[:600]
+    if not say:
+        raise Failed("Claude had no answer. Try again.")
+    return {"say": say, "after": got["after"] is True}
 
 
 # ---------------------------------------------------------------- the lock screen's line (made before it locks)
@@ -1010,7 +1032,7 @@ def controls(data):
     return {"changes": changes, "say": say, "chat": False}
 
 
-TASKS = {"brief": brief, "app": one_app, "line": lock_line, "arrange": arrange, "theme": theme, "file": about_file,
+TASKS = {"brief": brief, "app": one_app, "line": lock_line, "locked": locked, "arrange": arrange, "theme": theme, "file": about_file,
          "write": write, "words": words, "private": private, "slow": slow, "storage": storage, "startup": startup, "mode": mode,
          "emoji": emoji, "note": note, "reminders": reminders_in, "sound": sound,
          "find": find, "rename": rename, "heard": heard, "game": game, "phone": phone, "changed": changed, "controls": controls,
