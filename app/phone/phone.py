@@ -1173,7 +1173,7 @@ class Phone:
             call["since"] = int((self.now or {}).get("talk", 0))
         lights = self.hands.lights if self.hands else {}
         battery = self.have(device, "org.bluez.Battery1").get("Percentage") if device else None
-        if battery is None and self.hands and "battchg" in lights:
+        if battery is None and lights.get("battchg"):  # steps of 20; 0 is also what a phone says that does not tell
             battery = lights["battchg"] * 20
         confirm = self.confirm and {"code": self.confirm["code"], "name": self.have(self.confirm["device"], "org.bluez.Device1").get("Alias", "A phone")}
         return {

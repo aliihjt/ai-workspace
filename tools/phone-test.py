@@ -152,7 +152,8 @@ def main():
     tell("back")
     check("back by itself", heard("back", 40, encrypted=True) and until(lambda: state().get("notifications")), state())
     tell("note", uid=1, app="a.b", name="B", title="again", text="after")
-    check("notifications again", until(lambda: len(json.loads(ask("Sent", dest="org.freedesktop.Notifications", path="/org/freedesktop/Notifications"))) == 2))
+    sent = lambda: json.loads(ask("Sent", dest="org.freedesktop.Notifications", path="/org/freedesktop/Notifications"))  # noqa: E731
+    check("notifications again", until(lambda: len(sent()) == 2), sent())
 
     print("6) forget", flush=True)
     ask("Forget")
