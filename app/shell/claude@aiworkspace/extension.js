@@ -23,7 +23,7 @@ import {Extension, InjectionManager} from 'resource:///org/gnome/shell/extension
 import {CHOICES, PRESETS, readSettings, validValue, writeSettings} from './taste.js';
 import {MacDock} from './dock.js';
 import {AppVolume, Modes, SystemMonitor} from './controls.js';
-import {accentOf, appCss, logo, macCss, onPane, shellCss} from './colours.js';
+import {accentOf, appCss, logo, macCss, onPane, shellCss, switchSvg} from './colours.js';
 import {isNight} from './daylight.js';
 import {dropHints, hint} from './hint.js';
 import {Captions} from './captions.js';
@@ -41,7 +41,8 @@ import {FloatingButtons} from './floating.js';
 import {EmojiPicker, LanguagePill} from './typing.js';
 import {DesktopWidgets} from './widgets.js';
 import {LINE_FILE, LINE_NEW_S, ask, lockLine} from './ai.js';
-import {AreaPicker, ClipboardHistory, ControlCenter, forgetKeyboard, pictureOf} from './extras.js';
+import {ControlCenter} from './controlcenter.js';
+import {AreaPicker, ClipboardHistory, forgetKeyboard, pictureOf} from './extras.js';
 import {Dictation} from './dictation.js';
 import {NotificationCenter, lastWeather} from './center.js';
 import {LockLook} from './lock.js';
@@ -1363,6 +1364,7 @@ export default class ClaudeExtension extends Extension {
 
     _syncAI() {
         for (const [key] of PARTS) this[`_part_${key}`]?.syncAI?.();
+        this._cc?.syncAI();
         if (!this.canAI('aiwriting') && !this.canAI('aishots')) this._writer?.close();
         if (!this.canAI('ailock')) {
             this._lineAsk?.cancel();
@@ -1500,6 +1502,7 @@ export default class ClaudeExtension extends Extension {
             if (css !== this._shellCss) {
                 const sheet = Gio.File.new_for_path(SHELL_CSS), theme = St.ThemeContext.get_for_stage(global.stage).get_theme();
                 if (this._shellCss) theme.unload_stylesheet(sheet);
+                this._writeIfNew(GLib.build_filenamev([COLOURS_DIR, `toggle-${accent.slice(1)}.svg`]), switchSvg(accent));
                 GLib.file_set_contents(SHELL_CSS, css);
                 theme.load_stylesheet(sheet);
                 this._shellCss = css;
@@ -2056,6 +2059,7 @@ export default class ClaudeExtension extends Extension {
             area: () => this.askAboutArea(),
             clipboard: () => this.showClipboard(),
             emoji: () => this._part_emoji?.toggle(),
+            controls: () => this._cc?.change(),
             screenshot: () => Main.screenshotUI.open(),
             dictate: () => this.toggleDictation(),
             snap: () => this._part_snap?.pick(),
@@ -2241,7 +2245,7 @@ export default class ClaudeExtension extends Extension {
 
     // ---- the Control Center: GNOME's own top-right menu, with Claude in it
     _syncControlCenter() {
-        const want = this.conf.maccc === 'on' && this.conf.enabled === 'on';
+        const want = this.conf.maccc === 'on';
         if (want && !this._cc) {
             this._cc = new ControlCenter(this);
             this._cc.enable();
@@ -2408,6 +2412,7 @@ export default class ClaudeExtension extends Extension {
         }
         this._send({type: 'settings'});
         for (const [key, value] of Object.entries(changes)) this._applySetting(key, value);
+        this._cc?.refresh();
     }
 
     _applySetting(key, value) {
@@ -3572,10 +3577,12 @@ export default class ClaudeExtension extends Extension {
             else if (this._homeActive) this._send({type: 'listen'});  // Settings is in front: it listens there
             else this.show(true);
             break;
-        case 'dictation':  // voice typing (Windows+H)
+        case 'dictation':  // voice typing (Windows+H), or the Control Center's Claude bar
+            if (this._cc?.heard(msg)) break;
             this._dictation?.update(msg);
             break;
         case 'dictated':
+            if (this._cc?.heard(msg)) break;
             this._dictation?.typed(msg.text);
             break;
         case 'speaking':

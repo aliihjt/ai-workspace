@@ -1,4 +1,6 @@
 2026-12-25
+- A new Control Center, like on a phone: pages, big sliders, music, controls you can move and size, and every switch of 4lii OS in it. Press + in it to change it
+- Claude in the Control Center: type or say “quieter, darker, no pop-ups” and it is done, with Undo
 - Your iPhone on this PC, over Bluetooth: notifications, calls and what it plays. Settings › Phone › Connect an iPhone
 - Unlock the PC with your face: Settings › Sign-in and backup › Face. Your password always keeps working
 - Forgot a file’s name? Type what it is in the menu, like “the contract from last month”, and click “Find this file with Claude”
@@ -8,4 +10,3 @@
 - Games in Settings: Steam with Windows games, full screen, speed and heat, frame limit, playing on your phone or TV
 - Pause a game, or pause it and put the PC to sleep: the Game tile in the Control Center while a game is open
 - Cloud files: OneDrive, Google Drive, Dropbox, Nextcloud and more as folders in Files
-- Sign-in and backup in Settings: fingerprint, and the system as it was on an earlier day

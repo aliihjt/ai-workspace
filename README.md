@@ -64,7 +64,7 @@ It updates itself every day; Settings › **Updates** shows what is new and can 
 
 - **Themes:** one click changes the wallpaper, icons, apps and one colour for everything. Or describe one and Claude makes it.
 - **Dock, top bar and smart menu:** one search for apps, all your files, settings, sums, units and questions.
-- **Control Center:** the volume of each app, what your PC is busy with, and modes for Work, Movie, Game and Sleep.
+- **Control Center:** laid out like on a phone: pages, big sliders and what plays. Move, size, add or take away any control, and find every switch of 4lii OS on its last page. Or tell Claude there: “quieter, darker, no pop-ups”. Also the volume of each app, what your PC is busy with, and modes for Work, Movie, Game and Sleep.
 - **Notification center:** the weather, the battery, the Persian date, and notifications grouped by app.
 - **Buttons where you need them:** emoji and voice typing beside the cursor, Copy and Ask Claude beside selected text.
 - **Windows:** layouts in halves, thirds and quarters, Alt+Tab with live pictures, Stage Manager and hot corners.
@@ -149,6 +149,7 @@ Open **Settings › 4lii's Taste**. Start with **Simple**, **Balanced** or **Eve
 | Writing | Where you type or select text: Claude writes, fixes, translates and explains. Also emoji that fit your words. |
 | Screenshots | Ask about one, take the words out of it, or hide the private parts by itself |
 | This PC | What makes it slow, which files can go, which startup apps you need, what an update broke. Claude only advises; you click. |
+| Control Center | Type or say it in the Control Center: “quieter, darker, no pop-ups”. Claude gets the names of the controls and how they are now. |
 | Modes and sound | New modes from your words, and “music quieter” for the volume of each app |
 | Find a file by what it is | In the menu’s search: “the contract from last month”. Only your words are sent; the search is on this PC. |
 | Names of files | Rename files: say how, and see the new names first. Claude gets the names and dates, never what is in the files. |
@@ -160,7 +161,6 @@ Open **Settings › 4lii's Taste**. Start with **Simple**, **Balanced** or **Eve
 | Lock screen line | A line about the day’s weather. Written a few times a day while you use the PC; nothing personal. |
 | Search | “Ask Claude: …” in the search results |
 | Files | Right-click a file › Scripts › Ask Claude |
-| Control Center | Ask Claude in the top-right menu, with rounder tiles |
 | Top bar | A small AI mark that shows when Claude is working |
 
 **Voice**
@@ -198,6 +198,7 @@ Open **Settings › 4lii's Taste**. Start with **Simple**, **Balanced** or **Eve
 | Floating buttons | They come where you need them, in any app: emoji, voice and clipboard while you type, copy and Ask Claude on selected text, places after you move a window. |
 | Emoji picker | The smiley next to the cursor and in the dock: search in English or Persian, click one and it is typed |
 | Show the language | A quick sign in the middle of the screen when the keyboard changes, like EN |
+| Control Center like on a phone | The top-right menu with controls you can move, size and add, on pages. Off: the plain one. |
 | Modes | Work, Movie, Game and Sleep: notifications, sound, light and power together. Everything goes back afterwards. |
 | Volume of each app | The arrow next to the volume slider, while something plays |
 | Captions | Live captions: what the PC plays, as text on the screen. Heard on this PC only, never the microphone. |

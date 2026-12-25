@@ -69,15 +69,16 @@ ${name}.aiw-light { background-color: ${rgba(dayFlat, 0.93)}; background-gradien
             `background-gradient-end: ${rgba(day, 0.92)}; }`);
     const css = `/* made by colours.js from the theme's colour, ${accent} */
 ${fill('.quick-toggle:checked', '.quick-toggle-arrow:checked', '.quick-menu-toggle:checked .quick-toggle', '.quick-menu-toggle:checked .quick-toggle-arrow',
-        '.calendar .calendar-today', '.calendar-day.calendar-today', '.aiw-pill.aiw-accent', '.aiw-round.aiw-accent', '.aiw-chosen', '.aiw-writer-main',
+        '.calendar .calendar-today', '.calendar-day.calendar-today', '.aiw-pill.aiw-accent', '.aiw-round.aiw-accent', '.aiw-chosen', '.aiw-cc-on', '.aiw-writer-main',
         '.aiw-emoji-tab:checked', '.aiw-captions-lang:checked', '.modal-dialog-button:default')}
-.toggle-switch:checked { background-color: ${accent}; border-color: ${accent}; }
+.toggle-switch:checked { background-color: transparent; border-color: transparent; background-image: url("toggle-${accent.slice(1)}.svg"); }
 .slider, .aiw-osd .level, .aiw-osd.aiw-light .level { -barlevel-active-background-color: ${accent}; -barlevel-active-border-color: ${accent}; }
 .quick-toggle:checked .quick-toggle-icon, .quick-toggle:checked .quick-toggle-subtitle { color: #ffffff; }
 .aiw-snap-zone:hover, .aiw-snap-zone:focus, .aiw-snap.aiw-light .aiw-snap-zone:hover, .aiw-snap.aiw-light .aiw-snap-zone:focus { background-color: ${accent}; border-color: ${bright}; }
 .aiw-snap-preview { background-color: ${rgba(accent, 0.26)}; border-color: ${rgba(bright, 0.85)}; }
 .aiw-bar-fill, .aiw-float-part, .aiw-dictation-level, .aiw-dock-dot-focus, .aiw-dock.aiw-light .aiw-dock-dot-focus { background-color: ${bright}; }
 .aiw-wave-bar { background-color: ${bright}; }
+.aiw-cc-slider { color: ${accent}; }
 .aiw-start { background-color: ${mix(accent, '#101015', 0.24)}; color: #ffffff; }
 .aiw-start.aiw-light { background-color: ${mix(accent, '#ffffff', 0.12)}; color: ${deep}; }
 #overviewGroup { background-color: ${mix(accent, '#17171c', 0.12)}; }
@@ -104,6 +105,10 @@ ${menus ? `.popup-menu-content, .quick-settings, .datemenu-popover, .candidate-p
     // over the desktop's own style sheet, whatever order they were loaded in
     return css.replace(/;/g, ' !important;');
 }
+
+// the switch of the desktop when it is on (beside shell.css)
+export const switchSvg = accent => `<svg xmlns="http://www.w3.org/2000/svg" width="46" height="26"><rect width="46" height="26" rx="13" fill="${accent}"/>` +
+    '<circle cx="33" cy="13" r="11" fill="#ffffff"/></svg>';
 
 // Every app (GTK 3, GTK 4 and libadwaita: Files, Contacts, Calculator…): the same colour, the same soft tint behind the
 // window (see-through, so it is right in light and dark), the same round corners as the desktop.

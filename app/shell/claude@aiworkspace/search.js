@@ -44,6 +44,7 @@ export const FEATURES = [
     ['snap', 'snap', 'Windows side by side', 'Pick a place for a window', 'view-dual-symbolic', 'split screen two windows side by side half layout snap'],
     ['clipboard', 'clipboard', 'Things you copied', 'Paste one again', 'edit-paste-symbolic', 'copied copy paste clipboard history before old'],
     ['dictate', 'dictation', 'Speak instead of typing', 'Your words are typed', 'audio-input-microphone-symbolic', 'voice typing speak dictate dictation write talk microphone'],
+    ['controls', 'maccc', 'Change the Control Center', 'Move, size, add and take away its controls', 'emblem-system-symbolic', 'control center centre quick settings toggles switches customize arrange move add buttons top right menu'],
     ['emoji', 'emoji', 'Emoji', 'Pick one, and it is typed', 'face-smile-symbolic', 'emoji smiley sticker face heart'],
     ['screenshot', '', 'Take a screenshot', 'Or record the screen', 'applets-screenshooter-symbolic', 'screenshot picture photo of screen record video capture'],
     [['home', 'tools'], '', 'A website as an app', 'Its own window and icon', 'web-browser-symbolic', 'website site web app shortcut open like app instagram youtube whatsapp'],

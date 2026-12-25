@@ -19,7 +19,7 @@ export const DEFAULTS = {
     corners: 'on', cornertl: 'windows', cornertr: 'none', cornerbl: 'none', cornerbr: 'desktop', stage: 'off', captions: 'on', filetools: 'on',
     suggest: 'on', gametile: 'on', fpsshow: 'off', fpslimit: '0',
     phone: 'on', phonenotify: 'on', phonecalls: 'on', phonemedia: 'on', phonesound: 'off', aiphone: 'on',
-    aiwriting: 'on', aishots: 'on', aisystem: 'on', aimodes: 'on', ainote: 'on', airestore: 'on',
+    aiwriting: 'on', aishots: 'on', aisystem: 'on', aimodes: 'on', aicontrol: 'on', ainote: 'on', airestore: 'on',
     aifind: 'on', ainames: 'on', aicaptions: 'on', aigames: 'on',
     aibuttons: 'on', aicenter: 'on', aiwindows: 'on', aipreview: 'on', ailock: 'on',
     holdtime: 'normal', voice: 'auto', answers: 'short', iconshape: 'rounded', hearing: 'accurate', hearlang: 'auto',
@@ -67,6 +67,7 @@ export const PAGES = [
             ['aiwriting', 'Writing', 'Where you type or select text: Claude writes, fixes, translates and explains. Also emoji that fit your words.'],
             ['aishots', 'Screenshots', 'Ask about one, take the words out of it, or hide the private parts by itself'],
             ['aisystem', 'This PC', 'What makes it slow, which files can go, which startup apps you need, what an update broke. Claude only advises; you click.'],
+            ['aicontrol', 'Control Center', 'Type or say it in the Control Center: “quieter, darker, no pop-ups”. Claude gets the names of the controls and how they are now.'],
             ['aimodes', 'Modes and sound', 'New modes from your words, and “music quieter” for the volume of each app'],
             ['aifind', 'Find a file by what it is', 'In the menu’s search: “the contract from last month”. Only your words are sent; the search is on this PC.'],
             ['ainames', 'Names of files', 'Rename files: say how, and see the new names first. Claude gets the names and dates, never what is in the files.'],
@@ -80,7 +81,6 @@ export const PAGES = [
         {title: 'Also find Claude in', rows: [
             ['search', 'Search', '“Ask Claude: …” in the search results'],
             ['files', 'Files', 'Right-click a file › Scripts › Ask Claude'],
-            ['maccc', 'Control Center', 'Ask Claude in the top-right menu, with rounder tiles'],
             ['aiindicator', 'Top bar', 'A small AI mark that shows when Claude is working'],
         ]},
     ]},
@@ -129,6 +129,7 @@ export const PAGES = [
             ['langpill', 'Show the language', 'A quick sign in the middle of the screen when the keyboard changes, like EN'],
         ]},
         {title: 'Control Center', rows: [
+            ['maccc', 'Control Center like on a phone', 'The top-right menu with controls you can move, size and add, on pages. Off: the plain one.'],
             ['modes', 'Modes', 'Work, Movie, Game and Sleep: notifications, sound, light and power together. Everything goes back afterwards.'],
             ['appvolume', 'Volume of each app', 'The arrow next to the volume slider, while something plays'],
             ['captions', 'Captions', 'Live captions: what the PC plays, as text on the screen. Heard on this PC only, never the microphone.'],

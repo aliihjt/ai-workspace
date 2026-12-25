@@ -273,9 +273,80 @@
 }
 .aiw-dock-menu-title { font-weight: bold; }
 
-/* ---- the Control Center: GNOME's own menu, rounder */
-.quick-settings.aiw-cc { border-radius: 28px; }
-.aiw-cc .quick-toggle { border-radius: 18px; }
+/* ---- the Control Center: GNOME's own menu, laid out like on a phone */
+.quick-settings.aiw-cc { border-radius: 38px; padding: 18px; }
+.aiw-cc-root { spacing: 14px; }
+.aiw-cc-head { spacing: 8px; }
+.aiw-cc-middle { spacing: 10px; }
+.aiw-cc-body { spacing: 12px; }
+.aiw-cc-side { spacing: 6px; }
+.aiw-cc-name { font-weight: bold; font-size: 11pt; }
+.aiw-cc-round { border-radius: 99px; width: 38px; height: 38px; background-color: rgba(255, 255, 255, 0.10); }
+.aiw-cc-round StIcon { icon-size: 17px; }
+.aiw-cc-round:hover, .aiw-cc-round:focus { background-color: rgba(255, 255, 255, 0.20); }
+.aiw-cc-dot { width: 30px; height: 30px; background-color: transparent; }
+.aiw-cc-dot StIcon { icon-size: 15px; }
+.aiw-cc-here { background-color: rgba(255, 255, 255, 0.22); }
+.aiw-cc-battery { border-radius: 99px; height: 38px; padding: 0 13px; background-color: rgba(255, 255, 255, 0.10); font-weight: bold; }
+.aiw-cc-battery:hover, .aiw-cc-battery:focus { background-color: rgba(255, 255, 255, 0.20); }
+.aiw-cc-battery-icon { icon-size: 17px; margin-right: 6px; }
+.aiw-cc-tile, .aiw-cc-card, .aiw-cc-slider { background-color: rgba(255, 255, 255, 0.10); border-radius: 26px; }
+.aiw-cc-tile { padding: 0; font-weight: normal; }
+.aiw-cc-tile:hover, .aiw-cc-tile:focus { background-color: rgba(255, 255, 255, 0.19); }
+.aiw-cc-s, .aiw-cc-m { border-radius: 99px; }
+.aiw-cc-icon { icon-size: 23px; }
+.aiw-cc-m .aiw-cc-in { spacing: 10px; padding: 0 14px 0 16px; }
+.aiw-cc-l .aiw-cc-in { spacing: 8px; padding: 16px; }
+.aiw-cc-l .aiw-cc-icon { icon-size: 30px; }
+.aiw-cc-title { font-weight: bold; font-size: 10pt; text-align: left; }
+.aiw-cc-words { font-size: 8.5pt; text-align: left; color: rgba(255, 255, 255, 0.68); }
+.aiw-cc-on .aiw-cc-words { color: rgba(255, 255, 255, 0.86); }
+.aiw-cc-card { padding: 12px; spacing-rows: 10px; spacing-columns: 10px; }
+.aiw-cc-inner .aiw-cc-icon { icon-size: 20px; }
+.aiw-cc-slider { padding: 0; }
+.aiw-cc-slider .aiw-cc-icon { padding-bottom: 18px; color: #ffffff; }
+.aiw-cc-slider:focus { border: 2px solid rgba(255, 255, 255, 0.5); }
+.aiw-cc-ai { padding: 0 12px 0 16px; border-radius: 36px; }
+.aiw-cc-ai-row { spacing: 10px; }
+.aiw-cc-ai-top { height: 74px; }
+.aiw-cc-ai-entry, .aiw-cc-ai-entry:hover, .aiw-cc-ai-entry:focus { background-color: transparent; border: none; box-shadow: none; padding: 8px 0; font-size: 10.5pt; }
+.aiw-cc-ai-words { font-size: 10pt; padding: 0 4px 12px 4px; }
+.aiw-cc-media { spacing: 6px; }
+.aiw-cc-media-top { spacing: 8px; }
+.aiw-cc-cover { border-radius: 10px; }
+.aiw-cc-cover-l { icon-size: 40px; }
+.aiw-cc-cover-w { icon-size: 60px; }
+.aiw-cc-keys { spacing: 6px; }
+.aiw-cc-key { border-radius: 99px; padding: 8px; }
+.aiw-cc-key StIcon { icon-size: 18px; }
+.aiw-cc-key:hover, .aiw-cc-key:focus { background-color: rgba(255, 255, 255, 0.18); }
+.aiw-cc-cover-edit { border: 1px solid rgba(255, 255, 255, 0.35); border-radius: 26px; background-color: rgba(0, 0, 0, 0.12); }
+.aiw-cc-badge { border-radius: 99px; width: 24px; height: 24px; background-color: #f2f2f6; color: #1c1c22; }
+.aiw-cc-badge StIcon { icon-size: 13px; }
+.aiw-cc-badge:hover, .aiw-cc-badge:focus { background-color: #ffffff; }
+.aiw-cc-foot { spacing: 8px; }
+.aiw-cc-pill { border-radius: 99px; padding: 9px 18px; background-color: rgba(255, 255, 255, 0.14); font-weight: bold; font-size: 10pt; }
+.aiw-cc-pill:hover, .aiw-cc-pill:focus { background-color: rgba(255, 255, 255, 0.24); }
+.aiw-cc-empty { padding: 24px; text-align: center; }
+.aiw-cc-find, .aiw-cc-find:hover, .aiw-cc-find:focus { width: 306px; background-color: rgba(255, 255, 255, 0.10); }
+.aiw-light .aiw-cc-find { background-color: rgba(0, 0, 0, 0.07); }
+.aiw-cc-list { spacing: 3px; padding-right: 12px; }
+.aiw-cc-group { font-size: 9pt; font-weight: bold; color: rgba(255, 255, 255, 0.62); padding: 12px 6px 3px 6px; }
+.aiw-cc-row { border-radius: 14px; padding: 9px 12px; background-color: rgba(255, 255, 255, 0.07); font-weight: normal; }
+.aiw-cc-row:hover, .aiw-cc-row:focus { background-color: rgba(255, 255, 255, 0.15); }
+.aiw-cc-row > StBoxLayout { spacing: 10px; }
+.aiw-cc-row-title { font-size: 10pt; text-align: left; }
+.aiw-cc-row-icon, .aiw-cc-mark { icon-size: 16px; }
+.aiw-cc-value { font-size: 9pt; color: rgba(255, 255, 255, 0.72); }
+.aiw-cc-detail { spacing: 10px; width: 350px; }
+.aiw-cc-detail .quick-toggle-menu { margin: 0; border-radius: 26px; }
+.aiw-light .aiw-cc-round, .aiw-light .aiw-cc-battery, .aiw-light .aiw-cc-tile, .aiw-light .aiw-cc-card, .aiw-light .aiw-cc-slider, .aiw-light .aiw-cc-pill { background-color: rgba(0, 0, 0, 0.07); }
+.aiw-light .aiw-cc-round:hover, .aiw-light .aiw-cc-battery:hover, .aiw-light .aiw-cc-tile:hover, .aiw-light .aiw-cc-pill:hover, .aiw-light .aiw-cc-here { background-color: rgba(0, 0, 0, 0.14); }
+.aiw-light .aiw-cc-dot { background-color: transparent; }
+.aiw-light .aiw-cc-row { background-color: rgba(0, 0, 0, 0.05); }
+.aiw-light .aiw-cc-row:hover { background-color: rgba(0, 0, 0, 0.11); }
+.aiw-light .aiw-cc-words, .aiw-light .aiw-cc-group, .aiw-light .aiw-cc-value { color: rgba(0, 0, 0, 0.62); }
+.aiw-light .aiw-cc-on .aiw-cc-words { color: rgba(255, 255, 255, 0.86); }
 
 /* ---- pop-ups: clipboard history */
 .aiw-popup-backdrop { background-color: transparent; }
