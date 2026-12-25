@@ -44,6 +44,20 @@ class Air(link.LocalLink):
 class Radio(Controller):
     """With the sound of calls, which Bumble's pretend controller leaves out."""
 
+    log = None  # the PC's radio, packet by packet, for when a test fails
+
+    def on_packet(self, packet):
+        self.note(">", hci.HCI_Packet.from_bytes(packet))
+        super().on_packet(packet)
+
+    def send_hci_packet(self, packet):
+        self.note("<", packet)
+        super().send_hci_packet(packet)
+
+    def note(self, way, packet):
+        if self.log and not isinstance(packet, hci.HCI_SynchronousDataPacket) and "ADVERTISING_REPORT" not in str(packet):
+            print(f"{time.time() % 1000:.2f} {way} {packet}"[:900], file=self.log, flush=True)
+
     def on_hci_packet(self, packet):
         if isinstance(packet, hci.HCI_SynchronousDataPacket):
             mine = next((s for s in self.sco_links.values() if s.handle == packet.connection_handle), None)
@@ -79,6 +93,7 @@ class IPhone:
         air = Air()
         pc = await open_transport(sys.argv[1] if len(sys.argv) > 1 else "vhci")
         self.pc = Radio("PC", host_source=pc.source, host_sink=pc.sink, link=air, public_address=f"{PC}/P")
+        self.pc.log = open("/tmp/radio.log", "w", encoding="utf-8")
         mine = Radio("iPhone", link=air, public_address=f"{PHONE}/P")
         config = DeviceConfiguration(name="Test iPhone", address=hci.Address("F0:F1:F2:F3:F4:F5"), irk=bytes(range(16)), le_privacy_enabled=True, classic_enabled=True,
                                      class_of_device=0x7A020C, keystore=None)

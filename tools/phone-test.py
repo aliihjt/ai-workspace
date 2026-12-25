@@ -87,6 +87,7 @@ def main():
     until(lambda: "Controller" in sh("bluetoothctl list"))
     sh("bluetoothctl power on")
     print(sh("bluetoothctl show; uname -r; bluetoothctl version; wireplumber --version | head -2"))
+    sh("systemctl --user restart wireplumber")  # it was there before the radio, unlike on a real PC
     check("before: the sound system has the calls", until(lambda: "Handsfree " in sh("bluetoothctl show")), sh("journalctl --user -u wireplumber --no-pager | tail"))
     notes = subprocess.Popen([PYTHON, "-c", SERVER], stdout=subprocess.PIPE, text=True)
     check("a desktop for notifications", notes.stdout.readline().strip() == "ready")

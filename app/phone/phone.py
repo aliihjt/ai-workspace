@@ -382,7 +382,9 @@ class Phone:
             if error and self.said:
                 log("no advertisement:", error)
                 self.said = "failed" if want else False
-                self._later("_again", 20000, self._advert_again)
+                # an answer that came too late: Bluetooth may have it after all, and would refuse it for ever
+                self.bluez(self.adapter, manager, "UnregisterAdvertisement", GLib.Variant("(o)", (OURS,)), lambda *_: None)
+                self._later("_again", 1500 if "AlreadyExists" in error else 20000, self._advert_again)
             self._later("_looking", 150, self._look)
 
         def on(*_):
