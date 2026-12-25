@@ -60,7 +60,7 @@ It updates itself every day; Settings › **Updates** shows what is new and can 
 
 ### A complete desktop, with or without Claude
 
-<img src="docs/img/control.webp" width="260" align="right" alt="The Control Center with the System tile open: processor, memory, internet speed and the heaviest apps">
+<img src="docs/img/control.webp" width="260" align="right" alt="The Control Center: Wi-Fi, music, big sliders for sound and brightness, and round buttons, with pages on the right">
 
 - **Themes:** one click changes the wallpaper, icons, apps and one colour for everything. Or describe one and Claude makes it.
 - **Dock, top bar and smart menu:** one search for apps, all your files, settings, sums, units and questions.
