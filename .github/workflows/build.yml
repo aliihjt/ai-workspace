@@ -265,7 +265,7 @@ jobs:
           echo "$(date -u +%Y-%m-%d) ($(git rev-parse --short HEAD))" > app/version.txt
           { cat app/version.txt app/news.txt; } > latest.txt
           mkdir AI-Workspace
-          cp -a Setup.sh app README.md AI-Workspace/
+          cp -a Setup.sh app README.md LICENSE AI-Workspace/
           rm -rf AI-Workspace/app/assistant/__pycache__
           tar -czf AI-Workspace.tar.gz AI-Workspace
           tar -tzvf AI-Workspace.tar.gz

@@ -114,6 +114,8 @@ export function aboutPage(run, updates) {
         () => Gio.AppInfo.launch_default_for_uri(SITE, null)));
     more.add(link('Source code', 'Everything it is made of, on GitHub', 'adw-external-link-symbolic',
         () => Gio.AppInfo.launch_default_for_uri(CODE, null)));
+    more.add(link('Licence', 'Free software (GPL-3.0): use it, change it, share it', 'go-next-symbolic',
+        () => Gio.AppInfo.launch_default_for_uri(GLib.filename_to_uri(GLib.build_filenamev([APP, 'LICENSE']), null), null)));
     more.add(link('Report a problem', 'Write what went wrong (needs a GitHub account)', 'adw-external-link-symbolic',
         () => Gio.AppInfo.launch_default_for_uri(`${CODE}/issues`, null)));
     page.add(more);
