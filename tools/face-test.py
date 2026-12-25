@@ -91,7 +91,7 @@ def main():
     run("convert", "stranger.png", "-crop", "320x240+130+170", "+repage", "-resize", "640x480!", "stranger.jpg")
 
     os.makedirs(f"{OUT}/cam", exist_ok=True)
-    run(sys.executable, f"{ROOT}/tools/face/poses.py", "me.jpg", "cam", "330", "245", "210", "313", "312")
+    run(sys.executable, f"{ROOT}/tools/face/poses.py", "me.jpg", "cam", "325", "245", "135", "200", "313", "312")
     run("cp", "me.jpg", "stranger.jpg", f"{ROOT}/tools/face/enroll.js", "cam/")
 
     tpm = subprocess.Popen(["swtpm", "socket", "--tpm2", "--tpmstate", f"dir={OUT}/tpm", "--ctrl", f"type=unixio,path={OUT}/tpm/sock"])

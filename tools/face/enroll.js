@@ -3,11 +3,11 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
 const [user, name, dir] = ARGV, bus = Gio.DBus.system, loop = new GLib.MainLoop(null, false);
-const N = 'com.gundulabs.Gaze', PATH = '/com/gundulabs/Gaze', OTHER = {left: 'right', right: 'left', up: 'down', down: 'up', straight: 'straight'}, STEPS = {left: 14, right: 14};
+const N = 'com.gundulabs.Gaze', PATH = '/com/gundulabs/Gaze', OTHER = {left: 'right', right: 'left', up: 'down', down: 'up', straight: 'straight'}, STEPS = 14;
 const call = (method, args) => bus.call_sync(N, PATH, N, method, args, null, 0, 30000, null);
 let last = '', pose = 'straight', n = 0, shown = '';
 const show = () => {  // a stronger turn each time, and the other way round too
-    const steps = STEPS[pose] ?? 3, file = `${dir}/${n % (2 * steps) < steps ? pose : OTHER[pose]}-${n % steps}.jpg`;
+    const file = `${dir}/${n % (2 * STEPS) < STEPS ? pose : OTHER[pose]}-${n % STEPS}.jpg`;
     shown = file.split('/').pop();
     n++;
     GLib.spawn_command_line_sync(`cp ${file} ${dir}/now.new`);
