@@ -8,6 +8,9 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Gtk from 'gi://Gtk?version=4.0';
 
+import {AskFolder} from './ask.js';
+import {RecallPage} from './recall.js';
+
 const APP = GLib.build_filenamev([GLib.get_user_data_dir(), 'aiworkspace', 'app', 'files']);
 const TIDY = ['/usr/bin/python3', '-I', GLib.build_filenamev([APP, 'tidy.py'])], PHOTOS = ['/usr/bin/python3', GLib.build_filenamev([APP, 'photos.py'])];
 const HOME = GLib.get_home_dir(), THUMB = 170, PART = 40;
@@ -302,11 +305,12 @@ class Twice {
 }
 
 export class FilesPage {
-    constructor(taste) {
-        this._views = {photos: new Photos(taste.row('photosearch', 'Offer it in the menu’s search', 'What you type in the menu can be looked for in your photos')),
+    constructor(run, taste) {
+        this._views = {ask: new AskFolder(taste.row('aifolder', 'Claude answers here', 'Off: nothing of your documents is sent')), seen: new RecallPage(run, taste.row('recall', 'Remember my screen', 'Off until you turn it on. You can forget any part of it below.')),
+            photos: new Photos(taste.row('photosearch', 'Offer it in the menu’s search', 'What you type in the menu can be looked for in your photos')),
             tidy: new Tidy(taste.row('tidy', 'Say when Downloads is full of files', 'A line with a button, at most once a day')), twice: new Twice()};
         this.stack = new Adw.ViewStack({vexpand: true});
-        for (const [id, title, icon] of [['photos', 'Find a photo', 'image-x-generic-symbolic'], ['tidy', 'Tidy up', 'folder-download-symbolic'], ['twice', 'Twice', 'edit-copy-symbolic']])
+        for (const [id, title, icon] of [['ask', 'Ask a folder', 'folder-open-symbolic'], ['photos', 'Find a photo', 'image-x-generic-symbolic'], ['seen', 'Seen before', 'document-open-recent-symbolic'], ['tidy', 'Tidy up', 'folder-download-symbolic'], ['twice', 'Twice', 'edit-copy-symbolic']])
             this.stack.add_titled_with_icon(this._views[id].widget, id, title, icon);
         this.stack.connect('notify::visible-child-name', () => this.widget.get_mapped() && this._views[this.stack.visible_child_name].open?.());
         this.widget = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL});

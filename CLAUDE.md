@@ -183,6 +183,10 @@
   sends copies to the trash, never deletes); app/home/files.js, internet.js. net.js in the shell: `dns` + `lowdata` over app/system/net.py (NetworkManager's settings of the network in use, the values before in $DATA/dns.json
   and low-data.json; low data = metered + aiw-cloud-* stopped + `aiw update --by-itself` waits, "Update now" writes $DATA/update-now), `netuse` (sysfs counters every 5 minutes, $DATA/netuse.json; package in netlimit.json;
   netdays.js is tested in Node), `sensors` (sensors.py: inotify on /dev/video*, nothing runs without a camera; microphone from the mixer; $DATA/sensors.json). No Google DNS.
+- Claude and the screen (same list): claudetools.js = `readaloud` (say.py: Piper, a sentence at a time, works with Claude off), `aitranslate` and `aierror` (AreaPicker or the window's
+  own picture › quick.py translate / error › a card; an error is found by its words, isError), `recall` (screen memory, OFF by default: recall.py, words + small picture in $DATA/recall, SQLite FTS5
+  with secure_delete, 14 days; never private windows, password apps or full screen; Claude must never get it: --disallowedTools). `aifolder` = app/home/ask.js, quick.py folder: folder.py searches
+  here (BM25, text kept in $DATA/folders), Claude gets only the pieces that fit. Words in a card: putWords() (Persian on the right; St takes alignment from the style only).
 - The Control Center (owner's wish, 2026-12-25: "like iOS 27, with all toggles and settings of all features"): controlcenter.js (`maccc`, works with
   Claude off) lays GNOME's own quick settings menu out like a phone's. GNOME's tiles stay in the menu's `_grid`, hidden; Controls.add(id, spec) makes a
   control from a tile (tile:), a slider or our own code (get / press / more); sizes s m l v w; pages in START, the person's layout in

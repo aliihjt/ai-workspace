@@ -163,7 +163,7 @@ PC_HELP = (
     "`aiw phone answer|hangup|play|pause|next|previous`, and `aiw phone call NUMBER`, only when they ask you to call someone, with a number "
     "from them or from `recent`; `aiw phone internet on|off` (its internet over Bluetooth), `aiw do phonescreen` (its screen in a window), "
     "`aiw do phonephotos` (its new photos over the cable); it can't send messages or answer them. Not connected yet: `aiw home phone`. "
-    "`aiw do words` (copy words from the screen), `colour`, `ontop`, `mini` (a small live copy of a window), `awake`, `snippets`, `saveset`, `set-NAME` (open an app set), `standby` (big clock), `photos` (find a photo by what is in it), `tidy` (sort Downloads), `twice` (duplicate files), `netuse` (internet used, the package), `lowdata` (updates and cloud wait; again = off), `dns-shecan` (or -electro, -radar, -cloudflare, -quad9, -adguard, -auto), `sensors` (who used the camera and microphone), `sound-rain` (or -sea, -wind, -fire, -cafe; `sound` stops it), `focus` (25 minutes of work, then a break), `screentime`. "
+    "`aiw do words` (copy words from the screen), `colour`, `ontop`, `mini` (a small live copy of a window), `awake`, `snippets`, `saveset`, `set-NAME` (open an app set), `standby` (big clock), `photos` (find a photo by what is in it), `tidy` (sort Downloads), `twice` (duplicate files), `netuse` (internet used, the package), `lowdata` (updates and cloud wait; again = off), `dns-shecan` (or -electro, -radar, -cloudflare, -quad9, -adguard, -auto), `sensors` (who used the camera and microphone), `readaloud` (reads the selected text; again = stop), `translate` (they draw a box, it is translated), `whatserror` (the same for an error message), `askfolder` (questions about their PDFs and documents), `seen` (find what was on the screen before, when the screen memory is on), `sound-rain` (or -sea, -wind, -fire, -cafe; `sound` stops it), `focus` (25 minutes of work, then a break), `screentime`. "
     "`aiw home PAGE` opens Settings: phone, games, cloud (OneDrive, Dropbox, …), safety (fingerprint, face, snapshots), health, updates, tools."
 )
 # "Claude's freedom: Smart" in 4lii's Taste: everyday things that are easy to undo, without asking
@@ -413,8 +413,8 @@ class Claude:
                "--append-system-prompt", "\n\n".join(filter(None, (
                    self.style, PC_HELP, memory_prompt(self.memory), bridge_prompt(self.bridge, self.memory)))),
                "--allowedTools", ",".join(self._tools())]
-        if not self.bridge:  # AI Bridge turned off in 4lii's Taste: not even asked for
-            cmd += ["--disallowedTools", ",".join(bridge_servers())]
+        # the screen memory is the person's own; and AI Bridge turned off in 4lii's Taste: not even asked for
+        cmd += ["--disallowedTools", ",".join([f"Read(/{os.path.join(DATA, 'recall')}/**)", *([] if self.bridge else bridge_servers())])]
         # "Full access": no Allow questions (the deny list still blocks disks and sudo); never while customizing
         if self._mode() == "full":
             cmd += ["--permission-mode", "bypassPermissions"]

@@ -15,7 +15,7 @@ import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import * as QuickSettings from 'resource:///org/gnome/shell/ui/quickSettings.js';
 import {PickPixel} from 'resource:///org/gnome/shell/ui/screenshot.js';
 
-import {AreaPicker, Popup} from './extras.js';
+import {AreaPicker, Popup, putWords} from './extras.js';
 import {hint} from './hint.js';
 import {WindowOpener, openWindows} from './session.js';
 
@@ -41,7 +41,7 @@ const writeJson = (path, what) => {
     }
 };
 
-function head(popup, title) {
+export function head(popup, title) {
     const line = new St.BoxLayout({style_class: 'aiw-clip-head'});
     const words = new St.Label({text: title, style_class: 'aiw-popup-title', x_expand: true, y_align: Clutter.ActorAlign.CENTER});
     const close = new St.Button({style_class: 'aiw-popup-link', can_focus: true, accessible_name: 'Close', child: new St.Icon({icon_name: 'window-close-symbolic', icon_size: 14})});
@@ -52,7 +52,7 @@ function head(popup, title) {
     return words;
 }
 
-const button = (label, run, style = '') => {
+export const button = (label, run, style = '') => {
     const b = new St.Button({label, style_class: `aiw-group-button ${style}`, can_focus: true});
     b.connect('clicked', run);
     return b;
@@ -97,13 +97,14 @@ export class ScreenTools {
             });
             foot.add_child(hint(b, about));
         };
+        if (this._ext._part_readaloud) more('Read aloud', said => this._ext._part_readaloud?.read(said), 'In a voice of this PC');
         if (this._ext.canAI('aiwriting')) more('Translate', said => this._ext.openWriter({text: said, start: 'translate'}), 'Claude translates it: Persian to English, the rest to Persian');
         if (this._ext.conf.enabled === 'on') more('Ask Claude', said => this._ext.askAbout('clip', said), 'Ask something about these words');
         popup.card.add_child(foot);
         this._ext.trackEdge(popup.card);
         const show = (name, words, good) => {
             title.text = name;
-            text.text = words;
+            putWords(text, words);
             const scale = St.ThemeContext.get_for_stage(global.stage).scale_factor, [, width] = popup.card.get_preferred_width(-1);
             scroll.height = Math.min(300 * scale, Math.ceil(text.get_preferred_height(width - 40 * scale)[1]) + 4);
             foot.visible = good;

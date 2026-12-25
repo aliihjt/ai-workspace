@@ -14,12 +14,13 @@ import St from 'gi://St';
 import {getIBusManager} from 'resource:///org/gnome/shell/misc/ibusManager.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
+import {isError} from './claudetools.js';
 import {TERMINALS} from './extras.js';
 import {hint} from './hint.js';
 import {snapWindow} from './windows.js';
 
 const PAUSE_MS = 350;              // they come when the typing stops for a moment, so they do not run after each letter
-const STAY_S = {typing: 6, selection: 8, window: 5};
+const STAY_S = {typing: 6, selection: 8, window: 5, error: 14};
 const PURPOSES = new Set([0, 1, 7]);  // IBus: free text, letters, a name. Not: numbers, phone, address, e-mail, password, PIN, terminal
 const PRIVATE = 1 << 11;           // IBus: what is typed here is private
 const GAP = 10;
@@ -157,7 +158,9 @@ export class FloatingButtons {
             [true, 'edit-copy-symbolic', 'Copy', () => St.Clipboard.get_default().set_text(St.ClipboardType.CLIPBOARD, text)],
             [write && editable, null, 'Fix it', open('fix'), 'Fix'],
             [write, null, 'Translate it', open('translate'), 'Translate'],
-            [write && !editable, null, 'Explain it', open('explain'), 'Explain'],
+            [write && !editable && !isError(text), null, 'Explain it', open('explain'), 'Explain'],
+            [this._ext._part_aierror && this._ext.canAI('aierror') && isError(text), null, 'What does it mean?', () => this._ext._part_aierror?.about({text}), 'What does it mean?'],
+            [this._ext._part_readaloud, 'audio-speakers-symbolic', 'Read it aloud', () => this._ext._part_readaloud?.read(text)],
             [this._ext.conf.enabled === 'on', null, 'Ask Claude about it', () => this._ext.askAbout('clip', text), 'Ask Claude'],
         ];
     }
@@ -183,6 +186,11 @@ export class FloatingButtons {
     }
 
     // ---- the buttons. Above `top` if there is room, else under `bottom`
+    // one button by a window that needs it (claudetools.js)
+    offer(kind, words, run, f) {
+        this._show(kind, [[true, null, words, run, words]], f.x + f.width / 2, f.y - GAP, f.y + 48, true);
+    }
+
     _show(kind, buttons, x, top, bottom, centre = false) {
         buttons = buttons.filter(([can]) => can);
         if (!buttons.length) return;
@@ -200,7 +208,7 @@ export class FloatingButtons {
             });
             pill.add_child(label ? button : hint(button, words));
         }
-        if (kind !== 'window') {
+        if (kind !== 'window' && kind !== 'error') {
             const never = new St.Button({style_class: 'aiw-float-button aiw-float-close', accessible_name: 'Not in this app',
                 child: new St.Icon({icon_name: 'window-close-symbolic', icon_size: 11})});
             never.connect('clicked', () => {
