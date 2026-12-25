@@ -13,6 +13,13 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {hint} from './hint.js';
 
 // ---- a centred card that closes on Esc or a click outside it
+// words in a card: Persian (and any text that is mostly so) begins on the right
+export function putWords(label, words) {
+    const persian = (words.match(/[\u0590-\u08ff]/g) ?? []).length > (words.match(/[A-Za-z]/g) ?? []).length;
+    label.style = persian ? 'text-align: right;' : null;  // the style sheet decides, not Clutter's own line_alignment
+    label.text = words;
+}
+
 export class Popup {
     constructor(styleClass, onClose) {
         this._onClose = onClose;

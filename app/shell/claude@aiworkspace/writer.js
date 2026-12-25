@@ -7,7 +7,7 @@ import Pango from 'gi://Pango';
 import St from 'gi://St';
 
 import {ask} from './ai.js';
-import {KEY_RIGHT, Popup, pasteText, pressKeys, readField} from './extras.js';
+import {KEY_RIGHT, Popup, pasteText, pressKeys, putWords, readField} from './extras.js';
 import {hint} from './hint.js';
 
 const DOS = [
@@ -138,7 +138,7 @@ export class Writer {
     }
 
     _show(text, ready) {
-        this._answer.text = text;
+        putWords(this._answer, text);
         this._answer.opacity = ready ? 255 : 170;
         this._scroll.show();
         // a scroll view does not ask for the room its wrapped lines need

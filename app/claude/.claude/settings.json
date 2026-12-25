@@ -19,7 +19,8 @@
       "Bash(mkfs.ntfs:*)",
       "Bash(dd:*)",
       "Bash(wipefs:*)",
-      "Bash(ufw:*)"
+      "Bash(ufw:*)",
+      "Read(~/.local/share/aiworkspace/recall/**)"
     ]
   }
 }

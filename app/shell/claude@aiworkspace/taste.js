@@ -18,7 +18,7 @@ export const DEFAULTS = {
     widgets: 'on', langpill: 'on', emoji: 'on', restore: 'on', floating: 'on', splash: 'on',
     corners: 'on', cornertl: 'windows', cornertr: 'none', cornerbl: 'none', cornerbr: 'desktop', stage: 'off', captions: 'on', filetools: 'on',
     suggest: 'on', gametile: 'on', fpsshow: 'off', fpslimit: '0',
-    phone: 'on', phonenotify: 'on', phonecalls: 'on', phonemedia: 'on', phonesound: 'off', dns: 'on', lowdata: 'on', netuse: 'on', sensors: 'on', photosearch: 'on', tidy: 'on', island: 'on', standby: 'on', sounds: 'on', focus: 'on', eyebreaks: 'off', screentime: 'on', persiancal: 'on', screentools: 'on', windowtools: 'on', awake: 'on', sets: 'on', snippets: 'on', phonecode: 'on', phonelock: 'off', phonebattery: 'on', phonepause: 'on', aiphone: 'on',
+    phone: 'on', phonenotify: 'on', phonecalls: 'on', phonemedia: 'on', phonesound: 'off', dns: 'on', lowdata: 'on', netuse: 'on', sensors: 'on', photosearch: 'on', tidy: 'on', island: 'on', standby: 'on', sounds: 'on', focus: 'on', eyebreaks: 'off', screentime: 'on', persiancal: 'on', screentools: 'on', windowtools: 'on', awake: 'on', sets: 'on', snippets: 'on', phonecode: 'on', phonelock: 'off', phonebattery: 'on', phonepause: 'on', aiphone: 'on', readaloud: 'on', aitranslate: 'on', aierror: 'on', aifolder: 'on', recall: 'off',
     aiwriting: 'on', aishots: 'on', aisystem: 'on', aimodes: 'on', aicontrol: 'on', ainote: 'on', airestore: 'on',
     aifind: 'on', ainames: 'on', aicaptions: 'on', aigames: 'on',
     aibuttons: 'on', aicenter: 'on', aiwindows: 'on', aipreview: 'on', ailock: 'on',
@@ -65,6 +65,9 @@ export const PAGES = [
             ['aiwindows', 'Windows', 'Tell Claude how to place your windows: the first button of the tools in the dock.'],
             ['aipreview', 'Quick preview', 'Space on a file: a summary, a simple explanation, Persian, or your own question'],
             ['aiwriting', 'Writing', 'Where you type or select text: Claude writes, fixes, translates and explains. Also emoji that fit your words.'],
+            ['aitranslate', 'Translate the screen', 'Draw a box around anything: other languages come in Persian, Persian comes in English. Claude gets a picture of the box.'],
+            ['aierror', 'Error messages', '“What does it mean?” on a message that something went wrong: what it is, and what to do'],
+            ['aifolder', 'Ask a folder', 'Settings › Files: a question about your PDFs and documents. Claude gets the pieces that fit, and says which file and page.'],
             ['aishots', 'Screenshots', 'Ask about one, take the words out of it, or hide the private parts by itself'],
             ['aisystem', 'This PC', 'What makes it slow, which files can go, which startup apps you need, what an update broke. Claude only advises; you click.'],
             ['aicontrol', 'Control Center', 'Type or say it in the Control Center: “quieter, darker, no pop-ups”. Claude gets the names of the controls and how they are now.'],
@@ -92,6 +95,7 @@ export const PAGES = [
         ]},
         {title: 'Talking', rows: [
             ['speak', 'Talk back', 'Claude says its answers out loud'],
+            ['readaloud', 'Read aloud', 'A small button at a selected text reads it to you, Persian and English, on this PC. Works without Claude.'],
             ['voice', 'Claude’s voice', 'Automatic: the same language as the answer'],
             ['live', 'Live conversation', 'After a spoken answer Claude listens again. Silence or “thanks” ends it.'],
         ]},
@@ -109,6 +113,9 @@ export const PAGES = [
             ['screen', 'The screen', 'A picture of the screen when you call Claude'],
             ['selection', 'Selected text', 'Text you selected goes with your question'],
             ['notifications', 'Notifications', '“What did I miss?”: Claude sums up what is waiting, and tells you when many came while you were away'],
+        ]},
+        {title: 'This PC can remember', rows: [
+            ['recall', 'Screen memory', 'Finds “that site I saw yesterday”: the words of the window in front, with a small picture, only on this PC, for 14 days. Settings › Files › Seen before'],
         ]},
         {title: 'Claude can remember', rows: [
             ['memory', 'Remember me', 'What you ask it to remember, in ~/AI/memory.md'],

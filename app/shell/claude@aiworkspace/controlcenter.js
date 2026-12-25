@@ -31,7 +31,7 @@ const START = [
     ['Connections', 'network-wireless-symbolic', [['wifi', 'm'], ['bluetooth', 'm'], ['wired', 'm'], ['vpn', 'm'], ['airplane', 'm'], ['modem', 'm'], ['dns', 'm'], ['lowdata', 'm'], ['netuse', 'm'], ['location', 's'], ['sensors', 's']]],
     ['iPhone', 'phone-symbolic', [['phone', 'w'], ['hotspot', 'm'], ['phonescreen', 'm'], ['phonephotos', 'm'], ['set:phonelock', 'm'], ['set:phonenotify', 's'], ['set:phonecalls', 's'],
         ['set:phonemedia', 's'], ['set:phonesound', 's'], ['set:phonecode', 's'], ['set:phonebattery', 's'], ['set:phonepause', 's']]],
-    ['Tools', 'applications-utilities-symbolic', [['ai', 'b'], ['claude', 'm'], ['missed', 'm'], ['dictate', 's'], ['area', 's'], ['emoji', 's'], ['note', 's'], ['arrange', 's'], ['snap', 's'], ['clipboard', 's'],
+    ['Tools', 'applications-utilities-symbolic', [['ai', 'b'], ['claude', 'm'], ['missed', 'm'], ['dictate', 's'], ['area', 's'], ['translate', 's'], ['whatserror', 's'], ['readaloud', 's'], ['askfolder', 's'], ['seen', 's'], ['emoji', 's'], ['note', 's'], ['arrange', 's'], ['snap', 's'], ['clipboard', 's'],
         ['screenshot', 's'], ['words', 's'], ['colour', 's'], ['ontop', 's'], ['mini', 's'], ['snippets', 's'], ['photos', 's'], ['tidy', 's'], ['twice', 's'], ['sets', 'm'], ['awake', 'm'], ['focus', 'm'], ['standby', 's'], ['screentime', 's'], ['stage', 'm'], ['sysmon', 'm'], ['game', 'm'], ['power', 'm'], ['set:widgets', 's'], ['set:floating', 's'], ['set:corners', 's'], ['set:suggest', 's']]],
 ];
 
@@ -49,6 +49,7 @@ const FACES = {
     modes: ['emblem-default'], appvolume: ['audio-volume-medium', 'App volume'], captions: ['media-view-subtitles'], gametile: ['applications-games'], fpsshow: ['power-profile-performance', 'Game numbers'],
     sysmon: ['computer'], phone: ['phone', 'iPhone'], phonenotify: ['preferences-system-notifications', 'Phone news'], phonecalls: ['call-start', 'Phone calls'], phonemedia: ['emblem-music', 'Phone music'],
     phonesound: ['audio-speakers', 'Phone sound here'], phonecode: ['edit-copy', 'Copy codes'], phonelock: ['system-lock-screen', 'Auto-lock'],
+    readaloud: ['audio-speakers', 'Read aloud button'], aitranslate: ['preferences-desktop-locale', 'Translate screen'], aierror: ['dialog-warning', 'Explain errors'], aifolder: ['folder-open', 'Ask folders'], recall: ['document-open-recent', 'Screen memory'],
     dns: ['network-server', 'DNS button'], lowdata: ['network-cellular-signal-weak', 'Low data'], netuse: ['network-transmit-receive', 'Count internet'], sensors: ['camera-web', 'Camera watch'], photosearch: ['image-x-generic', 'Photos in search'], tidy: ['folder-download', 'Tidy reminder'],
     island: ['view-more-horizontal', 'Live capsule'], standby: ['preferences-desktop-screensaver', 'Big clock'], sounds: ['weather-showers', 'Sounds'], focus: ['preferences-system-time', 'Focus timer'], eyebreaks: ['view-reveal', 'Eye breaks'], screentime: ['x-office-calendar', 'Screen time'], persiancal: ['x-office-calendar', 'Persian calendar'],
     screentools: ['color-select', 'Words and colours'], windowtools: ['view-pin', 'Window tools'], awake: ['weather-clear', 'Keep awake'], sets: ['view-grid', 'App sets'], snippets: ['insert-text', 'Snippets'],
@@ -127,6 +128,12 @@ export class Controls {
         this.add('claude', {title: 'Ask Claude', icon: ext.claudeIcon(), group: 'Claude', closes: true, there: () => ext.conf.enabled === 'on', press: () => ext.show(ext.voiceFirst())});
         act('missed', 'Missed news', 'preferences-system-notifications-symbolic', 'Claude', 'missed', 'enabled');
         act('area', 'Ask about an area', 'view-fullscreen-symbolic', 'Claude', 'area', 'enabled');
+        act('translate', 'Translate an area', 'preferences-desktop-locale-symbolic', 'Claude', 'translate', 'aitranslate');
+        act('whatserror', 'What does it mean?', 'dialog-warning-symbolic', 'Claude', 'whatserror', 'aierror');
+        act('askfolder', 'Ask a folder', 'folder-open-symbolic', 'Claude', 'askfolder', 'aifolder');
+        act('seen', 'Seen before', 'document-open-recent-symbolic', 'Tools', 'seen');
+        this.add('readaloud', {title: 'Read aloud', about: 'The text you selected', icon: 'audio-speakers-symbolic', group: 'Tools', closes: true, there: () => !!ext._part_readaloud,
+            get: () => ({on: ext._part_readaloud.reading}), press: () => ext._part_readaloud.toggle()});
         act('arrange', 'Claude places windows', 'view-grid-symbolic', 'Claude', 'arrange', 'aiwindows');
         act('dictate', 'Voice typing', 'audio-input-microphone-symbolic', 'Tools', 'dictate', 'dictation');
         act('clipboard', 'Things you copied', 'edit-paste-symbolic', 'Tools', 'clipboard', 'clipboard');
@@ -611,7 +618,7 @@ export class ControlCenter {
         this._root = new St.BoxLayout({vertical: true, style_class: 'aiw-cc-root'});
         this._head = new St.BoxLayout({style_class: 'aiw-cc-head'});
         this._middle = new St.BoxLayout({style_class: 'aiw-cc-middle'});
-        this._scroll = new St.ScrollView({style_class: 'aiw-cc-scroll', hscrollbar_policy: St.PolicyType.NEVER, vscrollbar_policy: St.PolicyType.AUTOMATIC, overlay_scrollbars: true});
+        this._scroll = new St.ScrollView({style_class: 'aiw-cc-scroll', hscrollbar_policy: St.PolicyType.NEVER, vscrollbar_policy: St.PolicyType.EXTERNAL});
         this._body = new St.BoxLayout({vertical: true, style_class: 'aiw-cc-body'});
         this._scroll[this._scroll.set_child ? 'set_child' : 'add_actor'](this._body);
         this._side = new St.BoxLayout({vertical: true, style_class: 'aiw-cc-side', y_align: Clutter.ActorAlign.START});

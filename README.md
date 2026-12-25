@@ -60,7 +60,7 @@ It updates itself every day; Settings › **Updates** shows what is new and can 
 
 ### A complete desktop, with or without Claude
 
-<img src="docs/img/control.webp" width="260" align="right" alt="The Control Center with the System tile open: processor, memory, internet speed and the heaviest apps">
+<img src="docs/img/control.webp" width="260" align="right" alt="The Control Center: Wi-Fi, music, big sliders for sound and brightness, and round buttons, with pages on the right">
 
 - **Themes:** one click changes the wallpaper, icons, apps and one colour for everything. Or describe one and Claude makes it.
 - **Dock, top bar and smart menu:** one search for apps, all your files, settings, sums, units and questions.
@@ -77,6 +77,9 @@ It updates itself every day; Settings › **Updates** shows what is new and can 
 - **Games:** Steam from Flathub (Windows games run through Proton), frame rate and heat on the game, a frame limit, pause and
   sleep, Remote Play, and the state of the graphics driver, all in Settings › Games.
 - **Files:** find a photo by what is in it (Persian and English, without the internet), a folder for each file in Downloads, and files that are there twice.
+- **Understand what is on the screen:** draw a box and Claude translates it, “What does it mean?” on error messages, and a button that reads any selected text aloud
+  (Persian and English, on the PC). Ask a folder of PDFs and documents a question, and the answer names the file and page.
+- **Screen memory (off until you turn it on):** finds “that site I saw yesterday” by its words. It never leaves the PC, keeps 14 days, and leaves out private windows and password apps.
 - **Internet and privacy:** internet use day by day with a warning before your package is used up, low data (updates and cloud files wait), another DNS
   server with one click, and which app used the camera or the microphone, and when.
 - **Around your work:** a live capsule in the top bar (a call, a timer, a download, music), a big clock when you are away, rain, sea, wind, fire or a
@@ -156,6 +159,9 @@ Open **Settings › 4lii's Taste**. Start with **Simple**, **Balanced** or **Eve
 | Windows | Tell Claude how to place your windows: the first button of the tools in the dock. |
 | Quick preview | Space on a file: a summary, a simple explanation, Persian, or your own question |
 | Writing | Where you type or select text: Claude writes, fixes, translates and explains. Also emoji that fit your words. |
+| Translate the screen | Draw a box around anything: other languages come in Persian, Persian comes in English. Claude gets a picture of the box. |
+| Error messages | “What does it mean?” on a message that something went wrong: what it is, and what to do |
+| Ask a folder | Settings › Files: a question about your PDFs and documents. Claude gets the pieces that fit, and says which file and page. |
 | Screenshots | Ask about one, take the words out of it, or hide the private parts by itself |
 | This PC | What makes it slow, which files can go, which startup apps you need, what an update broke. Claude only advises; you click. |
 | Control Center | Type or say it in the Control Center: “quieter, darker, no pop-ups”. Claude gets the names of the controls and how they are now. |
@@ -180,6 +186,7 @@ Open **Settings › 4lii's Taste**. Start with **Simple**, **Balanced** or **Eve
 | I speak | Pick one if Claude often hears the wrong language |
 | Hearing | Accurate understands Persian better |
 | Talk back | Claude says its answers out loud |
+| Read aloud | A small button at a selected text reads it to you, Persian and English, on this PC. Works without Claude. |
 | Claude’s voice | Automatic: the same language as the answer |
 | Live conversation | After a spoken answer Claude listens again. Silence or “thanks” ends it. |
 | Voice typing | The microphone next to the cursor and in the dock: speak, and your words are typed where the cursor is, in any app. Heard on this PC only. |
@@ -192,6 +199,7 @@ Open **Settings › 4lii's Taste**. Start with **Simple**, **Balanced** or **Eve
 | The screen | A picture of the screen when you call Claude |
 | Selected text | Text you selected goes with your question |
 | Notifications | “What did I miss?”: Claude sums up what is waiting, and tells you when many came while you were away |
+| Screen memory | Finds “that site I saw yesterday”: the words of the window in front, with a small picture, only on this PC, for 14 days. Settings › Files › Seen before |
 | Remember me | What you ask it to remember, in ~/AI/memory.md |
 | Shared memory (AI Bridge) | Uses and adds to the memory your other AIs share (Claude account connector) |
 

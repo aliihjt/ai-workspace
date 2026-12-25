@@ -466,7 +466,7 @@ class DesktopTest(unittest.TestCase):
                                  "aibuttons", "aicenter", "aiwindows", "aipreview", "ailock",
                                  "aiwriting", "aishots", "aisystem", "aimodes", "aicontrol", "ainote", "airestore", "aifind", "ainames", "aicaptions", "aigames",
                                  "phone", "phonenotify", "phonecalls", "phonemedia", "phonesound", "phonecode", "phonelock",
-                                 "dns", "lowdata", "netuse", "sensors", "photosearch", "tidy", "island", "standby", "sounds", "focus", "eyebreaks", "screentime", "persiancal", "screentools", "windowtools", "awake", "sets", "snippets",
+                                 "readaloud", "aitranslate", "aierror", "aifolder", "recall", "dns", "lowdata", "netuse", "sensors", "photosearch", "tidy", "island", "standby", "sounds", "focus", "eyebreaks", "screentime", "persiancal", "screentools", "windowtools", "awake", "sets", "snippets",
                                  "phonebattery", "phonepause", "aiphone"})
         for name in names:
             self.assertIn(name, aiw)
@@ -495,7 +495,7 @@ class DesktopTest(unittest.TestCase):
         self.assertIn("this._emitEvent(msg)", ext)
         # only GTK, libadwaita, GLib and the extension's own shared files: nothing to install
         for module in re.findall(r"^import .* from '([^']+)';", home, re.M):
-            self.assertTrue(module.startswith(("gi://", "../shell/claude@aiworkspace/")) or module in ("./about.js", "./updates.js", "./pc.js", "./system.js", "./games.js", "./phone.js", "./snippets.js", "./files.js", "./internet.js", "./screentime.js", "./cloud.js", "./safety.js", "cairo", "system"),
+            self.assertTrue(module.startswith(("gi://", "../shell/claude@aiworkspace/")) or module in ("./about.js", "./updates.js", "./pc.js", "./system.js", "./games.js", "./phone.js", "./snippets.js", "./files.js", "./ask.js", "./recall.js", "./internet.js", "./screentime.js", "./cloud.js", "./safety.js", "cairo", "system"),
                             module)
         self.assertNotIn("resource:///org/gnome/shell", read("app", "shell", "claude@aiworkspace", "customize.js"))
         setup = read("app", "setup.sh")
@@ -1147,6 +1147,71 @@ console.log(JSON.stringify([newNames(names, {find: 'IMG_', put: 'Shiraz ', numbe
         common = read("app", "common.sh")
         self.assertIn("https://github.com/k2-fsa/sherpa-onnx/releases/download", common)
         self.assertRegex(common, r"SHERPA_VERSION='v\d+\.\d+\.\d+'")
+
+
+class ScreenAndDocuments(unittest.TestCase):
+    """Reading aloud, a folder of documents, and the screen memory: each works on this PC."""
+
+    def setUp(self):
+        for folder in ("assistant", "system"):
+            sys.path.insert(0, os.path.join(ROOT, "app", folder))
+
+    def test_read_aloud_pieces(self):
+        import say
+        self.assertEqual(say.parts("سلام دنیا. خوبی؟\nVersion 3.5 is out!"), ["سلام دنیا. خوبی؟", "Version 3.5 is out!"])
+        long = say.parts("one two three, " * 200)
+        self.assertTrue(all(len(p) <= 600 for p in long))
+        self.assertEqual(" ".join(long).split().count("three,"), 200)  # nothing is left out
+        self.assertEqual(say.parts(" \n ... \n"), [])
+
+    def test_folder_of_documents(self):
+        import folder
+        with tempfile.TemporaryDirectory() as d:
+            folder.DATA = os.path.join(d, "kept")
+            place = os.path.join(d, "Papers")
+            os.makedirs(os.path.join(place, ".hidden"))
+            for name, text in (("lease.txt", "The notice period is three months."), ("food.md", "Pancakes: flour, milk, eggs."),
+                               ("یادداشت.txt", "مهلت پروژه پانزدهم دی است."), ("empty.txt", ""), (os.path.join(".hidden", "x.txt"), "notice secret")):
+                with open(os.path.join(place, name), "w", encoding="utf-8") as f:
+                    f.write(text)
+            files, empty, more = folder.index(place, None)
+            self.assertEqual((sorted(files), empty, more), (["food.md", "lease.txt", "یادداشت.txt"], ["empty.txt"], False))
+            self.assertEqual(folder.best(files, ["notice periods?"])[0][0], "lease.txt")
+            self.assertEqual(folder.best(files, ["مهلت پروژه‌ها"])[0][0], "یادداشت.txt")
+            os.unlink(os.path.join(place, "lease.txt"))
+            self.assertNotIn("lease.txt", folder.index(place, None)[0])  # what is gone is not answered from
+            self.assertEqual([os.stat(e.path).st_mode & 0o777 for e in os.scandir(folder.DATA)], [0o600])
+
+    def test_screen_memory(self):
+        import recall
+        with tempfile.TemporaryDirectory() as d:
+            recall.HOME, small = os.path.join(d, "recall"), recall.small
+            recall.small = lambda _path, out: open(out, "w").close()
+            try:
+                def seen(title, words):
+                    path = os.path.join(d, "p.png")
+                    open(path, "w").close()
+                    recall.add({"app": "Firefox", "title": title, "path": path}, read=lambda _p: words)
+                    self.assertFalse(os.path.exists(path))  # the big picture never stays
+                seen("Tea", "oolong tea shops in Tehran")
+                seen("Tea", "oolong tea shops in Tehran today")   # the same page a moment later: one entry
+                seen("خبر", "کتاب‌های تازه")
+                self.assertEqual([f["title"] for f in recall.find("oolong")], ["Tea"])
+                self.assertEqual([f["title"] for f in recall.find("كتاب")], ["خبر"])
+                self.assertEqual(recall.find('"; drop'), [])
+                self.assertEqual(os.stat(recall.HOME).st_mode & 0o777, 0o700)
+                recall.drop(recall.database(), "1")
+                self.assertEqual((recall.find("oolong"), os.listdir(recall.HOME)), ([], ["words.db"]))
+                with open(os.path.join(recall.HOME, "words.db"), "rb") as f:
+                    self.assertNotIn(b"oolong", f.read())
+            finally:
+                recall.small = small
+        ext = read("app", "shell", "claude@aiworkspace", "claudetools.js")
+        self.assertIn("recall: 'off'", read("app", "shell", "claude@aiworkspace", "taste.js"))
+        for word in ("incognito", "private brows", "password", "keepass"):
+            self.assertIn(word, ext)
+        self.assertNotIn("ask(", ext[ext.index("export class Recall"):])  # never sent to Claude
+        self.assertIn("'recall')}/**)", read("app", "assistant", "assistant.py"))
 
 
 if __name__ == "__main__":

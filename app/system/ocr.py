@@ -115,16 +115,17 @@ def sure(lines):
     return sum(len(w[0]) * max(w[1], 0) for line in lines.values() for w in line)
 
 
-def read(path, run, env):
+def read(path, run, env, quick=False):
+    """quick: once, for the screen memory, which reads all day"""
     with tempfile.TemporaryDirectory() as folder:
         import gi
         gi.require_version("GdkPixbuf", "2.0")
         from gi.repository import GdkPixbuf
         _format, w, h = GdkPixbuf.Pixbuf.get_file_info(path)
-        sizes = (2, 3) if w * h < 800_000 else (2,) if w * h < 4_000_000 else (1,)
+        sizes = (2,) if quick and w * h < 4_000_000 else (2, 3) if w * h < 800_000 else (2,) if w * h < 4_000_000 else (1,)
         jobs = [(times, languages, subprocess.Popen([*run, picture, "-", "-l", languages, "--psm", "3", "tsv"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                                                     text=True, env=dict(env, OMP_THREAD_LIMIT="1")))
-                for times in sizes for picture in [bigger(path, folder, times)] for languages in ("eng+fas", "fas")]
+                for times in sizes for picture in [bigger(path, folder, times)] for languages in (("eng+fas",) if quick else ("eng+fas", "fas"))]
         try:
             got = {(times, languages): words(p.communicate(timeout=90)[0]) for times, languages, p in jobs}
         finally:
@@ -133,7 +134,7 @@ def read(path, run, env):
         if any(p.returncode for _t, _l, p in jobs):
             raise unpack.Failed("The picture could not be read.")
     best = max(sizes, key=lambda times: sure(got[times, "eng+fas"]))
-    return together(got[best, "eng+fas"], got[best, "fas"])
+    return together(got[best, "eng+fas"], got.get((best, "fas"), {}))
 
 
 def main():

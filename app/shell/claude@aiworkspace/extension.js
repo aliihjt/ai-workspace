@@ -32,6 +32,7 @@ import {GameTile} from './gametile.js';
 import {AppSets, Awake, ScreenTools, WindowTools} from './everyday.js';
 import {EyeBreaks, Focus, Island, ScreenTime, Sounds, Standby} from './life.js';
 import {PersianMonth} from './month.js';
+import {ExplainErrors, ReadAloud, Recall, TranslateScreen} from './claudetools.js';
 import {Dns, LowData, NetUse, Sensors} from './net.js';
 import {Phone} from './phone.js';
 import {Snippets} from './snippets.js';
@@ -957,6 +958,7 @@ class SmartMenu {
             });
         }
         if (this._ext.conf.photosearch === 'on' && q.length > 2) this._link('Find it in my photos', 'image-x-generic-symbolic', () => this._ext.openHome('files', `photos:${q}`));
+        if (this._ext.conf.recall === 'on' && q.length > 2) this._link('Find it in what was on the screen', 'document-open-recent-symbolic', () => this._ext.openHome('files', `seen:${q}`));
         // a file whose name you forgot: only your words go to Claude, the search is on this PC
         if (this._ext.canAI('aifind') && q.split(/\s+/).length > 1) {
             const link = this._link('Find this file with Claude', this._ext.claudeIcon(), () => this._findWithClaude(q));
@@ -1187,6 +1189,10 @@ const PARTS = [
     ['lowdata', () => new LowData()],
     ['netuse', ext => new NetUse(ext)],
     ['sensors', ext => new Sensors(ext)],
+    ['readaloud', ext => new ReadAloud(ext)],
+    ['aierror', ext => new ExplainErrors(ext)],
+    ['aitranslate', ext => new TranslateScreen(ext)],
+    ['recall', ext => new Recall(ext)],
     ['persiancal', () => new PersianMonth()],
     ['sounds', ext => new Sounds(ext)],
     ['focus', ext => new Focus(ext)],
@@ -2095,6 +2101,11 @@ export default class ClaudeExtension extends Extension {
             tidy: () => this.openHome('files', 'tidy'),
             twice: () => this.openHome('files', 'twice'),
             sensors: () => this.openHome('privacy'),
+            readaloud: () => this._part_readaloud?.toggle(),
+            translate: () => this.canAI('aitranslate') && this._part_aitranslate?.pick(),
+            whatserror: () => this.canAI('aierror') && this._part_aierror?.pick(),
+            askfolder: () => this.openHome('files', 'ask'),
+            seen: () => this.openHome('files', 'seen'),
             standby: () => this._part_standby?.show(),
             sound: () => this._part_sounds?._tile.emit('clicked', 1),
             focus: () => this._part_focus?._tile.emit('clicked', 1),
@@ -2826,6 +2837,10 @@ export default class ClaudeExtension extends Extension {
     }
 
     AskAbout(paths) {  // Files › right-click › Scripts › Ask Claude
+        if (paths.length === 1 && this.canAI('aifolder') && GLib.file_test(paths[0], GLib.FileTest.IS_DIR)) {  // a folder: a question about its documents
+            this.openHome('files', `ask:${paths[0]}`);
+            return;
+        }
         this._files = paths;
         this._showChip('files', `📄 ${paths.map(p => GLib.path_get_basename(p)).join(', ')}`);
         this._send({type: 'files', paths});
