@@ -119,6 +119,7 @@ export class FloatingButtons {
             [ext.canDictate(), 'audio-input-microphone-symbolic', 'Speak, and it is typed here', () => ext.toggleDictation()],
             [ext.canAI('aiwriting'), ext.claudeIcon(), 'Claude writes it, or fixes what you wrote',
                 () => ext.openWriter({editable: true, at: {x: r.x, top: r.y, bottom: r.y + r.height}})],
+            [ext._part_snippets?.any, 'insert-text-symbolic', 'Your snippets', () => ext._part_snippets?.toggle({x: r.x, top: r.y, bottom: r.y + r.height})],
             [ext._clip?.items.length, 'edit-paste-symbolic', 'Paste something you copied before', () => ext.showClipboard()],
         ];
     }
@@ -163,7 +164,7 @@ export class FloatingButtons {
 
     // ---- a window was moved
     _moved(win) {
-        const snap = this._ext._part_snap;
+        const snap = this._ext._part_snap, tools = this._ext._part_windowtools;
         if (!snap || snap._place || !win || win.get_window_type() !== Meta.WindowType.NORMAL || !win.allows_resize()) return;
         this._later('window', 300, () => {
             if (this._window() !== win || win.get_maximized()) return;
@@ -173,6 +174,8 @@ export class FloatingButtons {
                 [true, [0, 0, 0.5, 1], 'Left half', put([0, 0, 0.5, 1])],
                 [true, [0.5, 0, 0.5, 1], 'Right half', put([0.5, 0, 0.5, 1])],
                 [true, [0, 0, 1, 1], 'Whole screen', put([0, 0, 1, 1])],
+                [tools, 'view-pin-symbolic', win.is_above() ? 'Not on top any more' : 'Always on top', () => tools?.onTop(win)],
+                [tools, 'view-paged-symbolic', 'Small copy in a corner', () => tools?.shrink(win)],
                 [this._ext.canAI('aiwindows'), this._ext.claudeIcon(), 'Claude places all your windows', () => snap.arrange()],
                 [true, 'view-more-horizontal-symbolic', 'More places', () => snap.pick()],
             ], f.x + f.width / 2, f.y - GAP, f.y + 48, true);

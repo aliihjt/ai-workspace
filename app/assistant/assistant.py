@@ -163,6 +163,7 @@ PC_HELP = (
     "`aiw phone answer|hangup|play|pause|next|previous`, and `aiw phone call NUMBER`, only when they ask you to call someone, with a number "
     "from them or from `recent`; `aiw phone internet on|off` (its internet over Bluetooth), `aiw do phonescreen` (its screen in a window), "
     "`aiw do phonephotos` (its new photos over the cable); it can't send messages or answer them. Not connected yet: `aiw home phone`. "
+    "`aiw do words` (copy words from the screen), `colour`, `ontop`, `mini` (a small live copy of a window), `awake`, `snippets`, `saveset`, `set-NAME` (open an app set). "
     "`aiw home PAGE` opens Settings: phone, games, cloud (OneDrive, Dropbox, …), safety (fingerprint, face, snapshots), health, updates, tools."
 )
 # "Claude's freedom: Smart" in 4lii's Taste: everyday things that are easy to undo, without asking

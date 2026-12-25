@@ -604,3 +604,11 @@
 .aiw-phone-end { border: 2px solid rgba(140, 140, 160, 0.75); }
 .aiw-phone-pad { padding: 12px 0 2px 0; }
 .aiw-phone-key { width: 58px; height: 40px; font-size: 13pt; font-weight: 600; }
+
+/* small tools for every day (everyday.js) */
+.aiw-colour { width: 340px; }
+.aiw-colour-big { width: 104px; height: 104px; border-radius: 20px; }
+.aiw-colour-forms { spacing: 6px; }
+.aiw-colour-small { width: 26px; height: 26px; border-radius: 13px; padding: 0; }
+.aiw-mini { border-radius: 16px; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45); background-color: rgba(20, 22, 28, 1); }
+.aiw-mini-tools { spacing: 4px; padding: 3px; border-radius: 16px; background-color: rgba(20, 22, 28, 0.85); }

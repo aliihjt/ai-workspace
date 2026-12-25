@@ -26,11 +26,95 @@ const readText = path => {
 // only you can read it: window titles are in it
 const write = (path, text) => GLib.file_set_contents_full(path, text, GLib.FileSetContentsFlags.CONSISTENT, 0o600);
 
+// the apps with their windows, as they are now: [{id, name, windows: [{x, y, w, h, max, workspace}]}]
+export function openWindows(titles = false, workspace = null) {
+    const tracker = Shell.WindowTracker.get_default();
+    const apps = new Map();
+    for (const win of global.display.get_tab_list(Meta.TabList.NORMAL_ALL, workspace)) {
+        const app = tracker.get_window_app(win);
+        const id = app?.get_id();
+        if (!id || app.is_window_backed() || win.get_window_type() !== Meta.WindowType.NORMAL) continue;
+        const r = win.get_frame_rect();
+        if (!apps.has(id)) apps.set(id, {name: app.get_name(), windows: []});
+        apps.get(id).windows.push({x: r.x, y: r.y, w: r.width, h: r.height, max: win.get_maximized() === Meta.MaximizeFlags.BOTH,
+            workspace: win.get_workspace()?.index() ?? 0, ...titles ? {title: (win.get_title() ?? '').slice(0, 200)} : {}});
+    }
+    return [...apps].map(([id, {name, windows}]) => ({id, name, windows}));
+}
+
+// opens such a list again, each window in its place; done() a minute later, when no more are expected
+export class WindowOpener {
+    constructor(done) {
+        this._done = done;
+        this._waiting = new Map();
+    }
+
+    open(list) {
+        const system = Shell.AppSystem.get_default();
+        this._createdId = global.display.connect('window-created', (_d, win) => this._opened(win));
+        for (const {id, windows} of list.slice(0, MOST)) {
+            const app = system.lookup_app(id);
+            if (!app || !Array.isArray(windows)) continue;  // it was removed
+            if (app.get_state() !== Shell.AppState.STOPPED) {  // it runs already
+                app.get_windows().slice(0, windows.length).forEach((win, i) => this._put(win, windows[i]));
+                continue;
+            }
+            this._waiting.set(id, [...windows]);
+            try {
+                app.launch(0, -1, Shell.AppLaunchGpu.APP_PREF);
+            } catch (e) {
+                console.log(`AI Workspace: ${id} did not open again: ${e.message}`);
+            }
+        }
+        this._timer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, PATIENCE_S, () => {
+            this._timer = 0;
+            this.stop();
+            this._done?.();
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    _opened(win) {
+        const actor = win.get_compositor_private();
+        if (!actor) return;
+        const id = actor.connect('first-frame', () => {
+            actor.disconnect(id);
+            if (!this._createdId) return;
+            const app = Shell.WindowTracker.get_default().get_window_app(win)?.get_id();
+            const frame = this._waiting.get(app)?.shift();
+            if (frame) this._put(win, frame);
+        });
+    }
+
+    _put(win, {x, y, w, h, max, workspace}) {
+        if (![x, y, w, h].every(Number.isFinite) || win.get_window_type() !== Meta.WindowType.NORMAL) return;
+        const manager = global.workspace_manager;
+        if (workspace === undefined) win.change_workspace(manager.get_active_workspace());
+        else if (workspace > 0 && workspace < manager.n_workspaces + 1 && workspace < 10) win.change_workspace_by_index(workspace, true);
+        if (win.minimized) win.unminimize();
+        // the screen it was on may be gone
+        const shown = Main.layoutManager.monitors.some(m => x < m.x + m.width - 60 && x + w > m.x + 60 && y >= m.y - 10 && y < m.y + m.height - 60);
+        if (max) {
+            win.maximize(Meta.MaximizeFlags.BOTH);
+        } else if (shown && win.allows_move()) {
+            if (win.get_maximized()) win.unmaximize(Meta.MaximizeFlags.BOTH);
+            win.move_resize_frame(true, x, y, w, h);
+        }
+        win.raise();
+    }
+
+    stop() {
+        if (this._timer) GLib.source_remove(this._timer);
+        if (this._createdId) global.display.disconnect(this._createdId);
+        this._timer = this._createdId = 0;
+        this._waiting.clear();
+    }
+}
+
 export class SessionRestore {
     constructor(ext) {
         this._ext = ext;
         this._timers = new Set();
-        this._waiting = new Map();
         const session = `${new Gio.Credentials().get_unix_pid()} ${GLib.getenv('XDG_SESSION_ID') ?? ''}`;
         const fresh = readText(SEEN) !== session;
         let last = [];
@@ -74,21 +158,7 @@ export class SessionRestore {
     }
 
     // ---- what is open, kept while you work
-    _now() {
-        const titles = this._titles();
-        const tracker = Shell.WindowTracker.get_default();
-        const apps = new Map();
-        for (const win of global.display.get_tab_list(Meta.TabList.NORMAL_ALL, null)) {
-            const app = tracker.get_window_app(win);
-            const id = app?.get_id();
-            if (!id || app.is_window_backed() || win.get_window_type() !== Meta.WindowType.NORMAL) continue;
-            const r = win.get_frame_rect();
-            if (!apps.has(id)) apps.set(id, {name: app.get_name(), windows: []});
-            apps.get(id).windows.push({x: r.x, y: r.y, w: r.width, h: r.height, max: win.get_maximized() === Meta.MaximizeFlags.BOTH,
-                workspace: win.get_workspace()?.index() ?? 0, ...titles ? {title: (win.get_title() ?? '').slice(0, 200)} : {}});
-        }
-        return JSON.stringify([...apps].map(([id, {name, windows}]) => ({id, name, windows})));
-    }
+    _now() { return JSON.stringify(openWindows(this._titles())); }
 
     // Written when it stayed the same for a while: at log-out the apps close one after another, and that must not count
     _watch() {
@@ -117,60 +187,18 @@ export class SessionRestore {
         try {
             GLib.file_set_contents(TRYING, 'yes\n');
         } catch {}
-        const system = Shell.AppSystem.get_default();
-        this._createdId = global.display.connect('window-created', (_d, win) => this._opened(win));
-        for (const {id, windows} of last.slice(0, MOST)) {
-            const app = system.lookup_app(id);
-            if (!app || !Array.isArray(windows)) continue;  // it was removed
-            if (app.get_state() !== Shell.AppState.STOPPED) {  // it started by itself
-                app.get_windows().slice(0, windows.length).forEach((win, i) => this._put(win, windows[i]));
-                continue;
-            }
-            this._waiting.set(id, [...windows]);
-            try {
-                app.launch(0, -1, Shell.AppLaunchGpu.APP_PREF);
-            } catch (e) {
-                console.log(`AI Workspace: ${id} did not open again: ${e.message}`);
-            }
-        }
-        this._later(PATIENCE_S, () => this._finish());
-    }
-
-    _opened(win) {
-        const actor = win.get_compositor_private();
-        if (!actor) return;
-        const id = actor.connect('first-frame', () => {
-            actor.disconnect(id);
-            if (!this._createdId) return;
-            const app = Shell.WindowTracker.get_default().get_window_app(win)?.get_id();
-            const frame = this._waiting.get(app)?.shift();
-            if (frame) this._put(win, frame);
+        this._opener = new WindowOpener(() => {
+            this._opener = null;
+            if (GLib.file_test(TRYING, GLib.FileTest.EXISTS)) GLib.unlink(TRYING);
+            this._watch();
         });
-    }
-
-    _put(win, {x, y, w, h, max, workspace}) {
-        if (![x, y, w, h].every(Number.isFinite) || win.get_window_type() !== Meta.WindowType.NORMAL) return;
-        const manager = global.workspace_manager;
-        if (workspace > 0 && workspace < manager.n_workspaces + 1 && workspace < 10) win.change_workspace_by_index(workspace, true);
-        // the screen it was on may be gone
-        const shown = Main.layoutManager.monitors.some(m => x < m.x + m.width - 60 && x + w > m.x + 60 && y >= m.y - 10 && y < m.y + m.height - 60);
-        if (max) win.maximize(Meta.MaximizeFlags.BOTH);
-        else if (shown && win.allows_move()) win.move_resize_frame(true, x, y, w, h);
-    }
-
-    _finish() {
-        if (this._createdId) global.display.disconnect(this._createdId);
-        this._createdId = 0;
-        this._waiting.clear();
-        if (GLib.file_test(TRYING, GLib.FileTest.EXISTS)) GLib.unlink(TRYING);
-        this._watch();
+        this._opener.open(last);
     }
 
     destroy() {
         for (const id of this._timers) GLib.source_remove(id);
         this._timers.clear();
-        if (this._createdId) global.display.disconnect(this._createdId);
-        this._createdId = 0;
+        this._opener?.stop();
         // locked or logged out in the first minute: that is not a crash
         if (GLib.file_test(TRYING, GLib.FileTest.EXISTS)) GLib.unlink(TRYING);
     }

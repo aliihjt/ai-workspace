@@ -466,6 +466,7 @@ class DesktopTest(unittest.TestCase):
                                  "aibuttons", "aicenter", "aiwindows", "aipreview", "ailock",
                                  "aiwriting", "aishots", "aisystem", "aimodes", "aicontrol", "ainote", "airestore", "aifind", "ainames", "aicaptions", "aigames",
                                  "phone", "phonenotify", "phonecalls", "phonemedia", "phonesound", "phonecode", "phonelock",
+                                 "screentools", "windowtools", "awake", "sets", "snippets",
                                  "phonebattery", "phonepause", "aiphone"})
         for name in names:
             self.assertIn(name, aiw)
@@ -494,7 +495,7 @@ class DesktopTest(unittest.TestCase):
         self.assertIn("this._emitEvent(msg)", ext)
         # only GTK, libadwaita, GLib and the extension's own shared files: nothing to install
         for module in re.findall(r"^import .* from '([^']+)';", home, re.M):
-            self.assertTrue(module.startswith(("gi://", "../shell/claude@aiworkspace/")) or module in ("./about.js", "./updates.js", "./pc.js", "./system.js", "./games.js", "./phone.js", "./cloud.js", "./safety.js", "cairo", "system"),
+            self.assertTrue(module.startswith(("gi://", "../shell/claude@aiworkspace/")) or module in ("./about.js", "./updates.js", "./pc.js", "./system.js", "./games.js", "./phone.js", "./snippets.js", "./cloud.js", "./safety.js", "cairo", "system"),
                             module)
         self.assertNotIn("resource:///org/gnome/shell", read("app", "shell", "claude@aiworkspace", "customize.js"))
         setup = read("app", "setup.sh")
@@ -791,6 +792,29 @@ console.log(JSON.stringify({got: ['rename', 'send photo to my phone', 'my pc is 
                 self.assertRegex(ext, rf"\n            {run}: \(\) =>", run)
             if setting:
                 self.assertRegex(taste, rf"\b{setting}: '", setting)
+
+    def test_snippets(self):
+        source = re.sub(r"^import .*$|^export const SNIPPETS.*$", "", read("app", "shell", "claude@aiworkspace", "snippetlist.js"), flags=re.M)
+        code = source + """const now = {format: f => (f === '%H:%M' ? '09:30' : '2026-12-25')}, list = [{key: ';ad', text: 'Azadi 12'}, {key: 'سلام۱', text: 'با سلام {date} {time}'}];
+console.log(JSON.stringify(['x ;ad ', ';ad\\n', 'x;ad ', ';ad', 'خب سلام۱ ', ''].map(b => expand(b, list, now)).concat(goodKey('a'), goodKey('a b'), goodKey(';ad'))));"""
+        with tempfile.TemporaryDirectory() as d:
+            with open(os.path.join(d, "t.mjs"), "w", encoding="utf-8") as f:
+                f.write(code)
+            out = json.loads(subprocess.run(["node", os.path.join(d, "t.mjs")], capture_output=True, text=True, check=True).stdout)
+        self.assertEqual(out, [{"length": 4, "text": "Azadi 12 "}, {"length": 4, "text": "Azadi 12\n"}, None, None,
+                               {"length": 6, "text": "با سلام 2026-12-25 09:30 "}, None, False, False, True])
+
+    def test_words_in_a_picture(self):
+        """In a Persian line the surer reading stays; English lines are left alone."""
+        sys.path.insert(0, os.path.join(APP, "system"))
+        try:
+            import ocr
+        finally:
+            sys.path.pop(0)
+        row = "5\t1\t1\t1\t{}\t1\t{}\t0\t50\t20\t{}\t{}".format
+        both = ocr.words("\n".join(["head", row(1, 200, 90, "قیمت"), row(1, 140, 60, "gal"), row(1, 80, 90, "كالا,"), row(2, 0, 90, "Hello")]))
+        persian = ocr.words("\n".join(["head", row(1, 200, 90, "قیمت"), row(1, 140, 48, "این"), row(1, 80, 90, "کالا"), row(3, 0, 95, "۲۳۴")]))
+        self.assertEqual(ocr.together(both, persian), "قیمت این کالا،\nHello")
 
     def test_rename_many(self):
         # no screen in renamer.js, so Node can run it too (the machine that publishes has no GNOME)
