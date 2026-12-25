@@ -61,6 +61,7 @@ import {AreaPicker, ClipboardHistory, forgetKeyboard, hostKeys, pictureOf, unhos
 import {Dictation} from './dictation.js';
 import {NotificationCenter, lastWeather} from './center.js';
 import {LockLook} from './lock.js';
+import {VoiceWave} from './wave.js';
 import {OsdStyle} from './osd.js';
 import {Snap, Switcher} from './windows.js';
 import * as Volume from 'resource:///org/gnome/shell/ui/status/volume.js';
@@ -211,75 +212,6 @@ class ClaudeSearchProvider {
 // The edges that are drawn by hand (menus, panels, the screen) use this; everything else gets it from the style sheet that
 // colours.js makes. Nothing here has a colour of its own, and it does not move.
 let EDGE = [0.4, 0.6, 1];
-
-// ------------------------------------------------------------------ the Siri-style wave in the panel
-// Bars that follow your voice while Claude listens, shimmer while it thinks, and dance while it talks.
-class VoiceWave {
-    static BARS = 11;
-
-    constructor(onClick) {
-        this.actor = new St.Button({style_class: 'aiw-wave', can_focus: true, x_expand: true,
-            x_align: Clutter.ActorAlign.CENTER, accessible_name: 'Talk'});
-        const box = new St.BoxLayout({style_class: 'aiw-wave-bars', y_align: Clutter.ActorAlign.CENTER});
-        this._bars = [];
-        for (let i = 0; i < VoiceWave.BARS; i++) {
-            const bar = new St.Widget({style_class: 'aiw-wave-bar', y_align: Clutter.ActorAlign.CENTER, height: 6});
-            box.add_child(bar);
-            this._bars.push({actor: bar, height: 6});
-        }
-        this.actor.set_child(box);
-        this.actor.connect('clicked', () => onClick());
-        this.mode = 'idle';
-        this._level = 0;
-        this._t = 0;
-        this.actor.connect('destroy', () => this.stop());
-    }
-
-    setMode(mode) {
-        this.mode = mode;
-        if (mode !== 'listening') this._level = 0;
-    }
-
-    setLevel(value) {
-        this._level = Math.max(this._level * 0.6, value);
-    }
-
-    start() {
-        if (this._timer) return;
-        this._timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 40, () => {
-            this._tick();
-            return GLib.SOURCE_CONTINUE;
-        });
-    }
-
-    stop() {
-        if (this._timer) GLib.source_remove(this._timer);
-        this._timer = 0;
-    }
-
-    _tick() {
-        if (!this.actor.mapped) return;  // hidden (typing mode): nothing to move
-        this._t += 0.04;
-        const t = this._t;
-        const n = VoiceWave.BARS;
-        this._level *= 0.92;
-        this._bars.forEach((bar, i) => {
-            const middle = Math.exp(-(((i - (n - 1) / 2) / (n / 3.2)) ** 2));  // taller in the middle
-            let target = 6;
-            if (this.mode === 'listening')
-                target = 6 + (6 + this._level * 46) * middle * (0.65 + 0.35 * Math.sin(t * 9 + i * 0.9));
-            else if (this.mode === 'thinking')
-                target = 6 + 16 * middle * (0.5 + 0.5 * Math.sin(t * 6 - i * 0.75));
-            else if (this.mode === 'speaking')
-                target = 6 + 34 * middle * (0.5 + 0.5 * Math.sin(t * 10 + i * 1.3)) * (0.55 + 0.45 * Math.sin(t * 3.1 + i));
-            else
-                target = 6 + 3 * middle * (0.5 + 0.5 * Math.sin(t * 2 + i * 0.6));
-            bar.height += (target - bar.height) * 0.35;
-            const px = Math.round(bar.height);
-            if (bar.actor.height !== px) bar.actor.height = px;
-        });
-    }
-}
 
 // ------------------------------------------------------------------ the glow around the screen
 
@@ -1065,7 +997,7 @@ class MacBar {
         this._ids = [];
         this._buttons.forEach(b => b.destroy());
         this._buttons = [];
-        this._activities?.container.show();
+        if (!Main.sessionMode.isLocked) this._activities?.container.show();  // GNOME has none on the lock screen
         this._activities = null;
         if (this._bar) {
             Main.layoutManager.removeChrome(this._bar);
@@ -1251,8 +1183,9 @@ const PREVIEW_SERVICE = GLib.build_filenamev([GLib.get_user_data_dir(), 'dbus-1'
     'org.gnome.NautilusPreviewer.service']);
 
 export default class ClaudeExtension extends Extension {
-    // The extension also runs on the lock screen, but only for how it looks (lock.js): when the screen locks,
-    // everything of Claude stops (no microphone, no shortcuts, nothing on D-Bus), and starts again after unlocking.
+    // The extension also runs on the lock screen, but only for how it looks (lock.js) and for short questions that see
+    // nothing of the person (lockask.js): everything else of Claude stops when the screen locks (no "Hey Claude", no
+    // shortcuts, nothing on D-Bus), and starts again after unlocking.
     enable() {
         putBack();  // guest mode was on when the session ended
         this._modeId = Main.sessionMode.connect('updated', () => this._syncMode());
@@ -1266,6 +1199,7 @@ export default class ClaudeExtension extends Extension {
         this._lock = null;
         this._endGuest();
         if (this._enabled) this._stop();
+        else this._dropColours();
     }
 
     // ---- someone else uses this PC for a moment (guest.js): all our parts rest, as on the lock screen
@@ -1304,13 +1238,29 @@ export default class ClaudeExtension extends Extension {
             this._lock?.destroy();
             this._lock = null;
             if (!this._enabled) this._start();
+            this._askAfterUnlock();
         } else if (!this._lock && readSettings().lock === 'on') {
             try {
-                this._lock = new LockLook();
+                this._lock = new LockLook(this);
             } catch (e) {  // unlocking must always work: GNOME's own lock screen then
                 console.error(`AI Workspace: lock screen: ${e.message}`);
             }
         }
+    }
+
+    // asked on the lock screen, but it needs the PC: it waits in the panel. Never sent by itself: anyone could have written it.
+    _askAfterUnlock() {
+        if (!this.afterUnlock || this._afterTimer) return;
+        this._afterTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1200, () => {
+            this._afterTimer = 0;
+            const text = this.afterUnlock;
+            this.afterUnlock = '';
+            if (!text || !this._enabled || this.conf.enabled !== 'on') return GLib.SOURCE_REMOVE;
+            this.show(false);
+            this._setTyping(true);
+            this._entry.set_text(text);
+            return GLib.SOURCE_REMOVE;
+        });
     }
 
     _start() {
@@ -1450,6 +1400,11 @@ export default class ClaudeExtension extends Extension {
 
     // may this part of the desktop ask Claude? (4lii's Taste › Claude › Inside the desktop)
     canDictate() { return this.conf.enabled === 'on' && !!this._dictation && this._hasVoice(); }
+
+    canAskLocked() {
+        this.conf = readSettings();
+        return this.canAI('asklock');
+    }
 
     canAI(key) {
         return this.conf.enabled === 'on' && this.conf[key] === 'on';
@@ -1617,9 +1572,9 @@ export default class ClaudeExtension extends Extension {
         this._syncAppIcons();
     }
 
-    _dropColours() {
-        if (this._shellCss) St.ThemeContext.get_for_stage(global.stage).get_theme().unload_stylesheet(Gio.File.new_for_path(SHELL_CSS));
-        this._shellCss = null;
+    _dropColours(all = !Main.sessionMode.isLocked) {  // the lock screen wears them too
+        if (this._shellCss && all) St.ThemeContext.get_for_stage(global.stage).get_theme().unload_stylesheet(Gio.File.new_for_path(SHELL_CSS));
+        if (all) this._shellCss = null;
         if (this._installedTimer) GLib.source_remove(this._installedTimer);
         this._installedTimer = 0;
     }
@@ -2710,6 +2665,8 @@ export default class ClaudeExtension extends Extension {
 
     _stop() {
         this._enabled = false;
+        if (this._afterTimer) GLib.source_remove(this._afterTimer);
+        this._afterTimer = 0;
         this._splash?.destroy();
         this._splash = null;
         this._writer?.close();

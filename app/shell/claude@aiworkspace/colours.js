@@ -69,12 +69,15 @@ ${name}.aiw-light { background-color: ${rgba(dayFlat, 0.93)}; background-gradien
             `background-gradient-end: ${rgba(day, 0.92)}; }`);
     const css = `/* made by colours.js from the theme's colour, ${accent} */
 ${fill('.quick-toggle:checked', '.quick-toggle-arrow:checked', '.quick-menu-toggle:checked .quick-toggle', '.quick-menu-toggle:checked .quick-toggle-arrow',
-        '.calendar .calendar-today', '.calendar-day.calendar-today', '.aiw-pill.aiw-accent', '.aiw-round.aiw-accent', '.aiw-month-day.aiw-accent', '.aiw-chosen', '.aiw-cc-on', '.aiw-writer-main',
+        '.calendar .calendar-today', '.calendar-day.calendar-today', '.aiw-pill.aiw-accent', '.aiw-round.aiw-accent', '.aiw-month-day.aiw-accent', '.aiw-chosen', '.aiw-cc-on', '.aiw-writer-main', '.aiw-lock-after',
         '.aiw-emoji-tab:checked', '.aiw-captions-lang:checked', '.modal-dialog-button:default')}
 .toggle-switch:checked { background-color: transparent; border-color: transparent; background-image: url("toggle-${accent.slice(1)}.svg"); }
 .slider, .aiw-osd .level, .aiw-osd.aiw-light .level { -barlevel-active-background-color: ${accent}; -barlevel-active-border-color: ${accent}; }
 .quick-toggle:checked .quick-toggle-icon, .quick-toggle:checked .quick-toggle-subtitle { color: #ffffff; }
 .aiw-snap-zone:hover, .aiw-snap-zone:focus, .aiw-snap.aiw-light .aiw-snap-zone:hover, .aiw-snap.aiw-light .aiw-snap-zone:focus { background-color: ${accent}; border-color: ${bright}; }
+.aiw-lock .login-dialog-prompt-entry:focus { border-color: ${bright}; box-shadow: none; }
+.aiw-lock-card-entry, .aiw-lock .login-dialog-prompt-entry { selection-background-color: ${accent}; selected-color: #ffffff; }
+.aiw-lock-card { background-color: ${rgba(flat, 0.95)}; }
 .aiw-shelf-zone:hover { background-color: ${accent}; background-gradient-direction: none; color: #ffffff; }
 .aiw-gesture { color: ${bright}; }
 .aiw-guide-ring { background-color: ${rgba(accent, 0.12)}; border-color: ${bright}; }

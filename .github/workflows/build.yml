@@ -188,10 +188,13 @@ jobs:
           sudo apt-get install -y -q plymouth plymouth-label plymouth-theme-spinner initramfs-tools gdm3 dconf-cli
           before=$(update-alternatives --query default.plymouth | grep Value:)
           mkdir -p ~/.local/share/aiworkspace && cp -r app ~/.local/share/aiworkspace/
+          sed -i '/^theme=/d' ~/.config/aiworkspace/settings; echo theme=rose >>~/.config/aiworkspace/settings
           bash ~/.local/share/aiworkspace/app/aiw boot on
+          cmp /usr/share/4lii-os/login.jpg ~/.local/share/aiworkspace/app/assets/wallpapers/rose.jpg
           bash ~/.local/share/aiworkspace/app/aiw boot status | grep -q ': on'
           update-alternatives --query default.plymouth | grep -q 'Value: /usr/share/plymouth/themes/4lii/'
           bash ~/.local/share/aiworkspace/app/aiw boot off
+          test ! -e /usr/share/4lii-os/login.jpg
           test "$(update-alternatives --query default.plymouth | grep Value:)" = "$before"
           test ! -e /usr/share/plymouth/themes/4lii && test ! -e /usr/share/gdm/dconf/95-4lii-os && test ! -e /var/lib/4lii-os
 

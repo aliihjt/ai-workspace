@@ -71,6 +71,7 @@ const FACES = {
     wphoto: ['image-x-generic', 'Photo frame'],
     locked: ['system-lock-screen', 'Locked folder'],
     guest: ['avatar-default', 'Guest mode'],
+    asklock: ['system-lock-screen', 'Ask when locked'],
     readaloud: ['audio-speakers', 'Read aloud button'], aitranslate: ['preferences-desktop-locale', 'Translate screen'], aierror: ['dialog-warning', 'Explain errors'], aifolder: ['folder-open', 'Ask folders'], recall: ['document-open-recent', 'Screen memory'],
     dns: ['network-server', 'DNS button'], lowdata: ['network-cellular-signal-weak', 'Low data'], netuse: ['network-transmit-receive', 'Count internet'], sensors: ['camera-web', 'Camera watch'], photosearch: ['image-x-generic', 'Photos in search'], tidy: ['folder-download', 'Tidy reminder'],
     island: ['view-more-horizontal', 'Live capsule'], standby: ['preferences-desktop-screensaver', 'Big clock'], sounds: ['weather-showers', 'Sounds'], focus: ['preferences-system-time', 'Focus timer'], eyebreaks: ['view-reveal', 'Eye breaks'], screentime: ['x-office-calendar', 'Screen time'], persiancal: ['x-office-calendar', 'Persian calendar'],

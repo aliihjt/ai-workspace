@@ -466,7 +466,7 @@ class DesktopTest(unittest.TestCase):
                                  "aibuttons", "aicenter", "aiwindows", "aipreview", "ailock",
                                  "aiwriting", "aishots", "aisystem", "aimodes", "aicontrol", "ainote", "airestore", "aifind", "ainames", "aicaptions", "aigames",
                                  "phone", "phonenotify", "phonecalls", "phonemedia", "phonesound", "phonecode", "phonelock",
-                                 "screenkeys", "recorder", "studio", "aireply", "aistudio", "plans", "aiplans", "aiguide", "aipractice", "shelf", "gestures", "softwindows", "scrolllevels", "findpointer", "livewall", "wplans", "wcountdown", "wprices", "wmusic", "wphoto", "locked", "guest", "aikeys", "readaloud", "aitranslate", "aierror", "aifolder", "recall", "dns", "lowdata", "netuse", "sensors", "photosearch", "tidy", "island", "standby", "sounds", "focus", "eyebreaks", "screentime", "persiancal", "screentools", "windowtools", "awake", "sets", "snippets",
+                                 "screenkeys", "recorder", "studio", "aireply", "aistudio", "plans", "aiplans", "aiguide", "aipractice", "shelf", "gestures", "softwindows", "scrolllevels", "findpointer", "livewall", "wplans", "wcountdown", "wprices", "wmusic", "wphoto", "locked", "guest", "asklock", "aikeys", "readaloud", "aitranslate", "aierror", "aifolder", "recall", "dns", "lowdata", "netuse", "sensors", "photosearch", "tidy", "island", "standby", "sounds", "focus", "eyebreaks", "screentime", "persiancal", "screentools", "windowtools", "awake", "sets", "snippets",
                                  "phonebattery", "phonepause", "aiphone"})
         for name in names:
             self.assertIn(name, aiw)
@@ -668,14 +668,22 @@ class DesktopTest(unittest.TestCase):
         self.assertIn("'theme'", read("app", "shell", "claude@aiworkspace", "extension.js"))
 
     def test_lock_screen_runs_without_claude(self):
-        """On the lock screen only the look runs: Claude (microphone, shortcuts, D-Bus) is stopped."""
+        """On the lock screen the person's Claude (microphone, shortcuts, D-Bus) is stopped; Ask Claude there knows nothing."""
         ext = read("app", "shell", "claude@aiworkspace", "extension.js")
         with open(os.path.join(EXT, "metadata.json"), encoding="utf-8") as f:
             self.assertEqual(json.load(f)["session-modes"], ["user", "unlock-dialog"])
         self.assertIn("if (locked && this._enabled) this._stop();", ext)
         imports = re.findall(r"from '\./([\w.]+)'", read("app", "shell", "claude@aiworkspace", "lock.js"))
-        self.assertEqual(imports, ["ai.js", "center.js"])
+        self.assertEqual(imports, ["ai.js", "center.js", "lockask.js"])
         self.assertNotRegex(read("app", "shell", "claude@aiworkspace", "lock.js"), r"\bask\(")
+        # what Claude gets there: the question, the time, the weather, what was asked just before. And nothing is sent by itself later
+        card = read("app", "shell", "claude@aiworkspace", "lockask.js")
+        self.assertEqual(re.findall(r"\bask\('(\w+)', \{(\w+), before: this\._before, now: [^\n]*\n\s+weather: ", card), [("locked", "question")])
+        self.assertEqual(len(re.findall(r"\bask\(", card)), 1)
+        after = ext[ext.index("_askAfterUnlock() {"):]
+        after = after[:after.index("    _start() {")]
+        self.assertIn("this._entry.set_text(text)", after)
+        self.assertNotRegex(after, r"_submit|_send|_ask\(")
 
     def test_quick_preview(self):
         """Space in Files: the user's D-Bus service starts `aiw preview-service`; undo removes it."""

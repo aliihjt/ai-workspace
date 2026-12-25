@@ -588,5 +588,35 @@ sleep 2
 [ "$(grep -c 'Gjs-CRITICAL' "$shots/gnome-shell.log")" = "$criticals" ] ||
     fail "GNOME Shell warned about destroyed objects: $(grep -A3 'Gjs-CRITICAL' "$shots/gnome-shell.log" | tail -4)"
 
+# 17) the lock screen, really locked: our look, Ask Claude, and a question that waits (not sent) until it is unlocked
+# (a test computer without a log-in service says so when the password page asks for it)
+lock_warnings() { grep 'CRITICAL' "$shots/gnome-shell.log" | grep -v 'reauthentication channel'; }
+criticals=$(lock_warnings | wc -l)
+ev 'import("resource:///org/gnome/shell/ui/screenShield.js").then(m => (globalThis.shield = Main.screenShield ?? new m.ScreenShield())); "ok"' >/dev/null
+sleep 1
+ev 'shield.lock(false); "ok"' >/dev/null
+sleep 1.5
+ev 'shield._longLightbox.lightOff(); shield._shortLightbox.lightOff(); "ok"' >/dev/null
+sleep 1
+[[ $(ev "[$ext._enabled, !!$ext._lock?._ask, shield._dialog.has_style_class_name('aiw-lock')].join()") == *false,true,true* ]] ||
+    fail 'the lock screen does not have our look, or Claude did not stop'
+shot 40-lock-screen.png
+ev "$ext._lock._ask._voice = false; $ext._lock._ask.open(); 'ok'" >/dev/null
+sleep 0.8
+shot 41-lock-ask.png
+ev "$ext._lock._ask._last = 'open my files'; $ext._lock._ask._after.emit('clicked', 1); 'ok'" >/dev/null
+sleep 1.2
+[[ $(ev "[!!$ext._lock._ask._card, shield._dialog._activePage === shield._dialog._promptBox].join()") == *false,true* ]] || fail 'the password page did not open'
+shot 42-lock-password.png
+# GNOME does this while locked, when another extension is not for the lock screen
+ev "$ext.disable(); $ext.enable(); 'ok'" >/dev/null
+[[ $(ev 'shield._dialog._clock.get_children().filter(a => a.has_style_class_name?.("aiw-lock-sign")).length') == *"'1'"* ]] || fail 'the lock screen has its parts twice'
+ev 'shield.deactivate(false); "ok"' >/dev/null
+sleep 3
+[[ $(ev "[$ext._enabled, !!$ext._lock, $ext._entry.get_text(), $ext._state].join()") == *"true,false,open my files,idle"* ]] ||
+    fail "after unlocking: $(ev "[$ext._enabled, !!$ext._lock, $ext._entry.get_text(), $ext._state].join()")"
+[ "$(lock_warnings | wc -l)" = "$criticals" ] ||
+    fail "GNOME Shell warned on the lock screen: $(lock_warnings | tail -4)"
+
 grep -E 'JS ERROR|claude@aiworkspace' "$shots/gnome-shell.log" | grep -v 'has been moved' | head -20
 exit $failed

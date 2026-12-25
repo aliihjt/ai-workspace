@@ -1,7 +1,8 @@
 // The lock screen: the wallpaper clear instead of blurred (GNOME's blur flickers on some graphics drivers), a big
 // clock, both dates, the weather and the battery. Unlocking itself is GNOME's own and is not touched.
-// Claude does not run while the screen is locked: extension.js stops it and shows only this. The line under the
-// weather was written by Claude earlier (extension.js _writeLockLine); here it is only read from its file.
+// The password page keeps GNOME's own parts, too: they only get our look, from the style sheet (.aiw-lock), and the time above them.
+// The person's Claude does not run while the screen is locked: extension.js stops it. The line under the weather was
+// written earlier (extension.js _writeLockLine); "Ask Claude" is lockask.js, which knows nothing of the person.
 
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
@@ -12,11 +13,19 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {lockLine} from './ai.js';
 import {Battery, lastWeather, persianDate} from './center.js';
+import {LockAsk} from './lockask.js';
 
 const SIGN = GLib.build_filenamev([GLib.get_user_data_dir(), 'aiworkspace', 'app', 'assets', '4lii-symbolic.svg']);
 
+// the unlock dialog GNOME shows now
+export function unlockDialog() {
+    if (Main.screenShield?._dialog) return Main.screenShield._dialog;
+    const find = a => (a._clock && a._backgroundGroup ? a : a.get_children().reduce((found, c) => found ?? find(c), null));
+    return find(Main.layoutManager.screenShieldGroup);
+}
+
 export class LockLook {
-    constructor(dialog = Main.screenShield?._dialog) {
+    constructor(ext, dialog = unlockDialog()) {
         const clock = dialog?._clock;
         if (!clock) return;
         this._dialog = dialog;
@@ -44,7 +53,22 @@ export class LockLook {
         clock.insert_child_above(this._line, this._info);
         this._tickId = clock._wallClock.connect('notify::clock', () => this._sync());
         this._battery = new Battery(() => this._sync());
+        dialog._stack.translation_y = -Math.round((Main.layoutManager.primaryMonitor?.height ?? 0) * 0.11);  // higher, as on a phone
+        this._mine = [this._persian, this._info, this._sign, this._line];
+
+        // the password page: the time stays in sight
+        const prompt = dialog._promptBox;
+        if (prompt) {
+            this._small = new St.BoxLayout({vertical: true, style_class: 'aiw-lock-small', x_align: Clutter.ActorAlign.CENTER});
+            this._smallTime = new St.Label({style_class: 'aiw-lock-small-time', x_align: Clutter.ActorAlign.CENTER});
+            this._smallDate = new St.Label({style_class: 'aiw-lock-small-date', x_align: Clutter.ActorAlign.CENTER});
+            this._small.add_child(this._smallTime);
+            this._small.add_child(this._smallDate);
+            prompt.insert_child_at_index(this._small, 0);
+            this._mine.push(this._small);
+        }
         this._sync();
+        if (ext?.canAskLocked()) this._ask = new LockAsk(ext, dialog);
     }
 
     _pill() {
@@ -71,6 +95,10 @@ export class LockLook {
     _sync() {
         if (!this._dialog) return;
         this._persian.text = persianDate();
+        if (this._small) {
+            this._smallTime.text = this._clock._time.text;
+            this._smallDate.text = this._date.text;
+        }
         const w = lastWeather();
         this._weather.visible = !!w;
         if (w) {
@@ -88,14 +116,21 @@ export class LockLook {
     }
 
     _forget() {
+        this._ask?.destroy();
+        this._ask = null;
         this._battery?.destroy();
         this._battery = null;
         this._dialog = null;
         this._clock = null;
     }
 
-    destroy() {  // the lock screen itself goes away after unlocking, with everything in it
+    // Also while the screen stays locked: GNOME switches all extensions off and on when another one is not for the lock screen
+    destroy() {
         if (!this._dialog) return;
+        for (const actor of this._mine) actor.destroy();
+        this._dialog.remove_style_class_name('aiw-lock');
+        delete this._dialog._updateBackgroundEffects;
+        this._dialog._stack.translation_y = 0;
         this._dialog.disconnect(this._dialogId);
         this._clock._wallClock.disconnect(this._tickId);
         this._forget();

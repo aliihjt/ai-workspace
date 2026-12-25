@@ -371,7 +371,7 @@ json.dump(modes, open(sys.argv[1], "w"), ensure_ascii=False)' "$DATA/modes.json"
         key="${1:-}"
         value="${2:-}"
         usage="Usage: aiw set KEY VALUE   (the same settings as the 4lii's Taste window)
-  enabled|recorder|studio|aireply|aistudio|plans|aiplans|aiguide|aipractice|shelf|gestures|softwindows|scrolllevels|findpointer|livewall|wplans|wcountdown|wprices|wmusic|wphoto|locked|guest|hold|wake|autolisten|speak|screen|glow|selection|memory|bridge|aiindicator|files|history|search|rainbowmenus|rainbowwork|rainbowapps|appicons|macbar|smartmenu|maclook|macdock|maccc|clipboard|dictation|live|notifications|center|snap|switcher|preview|osd|lock|shots|appvolume|sysmon|modes|autodark|widgets|langpill|emoji|restore|floating|splash|corners|stage|captions|filetools|suggest|gametile|fpsshow|phone|phonenotify|phonecalls|phonemedia|phonesound|screenkeys|aikeys|readaloud|aitranslate|aierror|aifolder|recall|dns|lowdata|netuse|sensors|photosearch|tidy|island|standby|sounds|focus|eyebreaks|screentime|persiancal|screentools|windowtools|awake|sets|snippets|phonecode|phonelock|phonebattery|phonepause|aiphone|aibuttons|aicenter|aiwindows|aipreview|ailock|aiwriting|aishots|aisystem|aimodes|aicontrol|ainote|airestore|aifind|ainames|aicaptions|aigames  on|off
+  enabled|recorder|studio|aireply|aistudio|plans|aiplans|aiguide|aipractice|shelf|gestures|softwindows|scrolllevels|findpointer|livewall|wplans|wcountdown|wprices|wmusic|wphoto|locked|guest|asklock|hold|wake|autolisten|speak|screen|glow|selection|memory|bridge|aiindicator|files|history|search|rainbowmenus|rainbowwork|rainbowapps|appicons|macbar|smartmenu|maclook|macdock|maccc|clipboard|dictation|live|notifications|center|snap|switcher|preview|osd|lock|shots|appvolume|sysmon|modes|autodark|widgets|langpill|emoji|restore|floating|splash|corners|stage|captions|filetools|suggest|gametile|fpsshow|phone|phonenotify|phonecalls|phonemedia|phonesound|screenkeys|aikeys|readaloud|aitranslate|aierror|aifolder|recall|dns|lowdata|netuse|sensors|photosearch|tidy|island|standby|sounds|focus|eyebreaks|screentime|persiancal|screentools|windowtools|awake|sets|snippets|phonecode|phonelock|phonebattery|phonepause|aiphone|aibuttons|aicenter|aiwindows|aipreview|ailock|aiwriting|aishots|aisystem|aimodes|aicontrol|ainote|airestore|aifind|ainames|aicaptions|aigames  on|off
   theme  own|aurora|ocean|sunset|rain|rose|forest|day, or one Claude made (aiw theme list)
   access  smart|ask|full (Claude's freedom)
   holdtime  short|normal|long   voice|hearlang  auto|fa|en   hearing  accurate|fast   answers  short|detailed
@@ -380,7 +380,7 @@ json.dump(modes, open(sys.argv[1], "w"), ensure_ascii=False)' "$DATA/modes.json"
   fpslimit     0|30|40|60|75|90|120|144|165
   wakeword  hey|claude|computer|jarvis   wakesense  easy|normal|strict"
         case "$key" in
-            enabled | recorder | studio | aireply | aistudio | plans | aiplans | aiguide | aipractice | shelf | gestures | softwindows | scrolllevels | findpointer | livewall | wplans | wcountdown | wprices | wmusic | wphoto | locked | guest | hold | wake | autolisten | speak | screen | glow | selection | memory | bridge | aiindicator | files | history | search | rainbowmenus | rainbowwork | rainbowapps | appicons | macbar | smartmenu | maclook | macdock | maccc | clipboard | dictation | live | notifications | center | snap | switcher | preview | osd | lock | shots | appvolume | sysmon | modes | autodark | widgets | langpill | emoji | restore | floating | splash | corners | stage | captions | filetools | suggest | gametile | fpsshow | phone | phonenotify | phonecalls | phonemedia | phonesound | screenkeys | aikeys | readaloud | aitranslate | aierror | aifolder | recall | dns | lowdata | netuse | sensors | photosearch | tidy | island | standby | sounds | focus | eyebreaks | screentime | persiancal | screentools | windowtools | awake | sets | snippets | phonecode | phonelock | phonebattery | phonepause | aiphone | aibuttons | aicenter | aiwindows | aipreview | ailock | aiwriting | aishots | aisystem | aimodes | aicontrol | ainote | airestore | aifind | ainames | aicaptions | aigames)
+            enabled | recorder | studio | aireply | aistudio | plans | aiplans | aiguide | aipractice | shelf | gestures | softwindows | scrolllevels | findpointer | livewall | wplans | wcountdown | wprices | wmusic | wphoto | locked | guest | asklock | hold | wake | autolisten | speak | screen | glow | selection | memory | bridge | aiindicator | files | history | search | rainbowmenus | rainbowwork | rainbowapps | appicons | macbar | smartmenu | maclook | macdock | maccc | clipboard | dictation | live | notifications | center | snap | switcher | preview | osd | lock | shots | appvolume | sysmon | modes | autodark | widgets | langpill | emoji | restore | floating | splash | corners | stage | captions | filetools | suggest | gametile | fpsshow | phone | phonenotify | phonecalls | phonemedia | phonesound | screenkeys | aikeys | readaloud | aitranslate | aierror | aifolder | recall | dns | lowdata | netuse | sensors | photosearch | tidy | island | standby | sounds | focus | eyebreaks | screentime | persiancal | screentools | windowtools | awake | sets | snippets | phonecode | phonelock | phonebattery | phonepause | aiphone | aibuttons | aicenter | aiwindows | aipreview | ailock | aiwriting | aishots | aisystem | aimodes | aicontrol | ainote | airestore | aifind | ainames | aicaptions | aigames)
                 [[ $value =~ ^(on|off)$ ]] ;;
             holdtime) [[ $value =~ ^(short|normal|long)$ ]] ;;
             voice | hearlang) [[ $value =~ ^(auto|fa|en)$ ]] ;;
@@ -474,7 +474,7 @@ PY
                     exit 1
                 fi
                 if [ "$1" = on ]; then
-                    echo 'This puts the sign of 4lii OS on the boot screen and the log-in screen, in the colour of your theme now.'
+                    echo 'This puts the sign of 4lii OS on the boot screen and the log-in screen, with the colour and picture of your theme now.'
                     echo "It needs your password. Undo it any time with:  aiw boot off"
                 else
                     echo 'This puts the boot screen and the log-in screen back as they were. It needs your password.'
@@ -489,7 +489,10 @@ PY
                     colour=$(sed -nE "1s/.*(#[0-9a-f]{6}).*/\1/p" "$DATA/colours/shell.css" 2>/dev/null)
                     rm -rf "${DATA:?}/boot"
                     if gjs -m "$APP/boot/draw.js" "$DATA/boot" "${colour:-#4aa3cf}"; then
-                        sudo bash "$APP/boot/boot.sh" on "$DATA/boot" "$APP/assets/4lii-login.svg"
+                        # the log-in screen gets the picture of your theme, never one of your own
+                        picture="$APP/assets/wallpapers/$(sed -n 's/^theme=//p' "$SETTINGS_FILE" 2>/dev/null | tail -n 1).jpg"
+                        [ -f "$picture" ] || picture="$APP/assets/wallpapers/ocean.jpg"
+                        sudo bash "$APP/boot/boot.sh" on "$DATA/boot" "$APP/assets/4lii-login.svg" "$picture"
                     else
                         echo 'The pictures could not be made. Nothing was changed.'
                         false

@@ -1,7 +1,7 @@
 #!/bin/bash
 # The boot logo and the logo of the log-in screen. The only part of 4lii OS that needs the password, so it never runs by itself:
 # the person starts it (`aiw boot on` or `aiw boot off`, which call it with sudo).
-#   boot.sh on FOLDER LOGO   |   boot.sh off
+#   boot.sh on FOLDER LOGO PICTURE   |   boot.sh off
 # It edits no file of the system: a boot theme of its own is added and chosen with update-alternatives (Zorin's stays), and one more
 # settings file goes next to the log-in screen's own ones. Only the newest kernel's boot files are made again; the older kernel
 # in the boot menu (Advanced options) keeps the ones it has. If anything goes wrong, it puts everything back.
@@ -13,6 +13,7 @@ THEME=/usr/share/plymouth/themes/4lii
 LINK=/usr/share/plymouth/themes/default.plymouth
 STATE=/var/lib/4lii-os
 LOGIN_LOGO=/usr/share/4lii-os/login.svg
+LOGIN_PICTURE=/usr/share/4lii-os/login.jpg
 LOGIN_CONF=/usr/share/gdm/dconf/95-4lii-os
 
 say() { echo "  $*"; }
@@ -68,14 +69,20 @@ boot_on() {  # FOLDER with the pictures of draw.js
     return 1
 }
 
-login_on() {  # LOGO
+login_on() {  # LOGO PICTURE
     local test
     if [ ! -d /usr/share/gdm/dconf ] || ! command -v dconf >/dev/null; then
         say 'Log-in screen: this system uses another one, so it is left as it is.'
         return 1
     fi
     install -D -m 644 "$1" "$LOGIN_LOGO"
-    printf '[org/gnome/login-screen]\nlogo='\''%s'\''\n' "$LOGIN_LOGO" >"$LOGIN_CONF"
+    install -m 644 "$2" "$LOGIN_PICTURE"
+    # the picture is Ubuntu's own setting for its log-in screen; a system without it just doesn't read that part
+    {
+        printf '[org/gnome/login-screen]\nlogo='\''%s'\''\n\n' "$LOGIN_LOGO"
+        printf '[com/ubuntu/login-screen]\nbackground-picture-uri='\''file://%s'\''\n' "$LOGIN_PICTURE"
+        printf 'background-size='\''cover'\''\nbackground-repeat='\''no-repeat'\''\n'
+    } >"$LOGIN_CONF"
     # the log-in screen reads these files at the next start: they must be right now
     test=$(mktemp)
     if dconf compile "$test" /usr/share/gdm/dconf 2>/dev/null; then
@@ -83,7 +90,7 @@ login_on() {  # LOGO
         say 'Log-in screen: on.'
         return 0
     fi
-    rm -f "$test" "$LOGIN_CONF" "$LOGIN_LOGO"
+    rm -f "$test" "$LOGIN_CONF" "$LOGIN_LOGO" "$LOGIN_PICTURE"
     say 'Log-in screen: it did not work, so it is as it was.'
     return 1
 }
@@ -91,17 +98,17 @@ login_on() {  # LOGO
 [ "$(id -u)" = 0 ] || { echo 'Start this with: aiw boot on'; exit 1; }
 case "${1:-}" in
     on)
-        [ $# = 3 ] || { echo 'Usage: boot.sh on FOLDER LOGO'; exit 1; }
+        if [ $# != 4 ] || [ ! -s "$4" ]; then echo 'Usage: boot.sh on FOLDER LOGO PICTURE'; exit 1; fi
         install -d -m 755 "$STATE"
         done_one=1
-        login_on "$3" && done_one=0
+        login_on "$3" "$4" && done_one=0
         boot_on "$2" && done_one=0
         [ $done_one = 0 ] && say 'You see it the next time the PC starts.'
         exit $done_one
         ;;
     off)
         install -d -m 755 "$STATE"
-        rm -f "$LOGIN_CONF" "$LOGIN_LOGO"
+        rm -f "$LOGIN_CONF" "$LOGIN_LOGO" "$LOGIN_PICTURE"
         rmdir /usr/share/4lii-os 2>/dev/null
         if [ -d "$THEME" ]; then
             choose_before
@@ -115,7 +122,7 @@ case "${1:-}" in
         say 'The boot logo and the log-in screen are as they were before 4lii OS.'
         ;;
     *)
-        echo 'Usage: boot.sh on FOLDER LOGO | off'
+        echo 'Usage: boot.sh on FOLDER LOGO PICTURE | off'
         exit 1
         ;;
 esac
