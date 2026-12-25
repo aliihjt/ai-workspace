@@ -353,6 +353,7 @@ export class NotificationCenter {
     _syncWidgets() {
         if (!this._widgets) return;
         this._persian.text = persianDate();
+        this._persian.visible = this._ext.conf.persiancal !== 'on';  // the Persian month says it already
         const w = lastWeather();
         if (w) this._set(this._weatherTile, w.icon, `${Math.round(w.temp)}°  ${w.city}`, `${w.words}  ${Math.round(w.low)}° – ${Math.round(w.high)}°`);
         else this._weatherTile.hide();

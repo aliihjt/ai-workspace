@@ -358,6 +358,8 @@ export class Awake {
         this._sync();
     }
 
+    get on() { return !!awake.on; }
+
     set(minutes) {
         sleepy();
         awake.on = true;

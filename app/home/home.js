@@ -21,6 +21,7 @@ import {OS_NAME, aboutPage} from './about.js';
 import {CloudPage} from './cloud.js';
 import {GamesPage} from './games.js';
 import {PhonePage} from './phone.js';
+import {ScreenTimePage} from './screentime.js';
 import {snippetsGroup} from './snippets.js';
 import {SafetyPage} from './safety.js';
 import {UpdatesPage} from './updates.js';
@@ -53,6 +54,9 @@ const CSS = `
 .aiw-theme { padding: 10px; border-radius: 20px; }
 .aiw-theme picture { border-radius: 12px; }
 .aiw-theme.chosen { box-shadow: inset 0 0 0 3px @accent_bg_color; }
+.aiw-bar { background: alpha(@accent_bg_color, 0.55); border-radius: 7px; }
+.aiw-bar-chosen .aiw-bar { background: @accent_bg_color; }
+.aiw-bar-day { border-radius: 12px; padding: 10px 2px; margin: 4px; }
 .aiw-category { min-width: 34px; min-height: 34px; border-radius: 10px; color: @accent_fg_color; margin: 6px 4px 6px 0; background: @accent_bg_color; }
 .aiw-step { min-width: 26px; min-height: 26px; border-radius: 999px; font-weight: 700; background-color: alpha(currentColor, 0.12); }
 .aiw-code label.title { font-size: 22pt; font-weight: 800; letter-spacing: 3px; }
@@ -989,11 +993,15 @@ class HomeWindow {
     _pcPage() {
         this.pc = new Adw.ViewStack({vexpand: true});
         this._pcTabs = {storage: new StoragePage(run, AIW),
+            screentime: new ScreenTimePage([this.taste.row('screentime', 'Screen time', 'Count how long each app is used'),
+                this.taste.row('eyebreaks', 'Rest for the eyes', 'After each 20 minutes: 20 seconds to look far away')]),
             startup: new StartupPage(this.taste.row('restore', 'Carry on after a restart', 'The apps that were open come back, each window in its place'))};
         for (const [id, title, icon, child] of [['health', 'Health', 'computer-symbolic', this._healthPage()],
             ['storage', 'Storage', 'drive-harddisk-symbolic', this._pcTabs.storage.widget],
+            ['screentime', 'Screen time', 'x-office-calendar-symbolic', this._pcTabs.screentime.widget],
             ['startup', 'Startup apps', 'media-playback-start-symbolic', this._pcTabs.startup.widget]])
             this.pc.add_titled_with_icon(child, id, title, icon);
+        this.taste.sync();  // the switches on these pages
         this.pc.connect('notify::visible-child-name', () => this.stack.visible_child_name === 'health' && this._openPc());
         const page = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL});
         page.append(new Adw.ViewSwitcher({stack: this.pc, policy: Adw.ViewSwitcherPolicy.WIDE, halign: Gtk.Align.CENTER, margin_top: 10}));

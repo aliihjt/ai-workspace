@@ -1,4 +1,5 @@
 2026-12-25
+- Around your work: a live capsule in the top bar (calls, timers, downloads, music), a big clock when you are away, rain, sea or a café in the background, a focus timer, how long you use each app, and the Persian month with holidays in the clock menu
 - Small tools for every day, in the Control Center’s Tools page: copy the words in a picture or video (Persian too, read on this PC), pick a colour, keep a window on top or small in a corner, keep the PC awake, open several apps together in their places, and snippets: a short word becomes a long text
 - More from the iPhone: copy a log-in code with one button, its internet, its screen in a window, its new photos over the cable, a word when its battery is low, and (if you want) this PC locks when you leave with it. All in the Control Center’s new iPhone page
 - A new Control Center, like on a phone: pages, big sliders, music, controls you can move and size, and every switch of 4lii OS in it. Press + in it to change it

@@ -30,6 +30,8 @@ import {Captions} from './captions.js';
 import {HotCorners} from './corners.js';
 import {GameTile} from './gametile.js';
 import {AppSets, Awake, ScreenTools, WindowTools} from './everyday.js';
+import {EyeBreaks, Focus, Island, ScreenTime, Sounds, Standby} from './life.js';
+import {PersianMonth} from './month.js';
 import {Phone} from './phone.js';
 import {Snippets} from './snippets.js';
 import {Suggestions} from './suggest.js';
@@ -1179,6 +1181,13 @@ const PARTS = [
     ['captions', ext => new Captions(ext)],
     ['gametile', ext => new GameTile(ext)],
     ['phone', ext => new Phone(ext)],
+    ['persiancal', () => new PersianMonth()],
+    ['sounds', ext => new Sounds(ext)],
+    ['focus', ext => new Focus(ext)],
+    ['eyebreaks', ext => new EyeBreaks(ext)],
+    ['screentime', () => new ScreenTime()],
+    ['standby', ext => new Standby(ext)],
+    ['island', ext => new Island(ext)],
     ['screentools', ext => new ScreenTools(ext)],
     ['windowtools', ext => new WindowTools(ext)],
     ['awake', ext => new Awake(ext)],
@@ -2074,6 +2083,10 @@ export default class ClaudeExtension extends Extension {
             captions: () => this._part_captions?.toggle(),
             stage: () => this.setSetting('stage', this.conf.stage === 'on' ? 'off' : 'on'),
             arrange: () => this._part_snap?.arrange(),
+            standby: () => this._part_standby?.show(),
+            sound: () => this._part_sounds?._tile.emit('clicked', 1),
+            focus: () => this._part_focus?._tile.emit('clicked', 1),
+            screentime: () => this.openHome('health', 'screentime'),
             words: () => this._part_screentools?.words(),
             colour: () => this._part_screentools?.colour(),
             ontop: () => this._part_windowtools?.onTop(),
@@ -2085,7 +2098,8 @@ export default class ClaudeExtension extends Extension {
             phonephotos: () => this._part_phone?.tools.photos(),
             weather: () => this._part_center?.refreshWeather(),
         };
-        if (name.startsWith('set-')) this._part_sets?.open(name.slice(4));
+        if (name.startsWith('sound-')) this._part_sounds?.play(name.slice(6));
+        else if (name.startsWith('set-')) this._part_sets?.open(name.slice(4));
         else if (name.startsWith('mode-')) this._part_modes?.set(name.slice(5));
         else actions[name]?.();
     }
