@@ -9,7 +9,6 @@ import Shell from 'gi://Shell';
 import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
-import * as QuickSettings from 'resource:///org/gnome/shell/ui/quickSettings.js';
 
 import {hint} from './hint.js';
 
@@ -404,40 +403,5 @@ export class AreaPicker {
         this._overlay.destroy();
         this._overlay = null;
         this._done(path);
-    }
-}
-
-// ---- one Control Center: GNOME's own top-right menu (every switch, Wi-Fi and Bluetooth lists, sliders), with
-// rounder Mac-style tiles and one more tile, Ask Claude (its gear opens our Settings). No second menu.
-export class ControlCenter {
-    constructor(ext) {
-        this._ext = ext;
-        this._tiles = [];
-    }
-
-    enable() {
-        const menu = Main.panel.statusArea.quickSettings?.menu;
-        if (!menu || this._menu) return;
-        this._menu = menu;
-        menu.box.add_style_class_name('aiw-cc');
-        for (const [title, words, icon, run] of [
-            ['Ask Claude', 'Opens Claude: talk or type', this._ext.claudeIcon(), () => this._ext.show(this._ext.voiceFirst())],
-        ]) {
-            const tile = new QuickSettings.QuickToggle({title, gicon: icon, toggleMode: false});
-            tile.connect('clicked', () => {
-                menu.close();
-                run();
-            });
-            hint(tile, words);
-            menu.addItem(tile);
-            this._tiles.push(tile);
-        }
-    }
-
-    disable() {
-        this._tiles.forEach(t => t.destroy());
-        this._tiles = [];
-        this._menu?.box.remove_style_class_name('aiw-cc');
-        this._menu = null;
     }
 }

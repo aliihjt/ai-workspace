@@ -294,7 +294,7 @@ shot 15-theme-colour.png
 [[ $(ev "imports.gi.St.ThemeContext.get_for_stage(global.stage).get_theme().get_custom_stylesheets().some(f => f.get_path().endsWith('colours/shell.css'))") == *"'true'"* ]] ||
     fail 'the colours of the theme are not loaded'
 # shellcheck disable=SC2016  # JavaScript, not shell
-[[ $(ev "const [, c] = _aiwTile.get_theme_node().lookup_color('background-color', false) ?? []; const t = _aiwTile.get_first_child().get_theme_node().get_background_color();
+[[ $(ev "const own = $ext._cc._tiles.find(t => t.item[0] === 'dark').actor; const [, c] = own.get_theme_node().lookup_color('background-color', false) ?? []; const t = own.get_theme_node().get_background_color();
     const hex = x => x ? '#' + [x.red, x.green, x.blue].map(v => v.toString(16).padStart(2, '0')).join('') : ''; [hex(c), hex(t)].includes($ext._accent)") == *"'true'"* ]] || fail 'a switched-on tile is not in the colour of the theme'
 ev 'Main.panel.statusArea.quickSettings.menu.close(); if (globalThis._aiwTile) _aiwTile.checked = _aiwWas; "ok"' >/dev/null
 sleep 0.8
@@ -423,9 +423,31 @@ sleep 1
 shot 28-control-center.png
 [[ $(ev "Main.panel.statusArea.quickSettings.menu.isOpen") == *"'true'"* ]] || fail 'the Control Center did not open'
 # shellcheck disable=SC2016  # JavaScript, not shell
-tiles='let n = 0; const walk = a => { if (a.mapped && a.title === "Ask Claude") n++;
+tiles='let n = 0; const walk = a => { if (a.mapped && a.style_class?.includes("aiw-cc-ai-entry")) n++;
     a.get_children?.().forEach(walk); }; walk(Main.panel.statusArea.quickSettings.menu.box); `${n}`'
 [[ $(ev "$tiles") == *'"1"'* ]] || fail "Claude is not in the Control Center: $(ev "$tiles")"
+# Claude in it: what he may change is a list without his own rights, a change is done and undone
+[[ $(ev "$ext._cc.controls.forClaude([]).some(c => /access|set:(screen|memory|bridge|selection)/.test(c.id))") == *"'false'"* ]] || fail 'Claude may change his own rights from the Control Center'
+ev "globalThis._aiwList = $ext._cc.controls.forClaude([]); $ext._cc._do({say: 'Done', changes: [{id: 'dnd', value: 'on'}]}, _aiwList, $ext._cc._pages[0]); 'ok'" >/dev/null
+sleep 0.5
+[[ $(ev "$ext._cc.controls.get('dnd').get().on && $ext._cc.said.back.length === 1") == *"'true'"* ]] || fail 'Claude did not change a control'
+ev "$ext._cc.undo(); 'ok'" >/dev/null
+[[ $(ev "$ext._cc.controls.get('dnd').get().on") == *"'false'"* ]] || fail 'what Claude changed did not go back'
+# its pages, the list of all switches, changing it, and a menu of GNOME's inside it that goes back where it was
+for page in 1 2 3 4; do
+    ev "$ext._cc.at = $page; $ext._cc._show(); 'ok'" >/dev/null
+    sleep 0.6
+    shot "28-control-center-$page.png"
+done
+[[ $(ev "$ext._cc._rows.length > 60") == *"'true'"* ]] || fail 'the switches are not all in the Control Center'
+ev "$ext._cc.at = 0; $ext._cc._edit(true); 'ok'" >/dev/null
+sleep 0.6
+shot 28-control-center-edit.png
+ev "$ext._cc._edit(false); $ext._cc.openMenu($ext._part_modes._tile.menu, 'Mode'); 'ok'" >/dev/null
+sleep 0.6
+[[ $(ev "$ext._part_modes._tile.menu.box.mapped") == *"'true'"* ]] || fail 'the menu of a tile did not open in the Control Center'
+ev "$ext._part_modes._tile.menu.close(false); 'ok'" >/dev/null
+[[ $(ev "$ext._part_modes._tile.menu.actor.get_parent() === Main.panel.statusArea.quickSettings.menu._overlay") == *"'true'"* ]] || fail 'the menu of a tile did not go back'
 claude Set maccc off
 sleep 0.3
 [[ $(ev "$ext._cc === null") == *"'true'"* ]] || fail 'the Control Center did not go back to normal'

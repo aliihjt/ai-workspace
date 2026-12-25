@@ -241,6 +241,19 @@ class QuickTest(unittest.TestCase):
         self.assertEqual(got, {"ok": True, "places": [{"id": 1, "zone": [0.5, 0.0, 0.5, 1]}], "hide": [2]})
         self.assertFalse(self.ask("arrange", {"windows": []}, {})[0]["ok"])
 
+    def test_control_center_changes_are_checked(self):
+        controls = [{"id": "volume", "title": "Volume", "kind": "level", "now": 60}, {"id": "brightness", "title": "Brightness", "kind": "level", "now": 60},
+                    {"id": "dnd", "title": "Do Not Disturb", "now": "off", "here": True}, {"id": "dark", "title": "Dark", "now": "on"},
+                    {"id": "mode", "title": "Mode", "options": ["off", "work"], "now": "off"}, {"id": "note", "title": "Note", "kind": "open"}]
+        def ask(changes, chat=False):
+            return self.ask("controls", {"wish": "calm", "controls": controls},
+                            {"structured_output": {"changes": [{"id": i, "value": v} for i, v in changes], "say": "Done.", "chat": chat}})[0]
+        got = ask([("volume", "30%"), ("brightness", "0"), ("dnd", "on"), ("dnd", "off"), ("dark", "on"), ("mode", "party"), ("rm", "on"), ("note", "open")])
+        self.assertEqual({c["id"]: c["value"] for c in got["changes"]}, {"volume": 30, "brightness": 5, "dnd": "on", "note": "open"})
+        self.assertEqual(ask([("dark", "add"), ("dnd", "add")])["changes"], [{"id": "dark", "value": "add"}])
+        self.assertFalse(ask([("nothing", "on")])["ok"])
+        self.assertTrue(ask([], chat=True)["chat"])
+
     def test_theme_colours_are_checked(self):
         spec = {"name": " Tea ", "about": "x", "scheme": "light", "accent": "Green", "colors": ["#AABBCC", "red", "#112233"],
                 "top": "#ffffff", "bottom": "#eeeeee", "lights": [], "waves": [], "extra": "none"}
@@ -451,10 +464,14 @@ class DesktopTest(unittest.TestCase):
                                  "corners", "cornertl", "cornertr", "cornerbl", "cornerbr", "stage", "captions", "filetools", "suggest", "gametile", "fpsshow",
                          "fpslimit",
                                  "aibuttons", "aicenter", "aiwindows", "aipreview", "ailock",
-                                 "aiwriting", "aishots", "aisystem", "aimodes", "ainote", "airestore", "aifind", "ainames", "aicaptions", "aigames",
+                                 "aiwriting", "aishots", "aisystem", "aimodes", "aicontrol", "ainote", "airestore", "aifind", "ainames", "aicaptions", "aigames",
                                  "phone", "phonenotify", "phonecalls", "phonemedia", "phonesound", "aiphone"})
         for name in names:
             self.assertIn(name, aiw)
+        # each on/off setting has its own sign and short name in the Control Center
+        faces = read("app", "shell", "claude@aiworkspace", "controlcenter.js")
+        faces = set(re.findall(r"(\w+): \['", faces[faces.index("const FACES"):faces.index("const settingsOf")]))
+        self.assertFalse(faces - names)
         # every setting has a row in the window (the Claude switch is the header)
         pages = js[js.index("export const PAGES"):js.index("const PRESET_KEYS")]
         self.assertEqual(set(re.findall(r"\['(\w+)', '", pages)) | {"enabled"}, names)
@@ -633,7 +650,7 @@ class DesktopTest(unittest.TestCase):
         # GNOME leaves a tile's menu behind when only the tile is destroyed: every off/on would leave one more
         self.assertEqual(len(re.findall(r"_tile\??\.menu\.destroy\(\)", read("app", "shell", "claude@aiworkspace", "controls.js"))), 2)
         # one Control Center: GNOME's own
-        self.assertIn("menu.addItem(tile)", read("app", "shell", "claude@aiworkspace", "extras.js"))
+        self.assertIn("this.add('claude'", read("app", "shell", "claude@aiworkspace", "controlcenter.js"))
 
     def test_themes(self):
         """Every theme has its wallpaper, the same names everywhere, and `aiw undo` puts the old look back."""
@@ -685,7 +702,7 @@ class DesktopTest(unittest.TestCase):
             self.assertNotRegex(read(ext, name), r"from './ai\.js'", name)
         for name, key in (("controls.js", "key: 'aisystem'"), ("controls.js", "key: 'aimodes'"), ("typing.js", "canAI('aiwriting')"),
                           ("floating.js", "canAI('aiwriting')"), ("shots.js", "canAI('aishots')"), ("widgets.js", "canAI('ainote')"),
-                          ("session.js", "canAI('airestore')"), ("askline.js", "canAI(this._key)")):
+                          ("session.js", "canAI('airestore')"), ("controlcenter.js", "canAI('aicontrol')"), ("askline.js", "canAI(this._key)")):
             self.assertIn(key, read(ext, name), name)
         for name, key in ((("shots", "editor.js"), "aishots"), (("home", "pc.js"), "aisystem"), (("home", "home.js"), "aimodes")):
             self.assertRegex(read("app", *name), rf"conf\.enabled (=|!)== 'on' (&&|\|\|) conf\.{key} (=|!)== 'on'")

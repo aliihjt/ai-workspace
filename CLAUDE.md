@@ -74,7 +74,7 @@
   questions + help line in the panel. Hints (owner's wish): never a shortcut to
   learn or a pop-up tip, but a button that does it, always there (claudeTools(): in the dock, `aibuttons`, and the smart
   menu), with a short hint while the pointer is on it (hint.js in the shell, tooltip_text in the apps).
-  extras.js (owner's wish): ControlCenter (adds Ask Claude + AI Home tiles and rounder style to GNOME's own quickSettings.menu; maccc), ClipboardHistory (Windows+V, memory only; frees <Super>v from
+  extras.js (owner's wish): ClipboardHistory (Windows+V, memory only; frees <Super>v from
   toggle-message-tray, flag $DATA/super-v-was-notifications), AreaPicker (Windows+Shift+S › ~/AI/.screen/area.png ›
   assistant 'area' context). Shortcuts live in the extension's schema (schemas/, compiled by install_extension).
   tools/desktop-test.sh tests it on a headless GNOME Shell and takes screenshots.
@@ -165,6 +165,14 @@
   `aiw mode make|list|remove`, $DATA/modes.json written by quick.py, read by modes.js madeModes); `ainote` = widgets.js;
   `airestore` = window titles in $DATA/session.json (0600), copied to session-before.json at log-in, given by assistant.py
   before_context() to "where was I?". Tests with a fake pointer: never send it to a hidden actor (NaN crashes mutter).
+- The Control Center (owner's wish, 2026-12-25: "like iOS 27, with all toggles and settings of all features"): controlcenter.js (`maccc`, works with
+  Claude off) lays GNOME's own quick settings menu out like a phone's. GNOME's tiles stay in the menu's `_grid`, hidden; Controls.add(id, spec) makes a
+  control from a tile (tile:), a slider or our own code (get / press / more); sizes s m l v w; pages in START, the person's layout in
+  $DATA/control-center.json (a control new in START joins its page by itself). Every on/off row of taste.js is a control `set:KEY` by itself (sign and short
+  name in FACES), and the last page lists all rows. Menus of tiles open as a page (openMenu, given back by _backFromMenu). A new feature with a
+  tile or an action gets a Controls entry and a place in START. Claude in it (owner's wish; `aicontrol`): ClaudeBar, typed or said (assistant "dictate",
+  its words caught by heard()) › quick.py controls (the list from forClaude: names and states only; never Privacy or Claude's freedom) › done at once,
+  with Undo; what is not about the panel goes to Claude's panel.
 - 4lii's Taste (owner's wish: redesigned): a front page (search, Claude switch, mode cards, categories) and a page per
   category (PAGES in taste.js: claude, voice, privacy, desktop, look); each setting is in exactly one category.
 - One colour (owner's wish, 2026-12-24: "forget the AI colour, match everything with the theme"): no rainbow, no moving colours,
