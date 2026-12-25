@@ -34,8 +34,11 @@ try:
         modprobe -a bluetooth rfcomm hci_vhci || exit 1; systemctl start bluetooth; loginctl enable-linger sara; sleep 4""", 900)
     print(said, flush=True)
     if not code:
-        code, said = vm.ssh("mkdir -p ~/.config/wireplumber/bluetooth.lua.d; echo 'bluez_monitor.properties["with-logind"] = false' > ~/.config/wireplumber/bluetooth.lua.d/60-no-screen.lua  # nobody sits at this PC
-        systemctl --user start pipewire pipewire-pulse wireplumber; cd /opt; (sudo btmon -T > /tmp/btmon.log 2>&1 &); timeout 420 python3 tools/phone-test.py /opt/v/bin/python 2>&1", 460, "sara")
+        # nobody sits at this PC: the sound system would leave Bluetooth alone
+        code, said = vm.ssh("""mkdir -p ~/.config/wireplumber/bluetooth.lua.d
+            echo 'bluez_monitor.properties["with-logind"] = false' > ~/.config/wireplumber/bluetooth.lua.d/60-no-screen.lua
+            systemctl --user start pipewire pipewire-pulse wireplumber; cd /opt; (sudo btmon -T > /tmp/btmon.log 2>&1 &)
+            timeout 420 python3 tools/phone-test.py /opt/v/bin/python 2>&1""", 460, "sara")
         print(said, flush=True)
         if code:
             print(vm.ssh("""n=$(grep -n 'Create Connection (0x01|0x0005)' /tmp/btmon.log | head -1 | cut -d: -f1); [ -n "$n" ] || n=$(($(wc -l </tmp/btmon.log) - 400))
