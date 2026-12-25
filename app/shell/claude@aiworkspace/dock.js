@@ -23,7 +23,7 @@ const GAP = 8;            // between the dock and the screen edge
 const OURS = 'aiworkspace-home.desktop', THEIRS = 'org.gnome.Settings.desktop';
 const theirs = app => (app.get_id() === OURS ? Shell.AppSystem.get_default().lookup_app(THEIRS) : null);
 // you in a circle, for a recording (recorder.js): not an app to switch to
-const hidden = app => app.get_windows().length > 0 && app.get_windows().every(w => /aiworkspace\.Camera/.test(w.get_wm_class() ?? ''));
+const hidden = app => app.get_windows().length > 0 && app.get_windows().every(w => /aiworkspace\.(Camera|Shelf)/.test(w.get_wm_class() ?? ''));
 const windowsOf = app => [...app.get_windows(), ...theirs(app)?.get_windows() ?? []];
 
 export class MacDock {
@@ -203,6 +203,11 @@ export class MacDock {
             run();
         });
         return item;
+    }
+
+    // the icon a window belongs to, for its animation
+    iconOf(win) {
+        return this._items.find(i => i.app && windowsOf(i.app).includes(win))?.button ?? null;
     }
 
     _appItem(app, pinned) {

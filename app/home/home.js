@@ -731,6 +731,7 @@ class HomeWindow {
             ['Your week', 'What got done, screen time, what comes next', 'document-open-recent-symbolic', action('week')],
             ['Show me how', 'Claude points at the button to press, step by step', 'find-location-symbolic', action('guide', true)],
             ['English practice', 'Speak with Claude and be corrected gently', 'audio-input-microphone-symbolic', action('practice', true)],
+            ['Shelf', 'Files wait here while you go somewhere else', 'folder-download-symbolic', action('shelf', true)],
             ['Read aloud', 'The text you selected, in a voice of this PC; again to stop', 'audio-speakers-symbolic', action('readaloud')],
             ['Pick a colour', 'Click anywhere on the screen', 'color-select-symbolic', action('colour', true)],
             ['Clipboard history', 'The last things you copied; pick one to paste it', 'edit-paste-symbolic',

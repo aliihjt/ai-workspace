@@ -210,6 +210,10 @@
   first use; subtitles by the offline Whisper) under studio.js (`studio`, `aiw studio FILES`, results in a folder "Ready"; `aistudio`); recorder.js (`recorder`: GNOME's Screencast
   D-Bus for the picture, parecord for the sounds, media.py join; camera.js = you in a circle, no icon in the dock); reply.js (`aireply`: "Reply" at a selected text, three ways from
   ~/AI/shop.md, written in Settings › Tools; "Put the answer here" when the cursor is in a text field; never sent by itself).
+- Desktop feel (same list): feel.js = `gestures` (starts from GNOME's own window menu call, so only on title bars; strokes.js reads the line, tested in Node; the right button is
+  BUTTON2 or BUTTON3 in the pointer's mask), `scrolllevels`, `findpointer`, `livewall` (off by default; moves only on a bare desktop, not on battery), `softwindows`; shelf.js (sees
+  file drags by the DND selection, reads the list during the drag) + app/files/shelf.js (GTK window with real drags, $DATA/shelf.json); deskcards.js = the widgets `wplans`, `wcountdown`,
+  `wprices` (app/system/prices.py, tgju.org, toman; `aiw prices`), `wmusic`, `wphoto`.
 - 4lii's Taste (owner's wish: redesigned): a front page (search, Claude switch, mode cards, categories) and a page per
   category (PAGES in taste.js: claude, voice, privacy, desktop, look); each setting is in exactly one category.
 - One colour (owner's wish, 2026-12-24: "forget the AI colour, match everything with the theme"): no rainbow, no moving colours,

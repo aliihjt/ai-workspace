@@ -47,6 +47,8 @@ import {Recorder} from './recorder.js';
 import {Replies} from './reply.js';
 import {Plans} from './plans.js';
 import {Guide} from './guide.js';
+import {Shelf} from './shelf.js';
+import {Gestures, SoftWindows, ScrollLevels, FindPointer, LiveWallpaper} from './feel.js';
 import {Shots} from './shots.js';
 import {FloatingButtons} from './floating.js';
 import {EmojiPicker, LanguagePill} from './typing.js';
@@ -1210,6 +1212,12 @@ const PARTS = [
     ['aireply', ext => new Replies(ext)],
     ['plans', ext => new Plans(ext)],
     ['aiguide', ext => new Guide(ext)],
+    ['shelf', ext => new Shelf(ext)],
+    ['gestures', ext => new Gestures(ext)],
+    ['softwindows', ext => new SoftWindows(ext)],
+    ['scrolllevels', ext => new ScrollLevels(ext)],
+    ['findpointer', ext => new FindPointer(ext)],
+    ['livewall', ext => new LiveWallpaper(ext)],
     ['readaloud', ext => new ReadAloud(ext)],
     ['aierror', ext => new ExplainErrors(ext)],
     ['aitranslate', ext => new TranslateScreen(ext)],
@@ -1442,12 +1450,20 @@ export default class ClaudeExtension extends Extension {
     }
 
     // D-Bus, `aiw level volume 40|+10|-10|mute|unmute`, `aiw level brightness 60`: with the same pop-up as the keys
+    // by hand (scrolling on the top bar): the same, without Claude's sign
+    level(kind, step) {
+        this._byHand = true;
+        this.LevelAsync([kind, `${step > 0 ? '+' : ''}${step}`], {return_value: () => {}});
+    }
+
     LevelAsync([kind, value], invocation) {
+        const byHand = this._byHand;
+        this._byHand = false;
         const say = text => invocation.return_value(new GLib.Variant('(s)', [text]));
         const change = now => Math.max(0, Math.min(100, Math.round(/^[+-]/.test(value) ? now + Number(value) : Number(value))));
         const show = (icon, level) => {
             const osd = this._part_osd;
-            if (osd) osd.byClaude = true;
+            if (osd) osd.byClaude = !byHand;
             Main.osdWindowManager.show(-1, Gio.Icon.new_for_string(icon), null, level / 100, 1);
             if (osd) osd.byClaude = false;
         };
@@ -2145,6 +2161,7 @@ export default class ClaudeExtension extends Extension {
             week: () => this.openHome('plans', 'week'),
             guide: () => this._part_aiguide?.toggle(),
             practice: () => this.practice(),
+            shelf: () => this._part_shelf?.toggle(),
             awake: () => this._part_awake?._tile.emit('clicked', 1),
             phonescreen: () => this._part_phone?.tools.screen(),
             phonephotos: () => this._part_phone?.tools.photos(),
@@ -2532,6 +2549,7 @@ export default class ClaudeExtension extends Extension {
         }
         if (PARTS.some(([part]) => part === key)) this._syncPart(key);
         if (/^corner../.test(key)) this._part_corners?.sync();
+        if (/^w(plans|countdown|prices|music|photo)$/.test(key)) this._part_widgets?.syncCards();
         if (['enabled', 'notifications'].includes(key) || key.startsWith('ai')) this._syncAI();
         if (key === 'preview') this._syncPreview();
         if (key === 'macdock') this._syncDock();

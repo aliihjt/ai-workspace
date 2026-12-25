@@ -1,4 +1,6 @@
 2026-12-25
+- The desktop feels alive: a shelf at the right edge for files you drag, lines you draw with the right button on a title bar (hold still to see them), scrolling on the top bar for the sound, a shaken mouse shows where it is, and windows that open softly
+- New widgets on the desktop: today’s plans, days until Nowruz or your own day, dollar, gold and coin in toman, music and your photos. And a wallpaper that moves slowly, if you turn it on
 - Plans: a calendar and tasks under the month in the clock menu. Write “Dentist tomorrow 16:30” and it reminds you; select any text and click To-do; and see how your week went in Settings › Plans
 - Show me how: say what you want to do, and Claude puts a frame around the button to press, one step at a time. And English practice: talk with Claude, and he corrects you gently
 - One Settings app: Wi-Fi networks, Bluetooth devices, sound, screens, languages, printers and notifications are now inside Settings, and the second settings app is gone
@@ -9,5 +11,3 @@
 - Claude explains the screen: draw a box to translate it, “What does it mean?” on error messages, a button that reads selected text aloud, questions to a whole folder of PDFs with the file and page of each answer, and (only if you turn it on) a screen memory that finds “that site I saw yesterday” on this PC
 - Files, internet and privacy: find a photo by what is in it, tidy up Downloads, files that are there twice, how much internet you use and what is left of your package, low data, another DNS with one click, and who used the camera and the microphone
 - Around your work: a live capsule in the top bar (calls, timers, downloads, music), a big clock when you are away, rain, sea or a café in the background, a focus timer, how long you use each app, and the Persian month with holidays in the clock menu
-- Small tools for every day, in the Control Center’s Tools page: copy the words in a picture or video (Persian too, read on this PC), pick a colour, keep a window on top or small in a corner, keep the PC awake, open several apps together in their places, and snippets: a short word becomes a long text
-- More from the iPhone: copy a log-in code with one button, its internet, its screen in a window, its new photos over the cable, a word when its battery is low, and (if you want) this PC locks when you leave with it. All in the Control Center’s new iPhone page

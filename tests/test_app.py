@@ -466,7 +466,7 @@ class DesktopTest(unittest.TestCase):
                                  "aibuttons", "aicenter", "aiwindows", "aipreview", "ailock",
                                  "aiwriting", "aishots", "aisystem", "aimodes", "aicontrol", "ainote", "airestore", "aifind", "ainames", "aicaptions", "aigames",
                                  "phone", "phonenotify", "phonecalls", "phonemedia", "phonesound", "phonecode", "phonelock",
-                                 "screenkeys", "recorder", "studio", "aireply", "aistudio", "plans", "aiplans", "aiguide", "aipractice", "aikeys", "readaloud", "aitranslate", "aierror", "aifolder", "recall", "dns", "lowdata", "netuse", "sensors", "photosearch", "tidy", "island", "standby", "sounds", "focus", "eyebreaks", "screentime", "persiancal", "screentools", "windowtools", "awake", "sets", "snippets",
+                                 "screenkeys", "recorder", "studio", "aireply", "aistudio", "plans", "aiplans", "aiguide", "aipractice", "shelf", "gestures", "softwindows", "scrolllevels", "findpointer", "livewall", "wplans", "wcountdown", "wprices", "wmusic", "wphoto", "aikeys", "readaloud", "aitranslate", "aierror", "aifolder", "recall", "dns", "lowdata", "netuse", "sensors", "photosearch", "tidy", "island", "standby", "sounds", "focus", "eyebreaks", "screentime", "persiancal", "screentools", "windowtools", "awake", "sets", "snippets",
                                  "phonebattery", "phonepause", "aiphone"})
         for name in names:
             self.assertIn(name, aiw)
@@ -882,6 +882,17 @@ console.log(JSON.stringify({all: ['Dentist tomorrow 16:30', 'milk', 'Gym every m
         self.assertEqual(out["all"], [["Dentist", "2026-12-26", "16:30", ""], ["milk", "", "", ""], ["Gym", "2026-12-28", "19:00", "week"],
                                       ["ارسال سفارش", "2026-12-26", "", ""], ["جلسه", "2026-12-26", "10:30", ""]])
         self.assertEqual(out["month"], [True, False])  # the first of the Persian month: 1 Dey, then 1 Bahman
+
+    def test_lines_drawn_with_the_mouse(self):
+        code = """import {readStroke, shaken} from './strokes.mjs';
+const line = (...p) => p.flatMap(([x, y], i) => i ? Array.from({length: 10}, (_, k) => [p[i - 1][0] + (x - p[i - 1][0]) * (k + 1) / 10, p[i - 1][1] + (y - p[i - 1][1]) * (k + 1) / 10]) : [[x, y]]);
+console.log(JSON.stringify([line([300, 100], [100, 110]), line([100, 100], [100, 300], [300, 300]), line([100, 100], [100, 300], [105, 120]), [[5, 5], [9, 7]]].map(p => readStroke(p))));"""
+        with tempfile.TemporaryDirectory() as d:
+            shutil.copy(os.path.join(EXT, "strokes.js"), os.path.join(d, "strokes.mjs"))
+            with open(os.path.join(d, "t.mjs"), "w", encoding="utf-8") as f:
+                f.write(code)
+            out = json.loads(subprocess.run(["node", os.path.join(d, "t.mjs")], capture_output=True, text=True, check=True).stdout)
+        self.assertEqual(out, ["left", "down right", "down up", ""])
 
     def test_background_sounds(self):
         sys.path.insert(0, os.path.join(APP, "system"))

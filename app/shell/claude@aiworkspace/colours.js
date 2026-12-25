@@ -75,6 +75,8 @@ ${fill('.quick-toggle:checked', '.quick-toggle-arrow:checked', '.quick-menu-togg
 .slider, .aiw-osd .level, .aiw-osd.aiw-light .level { -barlevel-active-background-color: ${accent}; -barlevel-active-border-color: ${accent}; }
 .quick-toggle:checked .quick-toggle-icon, .quick-toggle:checked .quick-toggle-subtitle { color: #ffffff; }
 .aiw-snap-zone:hover, .aiw-snap-zone:focus, .aiw-snap.aiw-light .aiw-snap-zone:hover, .aiw-snap.aiw-light .aiw-snap-zone:focus { background-color: ${accent}; border-color: ${bright}; }
+.aiw-shelf-zone:hover { background-color: ${accent}; background-gradient-direction: none; color: #ffffff; }
+.aiw-gesture { color: ${bright}; }
 .aiw-guide-ring { background-color: ${rgba(accent, 0.12)}; border-color: ${bright}; }
 .aiw-snap-preview { background-color: ${rgba(accent, 0.26)}; border-color: ${rgba(bright, 0.85)}; }
 .aiw-bar-fill, .aiw-float-part, .aiw-dictation-level, .aiw-dock-dot-focus, .aiw-dock.aiw-light .aiw-dock-dot-focus { background-color: ${bright}; }

@@ -62,6 +62,7 @@ export const FEATURES = [
     ['week', 'plans', 'Your week', 'What got done, screen time, what comes next', 'document-open-recent-symbolic', 'weekly review week summary look back progress plan next week'],
     ['guide', 'aiguide', 'Show me how', 'Claude points at the button to press, step by step', 'find-location-symbolic', 'how do i where is button help step guide show me چطور کجاست راهنما نشون بده'],
     ['practice', 'aipractice', 'English practice', 'Speak with Claude and be corrected gently', 'audio-input-microphone-symbolic', 'language learn english speak practise conversation زبان انگلیسی تمرین مکالمه'],
+    ['shelf', 'shelf', 'Shelf', 'Files wait here while you go somewhere else', 'folder-download-symbolic', 'shelf keep files drag drop hold collect basket قفسه فایل'],
     ['readaloud', 'readaloud', 'Read the selected text aloud', 'Persian and English; again to stop', 'audio-speakers-symbolic', 'read aloud speak text to speech listen article voice out loud'],
     ['askfolder', 'aifolder', 'Ask your documents', 'An answer with the file and page', 'folder-open-symbolic', 'ask folder pdf documents question answer study book lecture contract find in files'],
     ['seen', '', 'What was on the screen before', 'The screen memory', 'document-open-recent-symbolic', 'seen before yesterday that site page history recall rewind remember screen memory saw'],
@@ -133,11 +134,28 @@ const HEAT = {c: 'c', '°c': 'c', celsius: 'c', f: 'f', '°f': 'f', fahrenheit: 
 // ۱۲ and ١٢ are 12 too
 export const latinDigits = text => text.replace(/[۰-۹]/g, d => d.charCodeAt(0) - 0x6f0).replace(/[٠-٩]/g, d => d.charCodeAt(0) - 0x660).replace(/٫/g, '.');
 
+// money, with the last prices the desktop has (prices.py)
+const MONEY = {usd: /^(usd|dollars?|\$|دلار)$/i, eur: /^(eur|euros?|€|یورو)$/i, gbp: /^(gbp|pounds?|£|پوند)$/i, aed: /^(aed|dirhams?|درهم)$/i, try: /^(try|liras?|لیر)$/i, coin: /^(coins?|سکه)$/i, toman: /^(tomans?|تومان|تومن)$/i};
+
+function money(n, from, to) {
+    const kind = w => Object.keys(MONEY).find(k => MONEY[k].test(w)), a = kind(from), b = kind(to);
+    if (!a || !b || a === b) return null;
+    try {
+        const {items, at} = JSON.parse(new TextDecoder().decode(GLib.file_get_contents(GLib.build_filenamev([GLib.get_user_data_dir(), 'aiworkspace', 'prices.json']))[1]));
+        const worth = k => (k === 'toman' ? 1 : items[k].toman), value = n * worth(a) / worth(b);
+        return `${value.toLocaleString('en-US', {maximumFractionDigits: b === 'toman' ? 0 : 2})} ${b === 'toman' ? 'toman' : b === 'coin' ? 'coins' : b.toUpperCase()}  (${new Date(at * 1000).toLocaleDateString('en-GB', {day: 'numeric', month: 'short'})})`;
+    } catch {
+        return null;
+    }
+}
+
 export function convert(text) {
-    const m = /^(-?\d+(?:\.\d+)?)\s*(\S+?)\s+(?:in|to|as|=)\s+(\S+)$/i.exec(latinDigits(text).replace(/,(?=\d{3})/g, '').trim());
+    const m = /^(-?\d+(?:\.\d+)?)\s*(\S+?)\s+(?:in|to|as|=|به)\s+(\S+)$/i.exec(latinDigits(text).replace(/,(?=\d{3})/g, '').trim());
     if (!m) return null;
     const n = Number(m[1]), from = m[2].toLowerCase(), to = m[3].toLowerCase();
     const say = (value, unit) => `${Number(value.toPrecision(7)).toLocaleString('en-US', {maximumFractionDigits: 6})} ${unit}`;
+    const cash = money(n, from, to);
+    if (cash) return cash;
     if (HEAT[from] && HEAT[to]) {
         const c = HEAT[from] === 'c' ? n : HEAT[from] === 'f' ? (n - 32) / 1.8 : n - 273.15;
         const value = HEAT[to] === 'c' ? c : HEAT[to] === 'f' ? c * 1.8 + 32 : c + 273.15;

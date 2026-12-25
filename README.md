@@ -100,6 +100,9 @@ It updates itself every day; Settings › **Updates** shows what is new and can 
 - **Screenshots:** draw, cut or hide a part right away.
 - **Plans:** a calendar and tasks in the clock menu, on the Persian or Gregorian month. Write “Dentist tomorrow 16:30”
   or «جلسه شنبه ساعت ۱۰» and it reminds you; select a text and Claude finds what is to do in it; **Your week** looks back.
+- **Desktop feel:** drag files to the right edge and they wait on a shelf; hold the right button on a title bar and draw a line
+  to go back, close or put away; scroll on the top bar for the sound; shake the mouse to find it; windows that open softly.
+- **Widgets:** clock, weather, notes, timer, today's plans, days until, currency and gold in toman, music, a photo frame.
 - **Show me how:** say what you want to do; Claude puts a frame around the button to press, step by step.
 - **English practice:** a spoken conversation at your level, with gentle corrections.
 - **Screen recorder:** the screen, a part or a window, with your voice, the PC's sound and you in a small circle.
@@ -165,6 +168,8 @@ Open **Settings › 4lii's Taste**. Start with **Simple**, **Balanced** or **Eve
 | Sensitivity | Easy: wakes even when you say it quietly, sometimes by mistake. Strict: only when it’s clear. |
 | Length | Short: a sentence or two. Detailed: with the reasons and steps. |
 | Keep history | The last 30 questions and answers, between log-ins |
+| Show me how | Say what you want to do, and Claude puts a frame around the button to press, step by step. You press it yourself |
+| English practice | Speak English with Claude: he talks at your level and corrects you gently |
 | Plans | Select a text and click “To-do”: Claude finds what is to do and when. In Settings › Plans: planning in your words, and a look back at your week. |
 | Pictures and videos | In “Ready to post or send”: say how you want it, the text of the post, subtitles put right or in Persian. Claude gets one small picture or the words, when you ask. |
 | Replies to customers | Select a message: “Reply” gives three answers from your own prices and rules (Settings › Tools). You choose, and you send. |
@@ -222,11 +227,20 @@ Open **Settings › 4lii's Taste**. Start with **Simple**, **Balanced** or **Eve
 
 | Setting | What it does |
 |---|---|
-| Plans and tasks | Your own calendar in the clock menu: write “Dentist tomorrow 16:30” and it reminds you. All of them, and your week, in Settings › Plans. |
 | Widgets and grouped notifications | Click the clock: weather, battery, the Persian date, and notifications by app |
-| Widgets on the desktop | Behind the windows: the time and both dates, the weather, notes and a timer. Drag the clock to move them; each new note has its own place. |
+| Plans and tasks | Your own calendar in the clock menu: write “Dentist tomorrow 16:30” and it reminds you. All of them, and your week, in Settings › Plans. |
 | Volume and brightness | Small pop-ups above the dock, with the percentage. You can also ask Claude: “volume 40”. |
+| Live capsule | What goes on now, small in the top bar: a call, a timer, a download, music. Click it for its buttons. |
 | Lock screen | A clear wallpaper, a big clock, the weather, the battery and the sign of 4lii OS |
+| Big clock when you are away | After 3 minutes: the time, both dates, the weather and the music, until you touch something or the screen goes dark |
+| Persian calendar | The clock menu shows the Persian month with holidays and occasions; one button shows the other calendar |
+| Widgets on the desktop | Behind the windows: the time and both dates, the weather, notes and a timer. Drag the clock to move them; each new note has its own place. |
+| Widget: today’s plans | What is to do today, on the desktop |
+| Widget: days until | Counts the days to Nowruz, or to a day you choose |
+| Widget: currency and gold | Dollar, euro, gold and the Emami coin in toman, from tgju.org, every 20 minutes |
+| Widget: music | The song that plays, while something plays |
+| Widget: photo frame | Your own pictures, from the Pictures folder, a new one every ten minutes |
+| Live wallpaper | The wallpaper moves as slowly as clouds. It rests behind windows, on the battery, and when nobody is there. |
 | Suggestions | A feature offers itself when it helps, with one small button. At most one in 10 minutes; one you ignore three times stays away. Off and on again brings them all back. |
 | Floating buttons | They come where you need them, in any app: emoji, voice and clipboard while you type, copy and Ask Claude on selected text, places after you move a window. |
 | Emoji picker | The smiley next to the cursor and in the dock: search in English or Persian, click one and it is typed |
@@ -250,35 +264,35 @@ Open **Settings › 4lii's Taste**. Start with **Simple**, **Balanced** or **Eve
 | Say when its battery is low | Once, at 20% |
 | Lock when it goes away | You leave with the iPhone: this PC warns, then locks. It comes back unlocked only with your password. |
 | Window layouts | Move a window and buttons for its place appear; or drag it to the top. When Zorin’s own tiling is on, it does the dragging. |
-| Find photos by what is in them | In the menu’s search: “dog on the beach”. It works without the internet; Settings › Files gets it ready |
+| On top, or small in a corner | Move a window: buttons keep it above the others, or show a live copy in a corner. A browser’s small video stays on top by itself. |
+| Soft windows | Windows open gently, and go into their icon in the dock when you put them away |
+| Draw with the right button | Hold the right button on a window’s title bar and draw a line: back, forward, full size, put away, close. Hold it still to see them all. |
+| Find the pointer | Shake the mouse, and a big pointer shows where it is |
+| Scroll on the top bar | The volume; on the left half, the brightness |
+| Alt+Tab with pictures | See the windows themselves. W closes the chosen one. |
+| Stage Manager | The window you use in the middle, the others as small pictures at the left. Click one to change places. |
+| App sets | Apps that open together, each window in its place. In the Control Center: save what is open, open it again. |
+| Carry on after a restart | The apps that were open come back, each window in its place. Pages and documents depend on the app. |
+| Shelf | Drag files to the right edge of the screen: they wait there until you drag them out somewhere else |
+| Quick preview | Press Space on a file in Files to see it without opening it |
+| More for files | Right-click files › Scripts: rename many at once, or send them to a phone or PC on your Wi-Fi |
 | Tidy Downloads | A line with a button when Downloads is full of files; you choose what moves where |
-| Internet use | How much each day, and a warning before your package is used up |
-| Low data | In the Control Center: updates and cloud files wait, for slow or costly internet |
-| DNS button | In the Control Center: another DNS server with one click, and back |
-| Camera and microphone | Says when an app uses the camera, and keeps a list of who used both, in Settings › Privacy |
-| Live capsule | What goes on now, small in the top bar: a call, a timer, a download, music. Click it for its buttons. |
-| Persian calendar | The clock menu shows the Persian month with holidays and occasions; one button shows the other calendar |
-| Big clock when you are away | After 3 minutes: the time, both dates, the weather and the music, until you touch something or the screen goes dark |
+| Find photos by what is in them | In the menu’s search: “dog on the beach”. It works without the internet; Settings › Files gets it ready |
+| After a screenshot | A small picture in the corner: draw on it, hide a part, cut it, show the file or delete it |
+| Words and colours from the screen | Copy the words in a picture or video (English and Persian, read on this PC), or the colour of any point |
+| Clipboard history | The last 30 things you copied, one click to paste. Forgotten when you lock or log out. |
+| Snippets | A short word becomes a longer text, like “;addr” your address. Make them in Settings › Tools. |
+| Keep awake | In the Control Center: no sleep and no dark screen, for a time or until you turn it off |
 | Focus timer | In the Control Center: work without pop-ups, then a break, and again |
 | Rest for the eyes | After each 20 minutes at the screen: 20 seconds to look far away |
 | Screen time | How long you use each app, in Settings › This PC. Only this PC knows it. |
 | Background sounds | In the Control Center: rain, sea, wind, fire or a café, made on this PC |
-| On top, or small in a corner | Move a window: buttons keep it above the others, or show a live copy in a corner. A browser’s small video stays on top by itself. |
-| App sets | Apps that open together, each window in its place. In the Control Center: save what is open, open it again. |
-| Alt+Tab with pictures | See the windows themselves. W closes the chosen one. |
-| Stage Manager | The window you use in the middle, the others as small pictures at the left. Click one to change places. |
-| More for files | Right-click files › Scripts: rename many at once, or send them to a phone or PC on your Wi-Fi |
-| Quick preview | Press Space on a file in Files to see it without opening it |
-| Carry on after a restart | The apps that were open come back, each window in its place. Pages and documents depend on the app. |
-| After a screenshot | A small picture in the corner: draw on it, hide a part, cut it, show the file or delete it |
-| Words and colours from the screen | Copy the words in a picture or video (English and Persian, read on this PC), or the colour of any point |
-| Snippets | A short word becomes a longer text, like “;addr” your address. Make them in Settings › Tools. |
-| Keep awake | In the Control Center: no sleep and no dark screen, for a time or until you turn it off |
-| Clipboard history | The last 30 things you copied, one click to paste. Forgotten when you lock or log out. |
+| Camera and microphone | Says when an app uses the camera, and keeps a list of who used both, in Settings › Privacy |
+| Internet use | How much each day, and a warning before your package is used up |
+| Low data | In the Control Center: updates and cloud files wait, for slow or costly internet |
+| DNS button | In the Control Center: another DNS server with one click, and back |
 | Ready to post or send | Right-click pictures, videos or PDFs › Scripts: take the background away, sizes for Instagram, your logo, cutting, subtitles, smaller files. All on this PC. |
 | Screen recorder | A bar that records the screen, a part or a window, with your voice, the PC’s sound and you in a circle; then cut it or add subtitles |
-| English practice | Speak English with Claude: he talks at your level and corrects you gently |
-| Show me how | Say what you want to do, and Claude puts a frame around the button to press, step by step. You press it yourself |
 | Hot corners | Rest the pointer in a corner of the screen for a moment. Not in full-screen apps. |
 | Top left | What it does |
 | Top right | What it does |
