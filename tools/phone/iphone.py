@@ -41,8 +41,59 @@ class Air(link.LocalLink):
             asyncio.get_running_loop().call_soon(there.on_link_acl_data, mine.self_address, transport, data)
 
 
+# what a radio with both kinds of Bluetooth can do; Bumble's pretend one says it has only the new kind (LE), and Linux believes it
+F = hci.LmpFeatureMask
+BOTH = (F.ENCRYPTION | F.ROLE_SWITCH | F.SCO_LINK | F.HV3_PACKETS | F.CVSD_SYNCHRONOUS_DATA | F.EXTENDED_SCO_LINK_EV3_PACKETS | F.LE_SUPPORTED_CONTROLLER
+        | F.SIMULTANEOUS_LE_AND_BR_EDR_TO_SAME_DEVICE_CAPABLE_CONTROLLER | F.EXTENDED_INQUIRY_RESPONSE | F.SECURE_SIMPLE_PAIRING_CONTROLLER_SUPPORT | F.EXTENDED_FEATURES)
+# commands of the classic kind it does not know, with a good answer (what follows the status)
+ANSWERS = {"READ_VOICE_SETTING": b"\x60\0", "READ_NUMBER_OF_SUPPORTED_IAC": b"\x01", "READ_CURRENT_IAC_LAP": b"\x01\x33\x8b\x9e", "SET_EVENT_FILTER": b"",
+           "WRITE_CONNECTION_ACCEPT_TIMEOUT": b"", "WRITE_INQUIRY_MODE": b"", "WRITE_DEFAULT_LINK_POLICY_SETTINGS": b"", "WRITE_AUTHENTICATION_ENABLE": b"",
+           "WRITE_PAGE_SCAN_ACTIVITY": b"", "WRITE_PAGE_SCAN_TYPE": b"", "WRITE_CURRENT_IAC_LAP": b"", "WRITE_VOICE_SETTING": b"",
+           "WRITE_SECURE_CONNECTIONS_HOST_SUPPORT": b"", "READ_INQUIRY_RESPONSE_TRANSMIT_POWER_LEVEL": b"\0", "READ_PAGE_SCAN_ACTIVITY": b"\0\x08\x12\0",
+           "READ_PAGE_SCAN_TYPE": b"\0", "READ_STORED_LINK_KEY": bytes(4), "DELETE_STORED_LINK_KEY": bytes(2)}
+
+
 class Radio(Controller):
-    """With the sound of calls, which Bumble's pretend controller leaves out."""
+    """With the classic half and the sound of calls, which Bumble's pretend controller leaves out."""
+
+    def __init__(self, *args, **more):
+        super().__init__(*args, **more)
+        self.lmp_features, self.acl_data_packet_length = BOTH, 1021
+
+    def event(self, code, data):
+        raw = bytes([4, code, len(data)]) + data
+        if self.log:
+            print(f"{time.time() % 1000:.2f} < own event {raw.hex()}", file=self.log, flush=True)
+        if self.host:
+            asyncio.get_running_loop().call_soon(self.host.on_packet, raw)
+
+    def on_hci_command_packet(self, command):
+        name, op = command.name.removeprefix("HCI_").removesuffix("_COMMAND"), struct.pack("<H", command.op_code)
+        handle = command.parameters[:2] if command.parameters else b""
+        if name in ANSWERS:
+            self.event(0x0E, b"\x01" + op + b"\0" + ANSWERS[name])
+        elif name in ("WRITE_LINK_POLICY_SETTINGS", "WRITE_LINK_SUPERVISION_TIMEOUT"):
+            self.event(0x0E, b"\x01" + op + b"\0" + handle)
+        elif name in ("READ_CLOCK_OFFSET", "CHANGE_CONNECTION_PACKET_TYPE", "READ_REMOTE_VERSION_INFORMATION"):
+            self.event(0x0F, b"\0\x01" + op)
+            code, more = {"READ_CLOCK_OFFSET": (0x1C, bytes(2)), "CHANGE_CONNECTION_PACKET_TYPE": (0x1D, command.parameters[2:4])}.get(name, (0x0C, b"\x09\xff\xff\0\0"))
+            self.event(code, b"\0" + handle + more)
+        elif name == "SET_CONNECTION_ENCRYPTION":
+            self.event(0x0F, b"\0\x01" + op)
+            mine = self.find_classic_connection_by_handle(struct.unpack("<H", handle)[0])
+            self.event(0x08, b"\0" + handle + b"\x02")
+            for other in self.link.controllers:
+                theirs = other.classic_connections.get(self.public_address) if other is not self and mine else None
+                if theirs:
+                    other.event(0x08, b"\0" + struct.pack("<H", theirs.handle) + b"\x02")
+        elif name == "AUTHENTICATION_REQUESTED" and (mine := self.find_classic_connection_by_handle(command.connection_handle)):
+            self.event(0x0F, b"\0\x01" + op)      # first the key from before, only without one a new pairing
+            mine.ssp_state.is_initiator = True
+            self.event(0x17, bytes(mine.peer_address))
+        elif name == "ACCEPT_SYNCHRONOUS_CONNECTION_REQUEST":
+            self.on_hci_enhanced_accept_synchronous_connection_request_command(command)
+        else:
+            super().on_hci_command_packet(command)
 
     log = None  # the PC's radio, packet by packet, for when a test fails
 
