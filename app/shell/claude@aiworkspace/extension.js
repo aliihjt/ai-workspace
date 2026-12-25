@@ -29,7 +29,9 @@ import {dropHints, hint} from './hint.js';
 import {Captions} from './captions.js';
 import {HotCorners} from './corners.js';
 import {GameTile} from './gametile.js';
+import {AppSets, Awake, ScreenTools, WindowTools} from './everyday.js';
 import {Phone} from './phone.js';
+import {Snippets} from './snippets.js';
 import {Suggestions} from './suggest.js';
 import {convert, findFeatures, findFiles, findSettings, latinDigits} from './search.js';
 import {SessionRestore} from './session.js';
@@ -1177,6 +1179,11 @@ const PARTS = [
     ['captions', ext => new Captions(ext)],
     ['gametile', ext => new GameTile(ext)],
     ['phone', ext => new Phone(ext)],
+    ['screentools', ext => new ScreenTools(ext)],
+    ['windowtools', ext => new WindowTools(ext)],
+    ['awake', ext => new Awake(ext)],
+    ['sets', ext => new AppSets(ext)],
+    ['snippets', ext => new Snippets(ext)],
     ['suggest', ext => new Suggestions(ext)],
 ];
 const THEME_DIR = GLib.build_filenamev([DATA, 'theme']);
@@ -2067,11 +2074,19 @@ export default class ClaudeExtension extends Extension {
             captions: () => this._part_captions?.toggle(),
             stage: () => this.setSetting('stage', this.conf.stage === 'on' ? 'off' : 'on'),
             arrange: () => this._part_snap?.arrange(),
+            words: () => this._part_screentools?.words(),
+            colour: () => this._part_screentools?.colour(),
+            ontop: () => this._part_windowtools?.onTop(),
+            mini: () => this._part_windowtools?.shrink(),
+            snippets: () => this._part_snippets?.toggle(),
+            saveset: () => this._part_sets?.save(),
+            awake: () => this._part_awake?._tile.emit('clicked', 1),
             phonescreen: () => this._part_phone?.tools.screen(),
             phonephotos: () => this._part_phone?.tools.photos(),
             weather: () => this._part_center?.refreshWeather(),
         };
-        if (name.startsWith('mode-')) this._part_modes?.set(name.slice(5));
+        if (name.startsWith('set-')) this._part_sets?.open(name.slice(4));
+        else if (name.startsWith('mode-')) this._part_modes?.set(name.slice(5));
         else actions[name]?.();
     }
 

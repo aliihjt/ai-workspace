@@ -16,6 +16,9 @@ import socket
 import subprocess
 import sys
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "system"))
+import unpack  # noqa: E402
+
 DATA = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"), "aiworkspace")
 HOME = os.path.join(DATA, "uxplay")
 ROOT = os.path.join(HOME, "root")
@@ -26,39 +29,15 @@ def say(**what):
     print(json.dumps(what, ensure_ascii=False), flush=True)
 
 
-class Failed(Exception):
-    pass
-
-
-def get():
-    """Download and unpack what is not in the system: the packages apt would install."""
-    say(say="Getting UxPlay for the first time, about 20 MB…")
-    plan = subprocess.run(["apt-get", "-s", "--no-install-recommends", "install", *WANTED], capture_output=True, text=True, env=dict(os.environ, LC_ALL="C"), stdin=subprocess.DEVNULL)
-    names = [m for m in re.findall(r"^Inst (\S+)", plan.stdout, re.M) if re.fullmatch(r"[a-z0-9][a-z0-9.+-]*(:[a-z0-9]+)?", m)]
-    if plan.returncode or not any(n.startswith("uxplay") for n in names):
-        raise Failed("This PC’s list of software doesn’t have UxPlay. Update the system once (Settings › Updates) and try again.")
-    debs, new = os.path.join(HOME, "debs"), ROOT + ".new"
-    for folder in (debs, new):
-        shutil.rmtree(folder, ignore_errors=True)
-        os.makedirs(folder)
-    if subprocess.run(["apt-get", "download", *names], cwd=debs, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL).returncode:
-        raise Failed("The download did not work. Is the internet on? Try again in a moment.")
-    for deb in sorted(os.listdir(debs)):
-        if subprocess.run(["dpkg", "-x", os.path.join(debs, deb), new], stdin=subprocess.DEVNULL).returncode:
-            raise Failed("Unpacking did not work.")
-    shutil.rmtree(debs)
-    shutil.rmtree(ROOT, ignore_errors=True)
-    os.replace(new, ROOT)
-
-
 def command():
     """What to run: the system's own UxPlay if there is one, else ours."""
     if shutil.which("uxplay"):
         return ["uxplay"], dict(os.environ)
     program = os.path.join(ROOT, "usr", "bin", "uxplay")
     if not os.path.exists(program):
-        get()
-    libs = next((d.path for d in os.scandir(os.path.join(ROOT, "usr", "lib")) if d.name.endswith("-linux-gnu")), "")
+        say(say="Getting UxPlay for the first time, about 20 MB…")
+        unpack.get(HOME, WANTED)
+    libs = unpack.libraries(HOME)
     system = os.path.join("/usr/lib", os.path.basename(libs), "gstreamer-1.0")
     env = dict(os.environ, LD_LIBRARY_PATH=libs, GST_PLUGIN_SYSTEM_PATH=f"{system}:{libs}/gstreamer-1.0", GST_REGISTRY=os.path.join(HOME, "registry"))
     return [program], env
@@ -73,7 +52,7 @@ def main():
         return 1
     try:
         run, env = command()
-    except (Failed, OSError) as e:
+    except (unpack.Failed, OSError) as e:
         say(end=True, error=str(e))
         return 1
     # a code, or anyone on the Wi-Fi could show something here; a phone that gave it once is known from then on

@@ -21,6 +21,7 @@ import {OS_NAME, aboutPage} from './about.js';
 import {CloudPage} from './cloud.js';
 import {GamesPage} from './games.js';
 import {PhonePage} from './phone.js';
+import {snippetsGroup} from './snippets.js';
 import {SafetyPage} from './safety.js';
 import {UpdatesPage} from './updates.js';
 import {SYSTEM, systemPage, wordsOf} from './system.js';
@@ -694,6 +695,8 @@ class HomeWindow {
                 action('snap', true)],
             ['Ask about part of the screen', 'Draw a box around anything and ask Claude about it', 'zoom-fit-best-symbolic',
                 action('area', true)],
+            ['Copy words from the screen', 'Draw a box around a picture or a video: the words in it are copied, read on this PC', 'format-text-rich-symbolic', action('words', true)],
+            ['Pick a colour', 'Click anywhere on the screen', 'color-select-symbolic', action('colour', true)],
             ['Clipboard history', 'The last things you copied; pick one to paste it', 'edit-paste-symbolic',
                 action('clipboard', true)],
             ['Voice typing', 'Speak, and your words are typed in the window behind this one', 'audio-input-microphone-symbolic',
@@ -738,6 +741,7 @@ class HomeWindow {
         }
         page.add(modes);
         page.add(this._madeModes(action));
+        page.add(snippetsGroup());
         page.add(this._webApps());
         return page;
     }

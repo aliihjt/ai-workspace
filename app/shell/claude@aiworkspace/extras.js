@@ -310,8 +310,9 @@ export function pictureOf(r, done) {
 }
 
 export class AreaPicker {
-    constructor(done) {
+    constructor(done, words = 'Drag around what you want to ask Claude about') {
         this._done = done;  // done(path) with the picture, or done(null)
+        this._words = words;
     }
 
     open() {
@@ -323,7 +324,7 @@ export class AreaPicker {
         this._box = new St.Widget({style_class: 'aiw-area-box', visible: false});
         this._overlay.add_child(this._box);
         this._hint = new St.Label({style_class: 'aiw-area-hint',
-            text: 'Drag around what you want to ask Claude about   ·   Esc to cancel'});
+            text: `${this._words}   ·   Esc to cancel`});
         this._overlay.add_child(this._hint);
         Main.layoutManager.addTopChrome(this._overlay);
         this._shade(0, 0, 0, 0);

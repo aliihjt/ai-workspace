@@ -427,14 +427,14 @@ tiles='let n = 0; const walk = a => { if (a.mapped && a.style_class?.includes("a
     a.get_children?.().forEach(walk); }; walk(Main.panel.statusArea.quickSettings.menu.box); `${n}`'
 [[ $(ev "$tiles") == *'"1"'* ]] || fail "Claude is not in the Control Center: $(ev "$tiles")"
 # Claude in it: what he may change is a list without his own rights, a change is done and undone
-[[ $(ev "$ext._cc.controls.forClaude([]).some(c => /access|set:(screen|memory|bridge|selection)/.test(c.id))") == *"'false'"* ]] || fail 'Claude may change his own rights from the Control Center'
+[[ $(ev "$ext._cc.controls.forClaude([]).some(c => /access|set:(screen|memory|bridge|selection)$/.test(c.id))") == *"'false'"* ]] || fail 'Claude may change his own rights from the Control Center'
 ev "globalThis._aiwList = $ext._cc.controls.forClaude([]); $ext._cc._do({say: 'Done', changes: [{id: 'dnd', value: 'on'}]}, _aiwList, $ext._cc._pages[0]); 'ok'" >/dev/null
 sleep 0.5
 [[ $(ev "$ext._cc.controls.get('dnd').get().on && $ext._cc.said.back.length === 1") == *"'true'"* ]] || fail 'Claude did not change a control'
 ev "$ext._cc.undo(); 'ok'" >/dev/null
 [[ $(ev "$ext._cc.controls.get('dnd').get().on") == *"'false'"* ]] || fail 'what Claude changed did not go back'
 # its pages, the list of all switches, changing it, and a menu of GNOME's inside it that goes back where it was
-for page in 1 2 3 4; do
+for page in 1 2 3 4 5; do
     ev "$ext._cc.at = $page; $ext._cc._show(); 'ok'" >/dev/null
     sleep 0.6
     shot "28-control-center-$page.png"

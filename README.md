@@ -76,6 +76,9 @@ It updates itself every day; Settings › **Updates** shows what is new and can 
   Persian, says whether a game runs on your PC, and which update broke something. He only suggests; you click.
 - **Games:** Steam from Flathub (Windows games run through Proton), frame rate and heat on the game, a frame limit, pause and
   sleep, Remote Play, and the state of the graphics driver, all in Settings › Games.
+- **Small tools for every day:** the words in any picture or video on the screen (English and Persian, read on the PC), the colour of any
+  point, a window that stays on top or plays small in a corner, a PC that stays awake for an hour, apps that open together in their places,
+  and snippets: a short word becomes a longer text. All in the Control Center and next to where you work.
 - **Your iPhone on the PC:** over Bluetooth, without an app on the phone. Its notifications come like the PC's own, what it plays is
   under the clock with its buttons, and you answer, talk, decline and call on the PC. Calls so far, the dial field and Claude
   (“Who called me today?”, a summary of the notifications) are in Settings › Phone. Messages can't be answered from the PC:
@@ -217,12 +220,17 @@ Open **Settings › 4lii's Taste**. Start with **Simple**, **Balanced** or **Eve
 | Say when its battery is low | Once, at 20% |
 | Lock when it goes away | You leave with the iPhone: this PC warns, then locks. It comes back unlocked only with your password. |
 | Window layouts | Move a window and buttons for its place appear; or drag it to the top. When Zorin’s own tiling is on, it does the dragging. |
+| On top, or small in a corner | Move a window: buttons keep it above the others, or show a live copy in a corner. A browser’s small video stays on top by itself. |
+| App sets | Apps that open together, each window in its place. In the Control Center: save what is open, open it again. |
 | Alt+Tab with pictures | See the windows themselves. W closes the chosen one. |
 | Stage Manager | The window you use in the middle, the others as small pictures at the left. Click one to change places. |
 | More for files | Right-click files › Scripts: rename many at once, or send them to a phone or PC on your Wi-Fi |
 | Quick preview | Press Space on a file in Files to see it without opening it |
 | Carry on after a restart | The apps that were open come back, each window in its place. Pages and documents depend on the app. |
 | After a screenshot | A small picture in the corner: draw on it, hide a part, cut it, show the file or delete it |
+| Words and colours from the screen | Copy the words in a picture or video (English and Persian, read on this PC), or the colour of any point |
+| Snippets | A short word becomes a longer text, like “;addr” your address. Make them in Settings › Tools. |
+| Keep awake | In the Control Center: no sleep and no dark screen, for a time or until you turn it off |
 | Clipboard history | The last 30 things you copied, one click to paste. Forgotten when you lock or log out. |
 | Hot corners | Rest the pointer in a corner of the screen for a moment. Not in full-screen apps. |
 | Top left | What it does |

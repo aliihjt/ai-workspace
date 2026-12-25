@@ -169,6 +169,11 @@
   `aiw mode make|list|remove`, $DATA/modes.json written by quick.py, read by modes.js madeModes); `ainote` = widgets.js;
   `airestore` = window titles in $DATA/session.json (0600), copied to session-before.json at log-in, given by assistant.py
   before_context() to "where was I?". Tests with a fake pointer: never send it to a hidden actor (NaN crashes mutter).
+- Small tools (owner's list of 2026-12-25): everyday.js = `screentools` (words: app/system/ocr.py, Tesseract unpacked by app/system/unpack.py from Ubuntu's own
+  packages, `apt-get download` + `dpkg -x`, also used for UxPlay; it reads twice, both languages and Persian only, and takes the surer word; colour: GNOME's PickPixel),
+  `windowtools` (on top; a live Clutter.Clone in a corner: a minimized window has no picture, so it is lowered instead), `awake` (session manager Inhibit; goes on
+  while locked), `sets` ($DATA/sets.json, opened by WindowOpener in session.js, which `restore` uses too); snippets.js + snippetlist.js = `snippets`
+  ($DATA/snippets.json; Main.inputMethod surrounding text, never in password fields; list for the other apps).
 - The Control Center (owner's wish, 2026-12-25: "like iOS 27, with all toggles and settings of all features"): controlcenter.js (`maccc`, works with
   Claude off) lays GNOME's own quick settings menu out like a phone's. GNOME's tiles stay in the menu's `_grid`, hidden; Controls.add(id, spec) makes a
   control from a tile (tile:), a slider or our own code (get / press / more); sizes s m l v w; pages in START, the person's layout in
