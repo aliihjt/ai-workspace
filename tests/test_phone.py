@@ -242,6 +242,9 @@ class TestPhone(unittest.TestCase):
         self.assertEqual([(c["name"], c["number"], c["out"], c["missed"]) for c in recent],
                          [("", "02188776655", True, False), ("", "02188776655", False, False), ("", "02188776655", False, True), ("Maman", "+989121234567", False, False)])
         self.assertGreaterEqual(recent[3]["seconds"], 1)
+        self.assertEqual(json.loads(self.ask("Find", "mam")), [{"name": "Maman", "number": "+989121234567"}])
+        self.assertEqual(json.loads(self.ask("Find", "021-88 77")), [{"name": "", "number": "0218877"}])
+        self.assertEqual(json.loads(self.ask("Find", "nobody")), [])
         path = os.path.join(self.home, "d", "aiworkspace", "phone", "calls.json")
         self.assertEqual(os.stat(path).st_mode & 0o777, 0o600)
 
@@ -276,7 +279,7 @@ ASK = """
 import json, sys
 from gi.repository import Gio, GLib
 bus, dest, path, interface, method, *args = sys.argv[1:]
-kinds = {"Confirm": "(b)", "Get": "(ss)", "Press": "(us)", "Do": "(ss)", "Call": "(s)"}.get(method)
+kinds = {"Confirm": "(b)", "Get": "(ss)", "Press": "(us)", "Do": "(ss)", "Call": "(s)", "Find": "(s)"}.get(method)
 values = tuple({"true": True, "false": False}.get(a, int(a) if method == "Press" and a.isdigit() else a) for a in args)
 got = Gio.bus_get_sync(Gio.BusType.SYSTEM if bus == "system" else Gio.BusType.SESSION).call_sync(dest, path, interface, method,
     GLib.Variant(kinds, values) if kinds else None, None, 0, 9000, None)

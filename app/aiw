@@ -192,7 +192,7 @@ case "$cmd" in
         ;;
     home)
         # Settings: this computer and Claude in one app.  aiw home [PAGE [TAB]]
-        # pages: talk chats memory tools customize account themes taste health network display sound notify power mouse keyboard time access privacy more about
+        # pages: talk chats memory tools customize account themes phone taste health network display sound notify power mouse keyboard time access privacy more about
         exec gjs -m "$APP/home/home.js" "$@"
         ;;
     preview-service)
@@ -357,7 +357,7 @@ json.dump(modes, open(sys.argv[1], "w"), ensure_ascii=False)' "$DATA/modes.json"
         key="${1:-}"
         value="${2:-}"
         usage="Usage: aiw set KEY VALUE   (the same settings as the 4lii's Taste window)
-  enabled|hold|wake|autolisten|speak|screen|glow|selection|memory|bridge|aiindicator|files|history|search|rainbowmenus|rainbowwork|rainbowapps|appicons|macbar|smartmenu|maclook|macdock|maccc|clipboard|dictation|live|notifications|center|snap|switcher|preview|osd|lock|shots|appvolume|sysmon|modes|autodark|widgets|langpill|emoji|restore|floating|splash|corners|stage|captions|filetools|suggest|gametile|fpsshow|aibuttons|aicenter|aiwindows|aipreview|ailock|aiwriting|aishots|aisystem|aimodes|ainote|airestore|aifind|ainames|aicaptions|aigames  on|off
+  enabled|hold|wake|autolisten|speak|screen|glow|selection|memory|bridge|aiindicator|files|history|search|rainbowmenus|rainbowwork|rainbowapps|appicons|macbar|smartmenu|maclook|macdock|maccc|clipboard|dictation|live|notifications|center|snap|switcher|preview|osd|lock|shots|appvolume|sysmon|modes|autodark|widgets|langpill|emoji|restore|floating|splash|corners|stage|captions|filetools|suggest|gametile|fpsshow|phone|phonenotify|phonecalls|phonemedia|phonesound|aiphone|aibuttons|aicenter|aiwindows|aipreview|ailock|aiwriting|aishots|aisystem|aimodes|ainote|airestore|aifind|ainames|aicaptions|aigames  on|off
   theme  own|aurora|ocean|sunset|rain|rose|forest|day, or one Claude made (aiw theme list)
   access  smart|ask|full (Claude's freedom)
   holdtime  short|normal|long   voice|hearlang  auto|fa|en   hearing  accurate|fast   answers  short|detailed
@@ -366,7 +366,7 @@ json.dump(modes, open(sys.argv[1], "w"), ensure_ascii=False)' "$DATA/modes.json"
   fpslimit     0|30|40|60|75|90|120|144|165
   wakeword  hey|claude|computer|jarvis   wakesense  easy|normal|strict"
         case "$key" in
-            enabled | hold | wake | autolisten | speak | screen | glow | selection | memory | bridge | aiindicator | files | history | search | rainbowmenus | rainbowwork | rainbowapps | appicons | macbar | smartmenu | maclook | macdock | maccc | clipboard | dictation | live | notifications | center | snap | switcher | preview | osd | lock | shots | appvolume | sysmon | modes | autodark | widgets | langpill | emoji | restore | floating | splash | corners | stage | captions | filetools | suggest | gametile | fpsshow | aibuttons | aicenter | aiwindows | aipreview | ailock | aiwriting | aishots | aisystem | aimodes | ainote | airestore | aifind | ainames | aicaptions | aigames)
+            enabled | hold | wake | autolisten | speak | screen | glow | selection | memory | bridge | aiindicator | files | history | search | rainbowmenus | rainbowwork | rainbowapps | appicons | macbar | smartmenu | maclook | macdock | maccc | clipboard | dictation | live | notifications | center | snap | switcher | preview | osd | lock | shots | appvolume | sysmon | modes | autodark | widgets | langpill | emoji | restore | floating | splash | corners | stage | captions | filetools | suggest | gametile | fpsshow | phone | phonenotify | phonecalls | phonemedia | phonesound | aiphone | aibuttons | aicenter | aiwindows | aipreview | ailock | aiwriting | aishots | aisystem | aimodes | ainote | airestore | aifind | ainames | aicaptions | aigames)
                 [[ $value =~ ^(on|off)$ ]] ;;
             holdtime) [[ $value =~ ^(short|normal|long)$ ]] ;;
             voice | hearlang) [[ $value =~ ^(auto|fa|en)$ ]] ;;
@@ -406,6 +406,11 @@ json.dump(modes, open(sys.argv[1], "w"), ensure_ascii=False)' "$DATA/modes.json"
         for f in "$@"; do [ -e "$f" ] && files+=("$(readlink -f "$f")"); done
         cd "$DATA/localsend" || exit 1
         exec ./localsend_app "${files[@]}"
+        ;;
+    phone)
+        # the iPhone: aiw phone status|pair|recent|notifications|call NUMBER|answer|hangup|play|pause|next|previous|forget
+        # (serve: started by D-Bus; the system's own Python has what it needs)
+        exec /usr/bin/python3 -I "$APP/phone/phone.py" "$@"
         ;;
     games)
         exec python3 -I "$APP/system/games.py" "$@"
@@ -573,6 +578,10 @@ json.dump(modes, open(sys.argv[1], "w"), ensure_ascii=False)' "$DATA/modes.json"
         remove_daylight  # and your own light or dark
         remove_mode
         rm -f "${XDG_DATA_HOME:-$HOME/.local/share}/dbus-1/services/org.gnome.NautilusPreviewer.service"
+        # the iPhone: the pairing goes, and the sound system gets its calls back
+        [ -e "$DATA/phone/phone.json" ] && timeout 15 /usr/bin/python3 -I "$APP/phone/phone.py" forget >/dev/null 2>&1
+        rm -f "$PHONE_SERVICE"
+        /usr/bin/python3 -I "$APP/phone/phone.py" clean >/dev/null 2>&1
         restore_shortcuts
         for v in gtk-3.0 gtk-4.0; do  # our colours in apps
             css="${XDG_CONFIG_HOME:-$HOME/.config}/$v/gtk.css"
@@ -616,6 +625,7 @@ aiw missed      "What did I miss?": Claude sums up the notifications waiting for
 aiw webapp add ADDRESS   a website as an app (list, remove ID)      aiw send FILE   to a phone or PC on your Wi-Fi
 aiw do captions|note|stage|snap|clipboard|dictate|emoji|screenshot   start a tool of the desktop
 aiw games       Steam and games: status, install, open, pause PID, continue
+aiw phone       your iPhone over Bluetooth: status, recent, notifications, call NUMBER, answer, hangup, play, pause
 aiw rename FILES   many names at once, with a preview
 aiw iso         make a test ISO with 4lii OS in it (about 20 GB of free space; for a virtual PC)
 aiw health      a quick check of this PC: memory, disk, heat, the NVIDIA driver (only looks, changes nothing)

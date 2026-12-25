@@ -522,3 +522,14 @@
 .aiw-ask-line { spacing: 8px; }
 .aiw-ask-entry { border-radius: 999px; padding: 6px 14px; font-size: 10pt; }
 .aiw-ask-answer { font-size: 10pt; }
+
+/* a call of the iPhone (phone.js) */
+.aiw-phone { padding: 12px 14px; border-radius: 26px; }
+.aiw-phone-row { spacing: 10px; }
+.aiw-phone-face { padding: 9px; border-radius: 999px; background-color: rgba(140, 140, 160, 0.26); }
+.aiw-phone-names { min-width: 190px; max-width: 300px; padding: 0 8px 0 2px; }
+.aiw-phone-who { font-size: 13pt; font-weight: 700; }
+.aiw-phone-about { font-size: 10pt; font-feature-settings: "tnum"; }
+.aiw-phone-end { border: 2px solid rgba(140, 140, 160, 0.75); }
+.aiw-phone-pad { padding: 12px 0 2px 0; }
+.aiw-phone-key { width: 58px; height: 40px; font-size: 13pt; font-weight: 600; }

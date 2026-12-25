@@ -76,6 +76,10 @@ It updates itself every day; Settings › **Updates** shows what is new and can 
   Persian, says whether a game runs on your PC, and which update broke something. He only suggests; you click.
 - **Games:** Steam from Flathub (Windows games run through Proton), frame rate and heat on the game, a frame limit, pause and
   sleep, Remote Play, and the state of the graphics driver, all in Settings › Games.
+- **Your iPhone on the PC:** over Bluetooth, without an app on the phone. Its notifications come like the PC's own, what it plays is
+  under the clock with its buttons, and you answer, talk, decline and call on the PC. Calls so far, the dial field and Claude
+  (“Who called me today?”, a summary of the notifications) are in Settings › Phone. Messages can't be answered from the PC:
+  Apple does not allow it.
 - **Cloud files and safety:** OneDrive, Google Drive, Dropbox, pCloud, MEGA and Nextcloud as folders in Files; fingerprint,
   face (with a camera; your password always works too) and system snapshots (Timeshift) in Settings › Sign-in and backup.
 - **Quick preview:** press Space on a file to see it.
@@ -150,6 +154,7 @@ Open **Settings › 4lii's Taste**. Start with **Simple**, **Balanced** or **Eve
 | Names of files | Rename files: say how, and see the new names first. Claude gets the names and dates, never what is in the files. |
 | Captions | Sum up what was said, or the last minutes in Persian. The words are sent only when you click. |
 | Games | Settings › Games: whether a game runs well on this PC, and what makes it better |
+| Phone | Settings › Phone: who called, what the notifications say, summed up when you ask |
 | Note on the desktop | Tidy it up, or make reminders from the times in it |
 | Where was I? | After a restart: what you were doing. For this, the titles of your windows are kept on this PC. |
 | Lock screen line | A line about the day’s weather. Written a few times a day while you use the PC; nothing personal. |
@@ -200,6 +205,11 @@ Open **Settings › 4lii's Taste**. Start with **Simple**, **Balanced** or **Eve
 | Speed and heat on a game | Frames a second, heat and use, in a corner of the game (Settings › Games) |
 | Frame limit for games | Fewer frames: a cooler, quieter PC |
 | System | Processor, memory, heat and internet speed, and a button to close a heavy app. It looks only while the menu is open. |
+| iPhone on this PC | Over Bluetooth, set up in Settings › Phone. Off: this PC leaves the phone alone. |
+| Its notifications | They come like the ones of this PC, under the clock too. Closing one with its button clears it on the phone. |
+| Its calls | A card at the top: answer, decline, talk on this PC or on the phone |
+| What it plays | Title and buttons under the clock, on the lock screen and on the media keys |
+| Its music from these speakers | This PC is then a speaker for the iPhone |
 | Window layouts | Move a window and buttons for its place appear; or drag it to the top. When Zorin’s own tiling is on, it does the dragging. |
 | Alt+Tab with pictures | See the windows themselves. W closes the chosen one. |
 | Stage Manager | The window you use in the middle, the others as small pictures at the left. Click one to change places. |

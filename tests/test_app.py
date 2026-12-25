@@ -303,6 +303,14 @@ class QuickTest(unittest.TestCase):
         self.assertIn("Persian", " ".join(self.ask("heard", {"text": "hi", "do": "persian"}, {"result": "x"})[1][0]))
         got, _ = self.ask("game", {"wish": "slow", "facts": "8 GB"}, {"structured_output": {"text": "Try 60.", "limit": 61, "numbers": True}})
         self.assertEqual(got, {"ok": True, "text": "Try 60.", "limit": -1, "numbers": True})
+        phone = {"wish": "who called?", "calls": [{"name": "Maman", "number": "+98912", "at": 1_790_000_000, "missed": True, "out": False, "seconds": 0}],
+                 "notifications": [{"app": "Telegram", "title": "Work", "text": "at\n4", "at": 1_790_000_000}]}
+        got, (args, prompt, _) = self.ask("phone", phone, {"structured_output": {"text": "Maman.", "number": "+98912"}})
+        self.assertEqual(got, {"ok": True, "text": "Maman.", "number": "+98912", "name": "Maman"})
+        self.assertIn("| missed | Maman | +98912", prompt)
+        self.assertIn("Telegram | Work | at 4", prompt)
+        self.assertEqual(self.ask("phone", phone, {"structured_output": {"text": "x", "number": "0900"}})[0]["number"], "")  # not in the list
+        self.assertFalse(self.ask("phone", {"wish": "who called?"}, {})[0]["ok"])
         import quick
         with tempfile.TemporaryDirectory() as d:
             day, old = (time.strftime("%Y-%m-%d", time.localtime(time.time() - n * 86400)) for n in (2, 90))
@@ -443,7 +451,8 @@ class DesktopTest(unittest.TestCase):
                                  "corners", "cornertl", "cornertr", "cornerbl", "cornerbr", "stage", "captions", "filetools", "suggest", "gametile", "fpsshow",
                          "fpslimit",
                                  "aibuttons", "aicenter", "aiwindows", "aipreview", "ailock",
-                                 "aiwriting", "aishots", "aisystem", "aimodes", "ainote", "airestore", "aifind", "ainames", "aicaptions", "aigames"})
+                                 "aiwriting", "aishots", "aisystem", "aimodes", "ainote", "airestore", "aifind", "ainames", "aicaptions", "aigames",
+                                 "phone", "phonenotify", "phonecalls", "phonemedia", "phonesound", "aiphone"})
         for name in names:
             self.assertIn(name, aiw)
         # every setting has a row in the window (the Claude switch is the header)
@@ -467,7 +476,7 @@ class DesktopTest(unittest.TestCase):
         self.assertIn("this._emitEvent(msg)", ext)
         # only GTK, libadwaita, GLib and the extension's own shared files: nothing to install
         for module in re.findall(r"^import .* from '([^']+)';", home, re.M):
-            self.assertTrue(module.startswith(("gi://", "../shell/claude@aiworkspace/")) or module in ("./about.js", "./updates.js", "./pc.js", "./system.js", "./games.js", "./cloud.js", "./safety.js", "cairo", "system"),
+            self.assertTrue(module.startswith(("gi://", "../shell/claude@aiworkspace/")) or module in ("./about.js", "./updates.js", "./pc.js", "./system.js", "./games.js", "./phone.js", "./cloud.js", "./safety.js", "cairo", "system"),
                             module)
         self.assertNotIn("resource:///org/gnome/shell", read("app", "shell", "claude@aiworkspace", "customize.js"))
         setup = read("app", "setup.sh")
@@ -681,7 +690,7 @@ class DesktopTest(unittest.TestCase):
         for name, key in ((("shots", "editor.js"), "aishots"), (("home", "pc.js"), "aisystem"), (("home", "home.js"), "aimodes")):
             self.assertRegex(read("app", *name), rf"conf\.enabled (=|!)== 'on' (&&|\|\|) conf\.{key} (=|!)== 'on'")
         self.assertRegex(read("app", "home", "askline.js"), r"conf\.enabled !== 'on' \|\| conf\[key\] !== 'on'")
-        for name, key in ((("home", "games.js"), "aigames"), (("home", "safety.js"), "aisystem"), (("files", "rename.js"), "ainames")):
+        for name, key in ((("home", "games.js"), "aigames"), (("home", "phone.js"), "aiphone"), (("home", "safety.js"), "aisystem"), (("files", "rename.js"), "ainames")):
             self.assertIn(f"new ClaudeLine({{key: '{key}'", read("app", *name))
         for name, key in (("captions.js", "aicaptions"), ("extension.js", "aifind")):
             self.assertIn(f"canAI('{key}')", read(ext, name))

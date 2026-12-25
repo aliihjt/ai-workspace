@@ -14,6 +14,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as Volume from 'resource:///org/gnome/shell/ui/status/volume.js';
 
 import {hint} from './hint.js';
+import {PHONE_SET} from './phonecalls.js';
 
 const DATA = GLib.build_filenamev([GLib.get_user_data_dir(), 'aiworkspace']);
 const FILE = GLib.build_filenamev([DATA, 'suggestions.json']);
@@ -53,6 +54,8 @@ export class Suggestions {
         on(Main.overview, 'showing', () => this._drop());
         on(mixer, 'stream-added', () => this._later('sound', 3000, () => this._sound()));
         on(mixer, 'stream-changed', (_m, id) => id === mixer.get_default_sink()?.id && this._later('sound', 3000, () => this._sound()));
+        this._volumes = Gio.VolumeMonitor.get();
+        for (const signal of ['mount-added', 'volume-added']) on(this._volumes, signal, (_m, thing) => this._plugged(thing));
         this._later('disk', 90 * 1000, () => this._disk());
         this._evening();
     }
@@ -99,6 +102,12 @@ export class Suggestions {
             if (!games.game || games.paused || !now || games.isGameWindow(now)) return;
             this._offer('pause', 'Your game is still running', [['Pause it', () => games.pause()], ['Pause and sleep', () => games.sleep()]]);
         });
+    }
+
+    // an iPhone on the cable: its calls and notifications can come here too, without it
+    _plugged(thing) {
+        if (!/iphone/i.test(thing.get_name() ?? '') || this._ext.conf.phone !== 'on' || GLib.file_test(PHONE_SET, GLib.FileTest.EXISTS)) return;
+        this._later('iphone', 4000, () => this._offer('iphone', 'Your iPhone can show its calls and notifications here', [['Connect it', () => this._ext.openHome('phone')]]));
     }
 
     _windows() {

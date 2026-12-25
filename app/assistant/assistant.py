@@ -139,7 +139,7 @@ def notifications_context(question, on):
 
 # Always allowed without asking: looking at files, and reminders (they change nothing that can't be undone)
 ALWAYS_ALLOWED = ["Read(~/**)", "Glob", "Grep", "Bash(aiw remind:*)", "Bash(aiw reminders:*)", "Bash(date:*)",
-                  "Bash(aiw health:*)", "Bash(aiw storage --json)", "Bash(aiw mode list)"]
+                  "Bash(aiw health:*)", "Bash(aiw storage --json)", "Bash(aiw phone status:*)", "Bash(aiw phone recent)", "Bash(aiw phone notifications)", "Bash(aiw mode list)"]
 # `aiw health` only looks (memory, disk, heat, the NVIDIA driver, what is running): Claude runs it on its own
 PC_HELP = (
     "When the person asks why the PC is slow, hot, loud, full, freezing or acting strange, or asks you to check "
@@ -159,12 +159,16 @@ PC_HELP = (
     "in one short sentence. `aiw do captions` (what the PC plays as text), note, stage (one window at a time), snap, clipboard "
     "(things copied before), dictate, emoji, screenshot; `aiw rename FILES` (many names, a window with a preview); `aiw send FILES` "
     "(to a phone or PC on the Wi-Fi); `aiw webapp add ADDRESS` (a website as an app); `aiw games open big`, `aiw set fpslimit 60`; "
-    "`aiw home PAGE` opens Settings: games, cloud (OneDrive, Dropbox, …), safety (fingerprint, face, snapshots), health, updates, tools."
+    "Their iPhone over Bluetooth: `aiw phone status`, `aiw phone recent` (calls), `aiw phone notifications` (only looking), "
+    "`aiw phone answer|hangup|play|pause|next|previous`, and `aiw phone call NUMBER`, only when they ask you to call someone, with a number "
+    "from them or from `recent`; it can't send messages or answer them. Not connected yet: `aiw home phone`. "
+    "`aiw home PAGE` opens Settings: phone, games, cloud (OneDrive, Dropbox, …), safety (fingerprint, face, snapshots), health, updates, tools."
 )
 # "Claude's freedom: Smart" in 4lii's Taste: everyday things that are easy to undo, without asking
 QUICK_ACTIONS = [
     "Bash(aiw level:*)", "Bash(aiw arrange:*)", "Bash(aiw theme make:*)", "Bash(aiw theme list:*)", "Bash(aiw set theme:*)",
     "Bash(aiw mode:*)", "Bash(aiw set autodark:*)", "Bash(aiw do:*)", "Bash(aiw home:*)", "Bash(aiw rename:*)", "Bash(aiw set fpslimit:*)",
+    "Bash(aiw phone answer)", "Bash(aiw phone hangup)", "Bash(aiw phone play)", "Bash(aiw phone pause)", "Bash(aiw phone next)", "Bash(aiw phone previous)",
     "Bash(xdg-open:*)", "Bash(gtk-launch:*)", "Bash(gnome-control-center:*)", "Bash(zorin-appearance:*)",
     "Bash(wpctl set-volume:*)", "Bash(wpctl set-mute:*)", "Bash(wpctl get-volume:*)",
     "Bash(gsettings set org.gnome.desktop.interface color-scheme:*)",

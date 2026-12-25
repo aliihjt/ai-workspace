@@ -52,6 +52,8 @@ INTERFACE = f"""<node><interface name="{NAME}">
   <method name="Act"><arg type="u" direction="in"/><arg type="b" direction="in"/></method>
   <method name="Recent"><arg type="s" direction="out"/></method>
   <method name="Notifications"><arg type="s" direction="out"/></method>
+  <method name="Find"><arg type="s" direction="in"/><arg type="s" direction="out"/></method>
+  <method name="Restart"/>
   <method name="ClearRecent"/><method name="ClearNotifications"/><method name="Sync"/>
   <signal name="Changed"><arg type="s"/></signal>
 </interface></node>"""
@@ -219,9 +221,9 @@ class Phone:
         self.now = self.caller = None            # the call as it is written down · (name, time) from the call's notification
         self.calls = load("calls.json", [])
         self.contacts = load("contacts.json", {})
+        self.numbers = load("numbers.json", {})
         self.theirs = load("recents.json", [])   # the phone's own list, when it gives it
-        self.allowed, self.synced, self.syncing = None, 0, False
-        self.here = True
+        self.synced, self.syncing = 0, False
         self.paused = []
         self._say = self._connecting = self._idle = 0
 
@@ -498,8 +500,8 @@ class Phone:
         self._apple_gone()
         if device and self.adapter:
             self.bluez(self.adapter, "org.bluez.Adapter1", "RemoveDevice", GLib.Variant("(o)", (device,)))
-        self.mine, self.calls, self.contacts, self.theirs, self.log, self.error, self.allowed = {}, [], {}, [], [], "", None
-        for name in ("phone.json", "calls.json", "contacts.json", "recents.json"):
+        self.mine, self.calls, self.contacts, self.numbers, self.theirs, self.log, self.error = {}, [], {}, {}, [], [], ""
+        for name in ("phone.json", "calls.json", "contacts.json", "numbers.json", "recents.json"):
             try:
                 os.unlink(os.path.join(FOLDER, name))
             except OSError:
@@ -575,7 +577,6 @@ class Phone:
                         self._apple_gone()
                     self._later("_again2", 11000, self._look)
                 else:
-                    self.allowed = self.allowed or True
                     self._tell()
             listen(self.data_path, lambda _g, e: on(None, e) if e else listen(source, on))
         if not self.update and self.conf["phonemedia"] == "on" and {apple.AMS_COMMAND, apple.AMS_UPDATE} <= set(found) and time.time() > self._try_music:
@@ -1012,6 +1013,24 @@ class Phone:
             c["name"] = c["name"] or self.name_of(c["number"])
         return sorted(out, key=lambda c: c["at"])[::-1][:KEEP_CALLS]
 
+    def _leave_when_quiet(self):
+        if self.pairing or (self.hands and self.hands.call):
+            return GLib.SOURCE_CONTINUE
+        self.loop.quit()
+        return GLib.SOURCE_REMOVE
+
+    def find(self, wish):
+        """Whom to call: a number stays a number, a name is looked for in the calls and the contacts."""
+        number = handsfree.number_ok(wish)
+        if number:
+            return [{"name": "", "number": number}]
+        words, out = wish.lower().split(), {}
+        known = [(c["name"], c["number"]) for c in self.recent()] + [(name, "") for name in self.contacts.values()]
+        for name, number in known:
+            if name and words and all(any(part.startswith(w) for part in name.lower().split()) for w in words):
+                out[name] = out.get(name) or number
+        return [{"name": name, "number": number or self.numbers[name]} for name, number in out.items() if number or self.numbers.get(name)][:5]
+
     # ---- the phone's own lists: contacts and recent calls, if it is allowed there
     def sync(self):
         if self.syncing or not self.mine or not self.hands or time.time() - self.synced < 600:
@@ -1091,7 +1110,9 @@ class Phone:
         got = {last_digits(n): c["name"] for c in found for n in c["numbers"] if c["name"] and len(last_digits(n)) >= 5}
         if got:
             self.contacts = got
+            self.numbers = {c["name"]: handsfree.number_ok(c["numbers"][0]) for c in found if c["name"] and c["numbers"]}
             save("contacts.json", got)
+            save("numbers.json", self.numbers)
 
     def _recents_came(self, found):
         self.theirs = [{"out": c["kind"] == "dialed", "number": (c["numbers"] or [""])[0], "name": c["name"], "at": c["at"], "seconds": 0, "missed": c["kind"] == "missed"}
@@ -1159,7 +1180,7 @@ class Phone:
 
     def _settled(self):
         """Without a phone there is nothing to stay for."""
-        if self.mine or self.pairing:
+        if (self.mine and self.conf["phone"] == "on") or self.pairing:
             if self._idle:
                 GLib.source_remove(self._idle)
                 self._idle = 0
@@ -1174,6 +1195,10 @@ class Phone:
         elif method == "Recent":
             self.sync()
             out = GLib.Variant("(s)", (json.dumps(self.recent(), ensure_ascii=False),))
+        elif method == "Find":
+            out = GLib.Variant("(s)", (json.dumps(self.find(args[0]), ensure_ascii=False),))
+        elif method == "Restart":                # a new version is on the PC; the desktop asks for us again
+            GLib.timeout_add_seconds(1, self._leave_when_quiet)
         elif method == "Notifications":
             out = GLib.Variant("(s)", (json.dumps([dict(n, live=n["uid"] in self.items) for n in self.log[::-1]], ensure_ascii=False),))
         elif method == "Call":

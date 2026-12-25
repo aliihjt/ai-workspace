@@ -90,6 +90,7 @@ if command -v gnome-control-center >/dev/null; then
     write_desktop "$APPS/org.gnome.Settings.desktop" 'Settings' 'Settings of this computer and Claude' \
         "$LOCALBIN/aiw home settings" org.gnome.Settings false "$hidden"
 fi
+install_phone_service
 # separate icons of older versions: all of it is in Settings now
 rm -f "$APPS/aiworkspace-taste.desktop" "$APPS/aiworkspace-health.desktop" "$APPS/aiworkspace-update.desktop"
 # Settings goes in the dock once (if it is taken out later, it stays out)
