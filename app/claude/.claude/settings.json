@@ -10,6 +10,7 @@
     "deny": [
       "Bash(sudo:*)",
       "Bash(aiw boot:*)",
+      "Bash(aiw face:*)",
       "Bash(fdisk:*)",
       "Bash(parted:*)",
       "Bash(mkfs:*)",

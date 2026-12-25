@@ -14,6 +14,10 @@ on:
         description: Only build the test ISO, install it in a virtual PC and take pictures
         type: boolean
         default: false
+      face:
+        description: Only try signing in with the face, in a virtual PC with a pretend camera
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -29,7 +33,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: ShellCheck
-        run: shellcheck -x Setup.sh app/setup.sh app/aiw app/common.sh app/boot/boot.sh app/iso/make-iso.sh app/iso/first-login.sh tools/desktop-test.sh
+        run: shellcheck -x Setup.sh app/setup.sh app/aiw app/common.sh app/boot/boot.sh app/face/face.sh app/iso/make-iso.sh app/iso/first-login.sh tools/desktop-test.sh
       - name: The JavaScript of the desktop and its apps parses
         run: |
           for f in app/shell/claude@aiworkspace/*.js app/home/*.js app/theme/*.js app/preview/*.js app/shots/*.js app/boot/*.js; do
@@ -40,7 +44,7 @@ jobs:
 
   try-it:
     needs: check
-    if: github.event_name == 'workflow_dispatch' && !inputs.iso
+    if: github.event_name == 'workflow_dispatch' && !inputs.iso && !inputs.face
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -208,6 +212,29 @@ jobs:
         with:
           name: iso-pictures
           path: iso-shots/
+
+  face:
+    needs: check
+    if: github.event_name == 'workflow_dispatch' && inputs.face
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: A virtual PC
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q qemu-system-x86 qemu-utils cloud-image-utils imagemagick swtpm python3-numpy python3-pil
+          sudo chmod 666 /dev/kvm
+      - name: Set the face up, unlock, log in, take it off
+        run: /usr/bin/python3 tools/face-test.py face-shots
+      - name: Pictures
+        if: always()
+        run: cd face-shots && { mogrify -format jpg -quality 80 *.ppm || true; } && rm -rf *.ppm *.mon* *.qcow2 *.img key* seed* tpm && ls
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: face-pictures
+          path: face-shots/
 
   publish:
     needs: check

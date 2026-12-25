@@ -396,6 +396,43 @@ EOF
 }
 boot_logo_on() { [ -d /usr/share/plymouth/themes/4lii ] || [ -e /usr/share/gdm/dconf/95-4lii-os ]; }
 
+# sign in with your face (app/face/face.sh does the part that needs the password; here is only what belongs to the person)
+FACE_UUID='gaze@gundulabs.com'
+FACE_SCHEMA='org.gnome.shell.extensions.gaze'
+FACE_APP="$APPS/com.gundulabs.Gaze.desktop"
+face_on_pc() { [ -e /etc/pam.d/gdm-face ] && [ -d /var/lib/4lii-os-face ]; }
+get_face_files() {  # into $DATA/face; face.sh checks them again
+    local sum name url
+    rm -rf "${DATA:?}/face"
+    mkdir -p "$DATA/face"
+    while read -r sum name url; do
+        echo "Getting $name..."
+        download "$url" "$DATA/face/$name" && echo "$sum  $DATA/face/$name" | sha256sum -c --quiet - >/dev/null 2>&1 || return 1
+    done <"$APP/face/files.txt"
+}
+face_in_desktop() {  # the lock screen; the program's window opens from Settings, so it needs no place in the app menu
+    local list
+    list=$(gsettings get org.gnome.shell enabled-extensions 2>/dev/null) || return 1
+    if [[ $list != *"'$FACE_UUID'"* ]]; then
+        if [[ $list == *'[]' ]]; then list="['$FACE_UUID']"; else list="${list%]}, '$FACE_UUID']"; fi
+        gsettings set org.gnome.shell enabled-extensions "$list" || return 1
+    fi
+    gsettings set "$FACE_SCHEMA" enable-face-authentication true || return 1
+    printf '[Desktop Entry]\nType=Application\nName=Gaze\nExec=gaze-gui\nIcon=com.gundulabs.Gaze\nNoDisplay=true\n' >"$FACE_APP"
+}
+face_out_of_desktop() {
+    local list
+    if list=$(gsettings get org.gnome.shell enabled-extensions 2>/dev/null) && [[ $list == *"'$FACE_UUID'"* ]]; then
+        list=${list//", '$FACE_UUID'"/}
+        list=${list//"'$FACE_UUID', "/}
+        list=${list//"'$FACE_UUID'"/}
+        [[ $list == '[]' ]] && list='@as []'
+        gsettings set org.gnome.shell enabled-extensions "$list" 2>/dev/null
+    fi
+    dconf reset -f /org/gnome/shell/extensions/gaze/ 2>/dev/null
+    rm -f "$FACE_APP"
+}
+
 remove_mac_look() {  # puts back the look from before, Zorin's taskbar too
     local line
     if [ -f "$DATA/mac/previous" ]; then

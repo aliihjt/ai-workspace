@@ -524,11 +524,36 @@ class DesktopTest(unittest.TestCase):
             self.assertNotRegex(text, r"aiw\"? boot (on|off)", name)
         for line in read("app", "aiw").splitlines():
             if re.search(r"\bsudo ", line) and "echo" not in line:
-                self.assertIn('sudo bash "$APP/boot/boot.sh"', line)
+                self.assertRegex(line, r'sudo bash "\$APP/(boot/boot|face/face)\.sh"')
         self.assertIn("Bash(aiw boot:*)", read("app", "claude", ".claude", "settings.json"))
         boot = read("app", "boot", "boot.sh")
         self.assertNotRegex(boot, r"grub|/dev/(?!null)|systemctl|/etc/gdm")
         self.assertIn('[ -n "${CLAUDECODE:-}" ]', read("app", "aiw"))
+
+    def test_face(self):
+        """Sign in with the face: started by the person alone, never in the password's own files, and every file is pinned."""
+        for name in ("Setup.sh", "app/setup.sh", "app/common.sh", "app/assistant/assistant.py"):
+            text = read(*name.split("/"))
+            self.assertNotIn("face.sh\"", text, name)
+            self.assertNotRegex(text, r"aiw\"? face (on|off|login)", name)
+        self.assertIn("Bash(aiw face:*)", read("app", "claude", ".claude", "settings.json"))
+        face = read("app", "face", "face.sh")
+        self.assertNotRegex(face, r">+ *\"?/etc/pam\.d|sed -i[^\n]*pam\.d|common-auth")
+        self.assertIn("pam-configs", face[face.index("PROFILE="):face.index("ASIDE=")])
+        self.assertNotIn("ASIDE=/usr/share/pam-configs", face)  # everything in there is read, whatever its name
+        self.assertIn("RestrictAddressFamilies=AF_UNIX AF_NETLINK", face)  # no internet for the face program
+        self.assertIn("touch /etc/gaze/pam.optout", face)
+        self.assertIn('dpkg-divert --add --rename --divert "$ASIDE/gaze.pam" "$PROFILE"', face)
+        self.assertIn('signin_files | cmp -s - "$STATE/signin"', face)
+        self.assertRegex(read("app", "aiw"), r"\n    face\)\n")  # a command of its own, not inside another one
+        for args, said in ((["face", "status"], "Face: off"), (["face", "nonsense"], "Usage: aiw face")):
+            out = subprocess.run(["bash", os.path.join(ROOT, "app", "aiw"), *args], capture_output=True, text=True).stdout
+            self.assertIn(said, out)
+        files = [line.split() for line in read("app", "face", "files.txt").splitlines()]
+        self.assertEqual(len(files), 5)
+        for sha, _, url in files:
+            self.assertRegex(sha, r"^[0-9a-f]{64}$")
+            self.assertRegex(url, r"^https://(github\.com|huggingface\.co)/")
 
     def test_iso(self):
         """The ISO is made without sudo, never touches a disk, and its first log-in is the same Setup."""

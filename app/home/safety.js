@@ -1,4 +1,4 @@
-// Settings › Sign-in and backup: sign in with a finger, and the system as it was on an earlier day (Timeshift). Both belong to the
+// Settings › Sign-in and backup: sign in with a finger or your face, and the system as it was on an earlier day (Timeshift). Both belong to the
 // system: this page shows how they stand and opens the system's own window, which asks for the password itself.
 
 import Adw from 'gi://Adw?version=1';
@@ -8,7 +8,18 @@ import Gtk from 'gi://Gtk?version=4.0';
 
 import {ClaudeLine} from './askline.js';
 
+const AIW = GLib.build_filenamev([GLib.get_home_dir(), '.local', 'bin', 'aiw']);
 const FPRINT = 'net.reactivated.Fprint';
+
+// the face: a program (Gaze) that `aiw face` puts in and takes out, with the password, in a terminal that says what happens
+const FACE_KEY = 'enable-face-authentication';
+const exists = path => GLib.file_test(path, GLib.FileTest.EXISTS);
+const faceOn = () => exists('/etc/pam.d/gdm-face') && exists('/var/lib/4lii-os-face');
+const faceLogin = () => exists('/etc/dconf/db/gdm.d/95-4lii-face');
+const lockSettings = () => {  // looked up each time: it comes and goes while Settings is open
+    const schema = Gio.SettingsSchemaSource.new_from_directory('/usr/share/glib-2.0/schemas', null, false).lookup('org.gnome.shell.extensions.gaze', false);
+    return schema ? new Gio.Settings({settings_schema: schema}) : null;
+};
 
 function row(group, title, subtitle, icon = '') {
     const r = new Adw.ActionRow({title, subtitle});
@@ -55,12 +66,25 @@ export class SafetyPage {
         this._open = new Gtk.Button({label: 'Set up', valign: Gtk.Align.CENTER, visible: false});
         this._open.connect('clicked', () => run(['gnome-control-center', 'system', 'users']));
         this._finger.add_suffix(this._open);
-        row(sign, 'Face', 'Not in this version. The face programs for Linux are not made for this system yet, and a mistake in one can lock you out of your PC.', 'camera-web-symbolic');
+        this._face = row(sign, 'Face', 'Looking…', 'camera-web-symbolic');
+        this._faceGo = new Gtk.Button({valign: Gtk.Align.CENTER});
+        this._faceGo.connect('clicked', () => run([AIW, 'face', 'window', faceOn() ? 'off' : 'on']));
+        this._face.add_suffix(this._faceGo);
+        this._teach = clickable(row(sign, 'Your face', '', 'avatar-default-symbolic'), () => run(['gaze-gui']));
+        this._faceLock = new Adw.SwitchRow({title: 'On the lock screen', subtitle: 'Look at the camera to unlock', icon_name: 'system-lock-screen-symbolic'});
+        this._faceLock.connect('notify::active', () => {
+            const lock = lockSettings();
+            if (lock && lock.get_boolean(FACE_KEY) !== this._faceLock.active) lock.set_boolean(FACE_KEY, this._faceLock.active);
+        });
+        sign.add(this._faceLock);
+        this._faceLogin = clickable(row(sign, 'On the log-in screen', '', 'system-log-out-symbolic'), () => run([AIW, 'face', 'window', 'login', faceLogin() ? 'off' : 'on']));
+        this._face.connect('state-flags-changed', () => this._lookFace());  // back from the terminal or the face program
         clickable(row(sign, 'Your password', 'Change it, or your picture', 'system-users-symbolic'), () => run(['gnome-control-center', 'system', 'users']));
         this.widget.add(sign);
     }
 
     open() {
+        this._lookFace();
         this._lookShift();
         this._lookFinger();
     }
@@ -88,6 +112,33 @@ export class SafetyPage {
                 if (!getApp(this._run, 'timeshift')) this._shift.subtitle = 'No app store was found on this PC.';
             };
         }
+    }
+
+    _lookFace() {
+        const on = faceOn(), was = this._faceWas;
+        this._faceGo.label = on ? 'Remove' : 'Set up';
+        for (const r of [this._teach, this._faceLock, this._faceLogin]) r.visible = on;
+        if (!on) {
+            this._face.subtitle = exists('/dev/video0') ? 'Your face opens the lock screen; your password always works too. A good photo of you may trick it, so a fingerprint is safer.'
+                : 'No camera was found on this PC. Some laptops have a key or a slider that switches it on.';
+            this._faceGo.sensitive = exists('/dev/video0');
+            this._faceWas = false;
+            return;
+        }
+        this._faceGo.sensitive = true;
+        this._face.subtitle = 'On. Your password always works too.';
+        if (was !== true) this._faceLock.active = lockSettings()?.get_boolean(FACE_KEY) ?? false;
+        this._faceLogin.subtitle = faceLogin() ? 'On. Click to ask for the password there again.' : 'Off. Try your face on the lock screen first, then click to use it here too.';
+        this._faceWas = true;
+        Gio.DBus.system.call('com.gundulabs.Gaze', '/com/gundulabs/Gaze', 'com.gundulabs.Gaze', 'HasEnrolledFaces', new GLib.Variant('(s)', [GLib.get_user_name()]),
+            null, Gio.DBusCallFlags.NONE, 5000, null, (bus, res) => {
+                let knows = null;
+                try {
+                    [knows] = bus.call_finish(res).deepUnpack();
+                } catch { /* the program is still starting */ }
+                this._teach.subtitle = knows ? 'It knows your face. Click to change it or add another look, like glasses.'
+                    : knows === false ? 'Not yet: click to teach it your face' : 'Click to teach it your face';
+            });
     }
 
     // fprintd knows the reader and the fingers; it starts by itself when it is asked

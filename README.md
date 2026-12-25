@@ -76,8 +76,8 @@ It updates itself every day; Settings › **Updates** shows what is new and can 
   Persian, says whether a game runs on your PC, and which update broke something. He only suggests; you click.
 - **Games:** Steam from Flathub (Windows games run through Proton), frame rate and heat on the game, a frame limit, pause and
   sleep, Remote Play, and the state of the graphics driver, all in Settings › Games.
-- **Cloud files and safety:** OneDrive, Google Drive, Dropbox, pCloud, MEGA and Nextcloud as folders in Files; fingerprint
-  and system snapshots (Timeshift) in Settings › Sign-in and backup.
+- **Cloud files and safety:** OneDrive, Google Drive, Dropbox, pCloud, MEGA and Nextcloud as folders in Files; fingerprint,
+  face (with a camera; your password always works too) and system snapshots (Timeshift) in Settings › Sign-in and backup.
 - **Quick preview:** press Space on a file to see it.
 - **Screenshots:** draw, cut or hide a part right away.
 - **Clipboard history:** the last 30 things you copied.
@@ -246,6 +246,7 @@ Open **Settings › 4lii's Taste**. Start with **Simple**, **Balanced** or **Eve
 | `aiw remind --in 10m "tea"` | a reminder; `--at "17:30"` works too, and `aiw reminders` lists them |
 | `aiw tweak list` | what Claude changed; `aiw tweak undo all` puts it back |
 | `aiw boot on`, `aiw boot off` | the 4lii sign on the boot and log-in screen |
+| `aiw face on`, `aiw face off` | open the lock screen with your face (`aiw face login on`: the log-in screen too) |
 | `aiw iso` | make a test ISO with 4lii OS in it, for a virtual PC (about 20 GB of free space). Installing any ISO on a real PC can erase its disk. |
 | `aiw help` | everything else |
 

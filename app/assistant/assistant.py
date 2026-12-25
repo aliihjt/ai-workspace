@@ -159,7 +159,7 @@ PC_HELP = (
     "in one short sentence. `aiw do captions` (what the PC plays as text), note, stage (one window at a time), snap, clipboard "
     "(things copied before), dictate, emoji, screenshot; `aiw rename FILES` (many names, a window with a preview); `aiw send FILES` "
     "(to a phone or PC on the Wi-Fi); `aiw webapp add ADDRESS` (a website as an app); `aiw games open big`, `aiw set fpslimit 60`; "
-    "`aiw home PAGE` opens Settings: games, cloud (OneDrive, Dropbox, …), safety (fingerprint, snapshots), health, updates, tools."
+    "`aiw home PAGE` opens Settings: games, cloud (OneDrive, Dropbox, …), safety (fingerprint, face, snapshots), health, updates, tools."
 )
 # "Claude's freedom: Smart" in 4lii's Taste: everyday things that are easy to undo, without asking
 QUICK_ACTIONS = [
