@@ -26,12 +26,12 @@ const panel = () => Main.panel.statusArea.quickSettings;
 // the pages at the first start; [control, size]. A control that is new in an update joins its page by itself.
 const START = [
     ['Favourites', 'starred-symbolic', [['ai', 'b'], ['connect', 'l'], ['media', 'l'], ['volume', 'v'], ['brightness', 'v'], ['mode', 'm'], ['dnd', 's'], ['dark', 's'],
-        ['phone', 'm'], ['screenshot', 's'], ['clipboard', 's'], ['night', 's'], ['captions', 's'], ['awake', 's'], ['focus', 's']]],
+        ['phone', 'm'], ['screenshot', 's'], ['clipboard', 's'], ['night', 's'], ['captions', 's'], ['keyboard', 's'], ['awake', 's'], ['focus', 's']]],
     ['Sound', 'audio-volume-high-symbolic', [['media', 'w'], ['volume', 'v'], ['microphone', 'v'], ['appvolume', 'm'], ['captions', 'm'], ['set:phonesound', 'm'], ['set:osd', 'm']]],
     ['Connections', 'network-wireless-symbolic', [['wifi', 'm'], ['bluetooth', 'm'], ['wired', 'm'], ['vpn', 'm'], ['airplane', 'm'], ['modem', 'm'], ['dns', 'm'], ['lowdata', 'm'], ['netuse', 'm'], ['location', 's'], ['sensors', 's']]],
     ['iPhone', 'phone-symbolic', [['phone', 'w'], ['hotspot', 'm'], ['phonescreen', 'm'], ['phonephotos', 'm'], ['set:phonelock', 'm'], ['set:phonenotify', 's'], ['set:phonecalls', 's'],
         ['set:phonemedia', 's'], ['set:phonesound', 's'], ['set:phonecode', 's'], ['set:phonebattery', 's'], ['set:phonepause', 's']]],
-    ['Tools', 'applications-utilities-symbolic', [['ai', 'b'], ['claude', 'm'], ['missed', 'm'], ['dictate', 's'], ['area', 's'], ['translate', 's'], ['whatserror', 's'], ['readaloud', 's'], ['askfolder', 's'], ['seen', 's'], ['emoji', 's'], ['note', 's'], ['arrange', 's'], ['snap', 's'], ['clipboard', 's'],
+    ['Tools', 'applications-utilities-symbolic', [['ai', 'b'], ['claude', 'm'], ['missed', 'm'], ['dictate', 's'], ['area', 's'], ['translate', 's'], ['whatserror', 's'], ['keyboard', 's'], ['readaloud', 's'], ['askfolder', 's'], ['seen', 's'], ['emoji', 's'], ['note', 's'], ['arrange', 's'], ['snap', 's'], ['clipboard', 's'],
         ['screenshot', 's'], ['words', 's'], ['colour', 's'], ['ontop', 's'], ['mini', 's'], ['snippets', 's'], ['photos', 's'], ['tidy', 's'], ['twice', 's'], ['sets', 'm'], ['awake', 'm'], ['focus', 'm'], ['standby', 's'], ['screentime', 's'], ['stage', 'm'], ['sysmon', 'm'], ['game', 'm'], ['power', 'm'], ['set:widgets', 's'], ['set:floating', 's'], ['set:corners', 's'], ['set:suggest', 's']]],
 ];
 
@@ -49,6 +49,7 @@ const FACES = {
     modes: ['emblem-default'], appvolume: ['audio-volume-medium', 'App volume'], captions: ['media-view-subtitles'], gametile: ['applications-games'], fpsshow: ['power-profile-performance', 'Game numbers'],
     sysmon: ['computer'], phone: ['phone', 'iPhone'], phonenotify: ['preferences-system-notifications', 'Phone news'], phonecalls: ['call-start', 'Phone calls'], phonemedia: ['emblem-music', 'Phone music'],
     phonesound: ['audio-speakers', 'Phone sound here'], phonecode: ['edit-copy', 'Copy codes'], phonelock: ['system-lock-screen', 'Auto-lock'],
+    screenkeys: ['input-keyboard', 'Screen keyboard'], aikeys: ['starred', 'Keyboard help'],
     readaloud: ['audio-speakers', 'Read aloud button'], aitranslate: ['preferences-desktop-locale', 'Translate screen'], aierror: ['dialog-warning', 'Explain errors'], aifolder: ['folder-open', 'Ask folders'], recall: ['document-open-recent', 'Screen memory'],
     dns: ['network-server', 'DNS button'], lowdata: ['network-cellular-signal-weak', 'Low data'], netuse: ['network-transmit-receive', 'Count internet'], sensors: ['camera-web', 'Camera watch'], photosearch: ['image-x-generic', 'Photos in search'], tidy: ['folder-download', 'Tidy reminder'],
     island: ['view-more-horizontal', 'Live capsule'], standby: ['preferences-desktop-screensaver', 'Big clock'], sounds: ['weather-showers', 'Sounds'], focus: ['preferences-system-time', 'Focus timer'], eyebreaks: ['view-reveal', 'Eye breaks'], screentime: ['x-office-calendar', 'Screen time'], persiancal: ['x-office-calendar', 'Persian calendar'],
@@ -104,7 +105,10 @@ export class Controls {
         this._toggle('dnd', 'Do Not Disturb', 'notifications-disabled-symbolic', 'This PC', 'org.gnome.desktop.notifications', 'show-banners', true);
         this._toggle('location', 'Location', 'location-services-active-symbolic', 'Connections', 'org.gnome.system.location', 'enabled');
         this._toggle('contrast', 'High contrast', 'preferences-desktop-accessibility-symbolic', 'Accessibility', 'org.gnome.desktop.a11y.interface', 'high-contrast');
-        this._toggle('osk', 'Keyboard on the screen', 'input-keyboard-symbolic', 'Accessibility', 'org.gnome.desktop.a11y.applications', 'screen-keyboard-enabled');
+        this.add('keyboard', {title: 'Screen keyboard', about: 'It floats: type with the mouse or a finger, or speak', icon: 'input-keyboard-symbolic', group: 'Tools', closes: true, there: () => !!ext._part_screenkeys,
+            get: () => ({on: ext._part_screenkeys.visible}), press: () => ext._part_screenkeys.toggle()});
+        // GNOME's own one, only while ours is off: one keyboard, not two
+        if (ext.conf.screenkeys !== 'on') this._toggle('osk', 'Keyboard on the screen', 'input-keyboard-symbolic', 'Accessibility', 'org.gnome.desktop.a11y.applications', 'screen-keyboard-enabled');
         this._toggle('magnifier', 'Zoom', 'zoom-in-symbolic', 'Accessibility', 'org.gnome.desktop.a11y.applications', 'screen-magnifier-enabled');
         this._toggle('reader', 'Screen reader', 'audio-speakers-symbolic', 'Accessibility', 'org.gnome.desktop.a11y.applications', 'screen-reader-enabled');
         this._toggle('sticky', 'Sticky keys', 'input-keyboard-symbolic', 'Accessibility', 'org.gnome.desktop.a11y.keyboard', 'stickykeys-enable');

@@ -1,4 +1,5 @@
 2026-12-25
+- A keyboard on the screen, in the Control Center: move it anywhere, three sizes, Persian and English, speak instead of typing, and Claude shows three ways to finish your sentence
 - Claude explains the screen: draw a box to translate it, “What does it mean?” on error messages, a button that reads selected text aloud, questions to a whole folder of PDFs with the file and page of each answer, and (only if you turn it on) a screen memory that finds “that site I saw yesterday” on this PC
 - Files, internet and privacy: find a photo by what is in it, tidy up Downloads, files that are there twice, how much internet you use and what is left of your package, low data, another DNS with one click, and who used the camera and the microphone
 - Around your work: a live capsule in the top bar (calls, timers, downloads, music), a big clock when you are away, rain, sea or a café in the background, a focus timer, how long you use each app, and the Persian month with holidays in the clock menu

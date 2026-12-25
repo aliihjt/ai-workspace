@@ -77,6 +77,8 @@ It updates itself every day; Settings › **Updates** shows what is new and can 
 - **Games:** Steam from Flathub (Windows games run through Proton), frame rate and heat on the game, a frame limit, pause and
   sleep, Remote Play, and the state of the graphics driver, all in Settings › Games.
 - **Files:** find a photo by what is in it (Persian and English, without the internet), a folder for each file in Downloads, and files that are there twice.
+- **Keyboard on the screen:** it floats where you put it, in three sizes, Persian (with half space) and English, with Ctrl, Alt and arrows when you need them. Speak instead of typing,
+  have it read aloud, or let Claude show three ways to finish the sentence.
 - **Understand what is on the screen:** draw a box and Claude translates it, “What does it mean?” on error messages, and a button that reads any selected text aloud
   (Persian and English, on the PC). Ask a folder of PDFs and documents a question, and the answer names the file and page.
 - **Screen memory (off until you turn it on):** finds “that site I saw yesterday” by its words. It never leaves the PC, keeps 14 days, and leaves out private windows and password apps.
@@ -162,6 +164,7 @@ Open **Settings › 4lii's Taste**. Start with **Simple**, **Balanced** or **Eve
 | Translate the screen | Draw a box around anything: other languages come in Persian, Persian comes in English. Claude gets a picture of the box. |
 | Error messages | “What does it mean?” on a message that something went wrong: what it is, and what to do |
 | Ask a folder | Settings › Files: a question about your PDFs and documents. Claude gets the pieces that fit, and says which file and page. |
+| Keyboard on the screen | Three ways to go on with your sentence, and “fix it”. Claude gets the text before the cursor when you click, never from password fields. |
 | Screenshots | Ask about one, take the words out of it, or hide the private parts by itself |
 | This PC | What makes it slow, which files can go, which startup apps you need, what an update broke. Claude only advises; you click. |
 | Control Center | Type or say it in the Control Center: “quieter, darker, no pop-ups”. Claude gets the names of the controls and how they are now. |
@@ -214,6 +217,7 @@ Open **Settings › 4lii's Taste**. Start with **Simple**, **Balanced** or **Eve
 | Suggestions | A feature offers itself when it helps, with one small button. At most one in 10 minutes; one you ignore three times stays away. Off and on again brings them all back. |
 | Floating buttons | They come where you need them, in any app: emoji, voice and clipboard while you type, copy and Ask Claude on selected text, places after you move a window. |
 | Emoji picker | The smiley next to the cursor and in the dock: search in English or Persian, click one and it is typed |
+| Keyboard on the screen | It floats: move it, make it bigger, Persian and English, or speak instead. In the Control Center; on a touch screen it comes by itself |
 | Show the language | A quick sign in the middle of the screen when the keyboard changes, like EN |
 | Control Center like on a phone | The top-right menu with controls you can move, size and add, on pages. Off: the plain one. |
 | Modes | Work, Movie, Game and Sleep: notifications, sound, light and power together. Everything goes back afterwards. |

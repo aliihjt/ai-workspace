@@ -187,6 +187,10 @@
   own picture › quick.py translate / error › a card; an error is found by its words, isError), `recall` (screen memory, OFF by default: recall.py, words + small picture in $DATA/recall, SQLite FTS5
   with secure_delete, 14 days; never private windows, password apps or full screen; Claude must never get it: --disallowedTools). `aifolder` = app/home/ask.js, quick.py folder: folder.py searches
   here (BM25, text kept in $DATA/folders), Claude gets only the pieces that fit. Words in a card: putWords() (Persian on the right; St takes alignment from the style only).
+- Keyboard on the screen (owner's wish, 2026-12-25): screenkeys.js (`screenkeys`; keylayouts.js = the keys, tested in Node), floating, moved by its head, place and size in $DATA/keyboard.json.
+  Letters by Main.inputMethod.commit (any language), special keys by position, apps without the input method (X11) by keyval, which needs that language in the system ("Add it"). Under a
+  grab only what is inside it gets clicks: each modal part calls hostKeys / unhostKeys (extras.js) and the keyboard moves in. It takes the place of GNOME's own (Keyboard.prototype open/close) on touch,
+  never on the lock screen or in GNOME's password windows. Speak = toggleDictation. Claude (`aikeys`): quick.py goon = three ways to go on, only by a click, never in password fields.
 - The Control Center (owner's wish, 2026-12-25: "like iOS 27, with all toggles and settings of all features"): controlcenter.js (`maccc`, works with
   Claude off) lays GNOME's own quick settings menu out like a phone's. GNOME's tiles stay in the menu's `_grid`, hidden; Controls.add(id, spec) makes a
   control from a tile (tile:), a slider or our own code (get / press / more); sizes s m l v w; pages in START, the person's layout in

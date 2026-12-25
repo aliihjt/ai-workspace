@@ -466,7 +466,7 @@ class DesktopTest(unittest.TestCase):
                                  "aibuttons", "aicenter", "aiwindows", "aipreview", "ailock",
                                  "aiwriting", "aishots", "aisystem", "aimodes", "aicontrol", "ainote", "airestore", "aifind", "ainames", "aicaptions", "aigames",
                                  "phone", "phonenotify", "phonecalls", "phonemedia", "phonesound", "phonecode", "phonelock",
-                                 "readaloud", "aitranslate", "aierror", "aifolder", "recall", "dns", "lowdata", "netuse", "sensors", "photosearch", "tidy", "island", "standby", "sounds", "focus", "eyebreaks", "screentime", "persiancal", "screentools", "windowtools", "awake", "sets", "snippets",
+                                 "screenkeys", "aikeys", "readaloud", "aitranslate", "aierror", "aifolder", "recall", "dns", "lowdata", "netuse", "sensors", "photosearch", "tidy", "island", "standby", "sounds", "focus", "eyebreaks", "screentime", "persiancal", "screentools", "windowtools", "awake", "sets", "snippets",
                                  "phonebattery", "phonepause", "aiphone"})
         for name in names:
             self.assertIn(name, aiw)
@@ -770,6 +770,29 @@ class DesktopTest(unittest.TestCase):
         home_js = read("app", "home", "home.js") + read("app", "home", "system.js")
         for page in re.findall(r"^    \['(\w+)', '", places, re.M):
             self.assertRegex(home_js, rf"(id: |\[|', )'{page}', ", page)
+
+    def test_screen_keyboard(self):
+        """The keyboard on the screen: every letter of both languages, a key's place on a real keyboard, spaces that fit."""
+        source = read("app", "shell", "claude@aiworkspace", "keylayouts.js") + r"""
+const all = l => LAYOUTS[l].rows.flat().concat(LAYOUTS[l].ends);
+console.log(JSON.stringify({en: all('en').map(k => k[0]).join(''), fa: all('fa').map(k => k[0]).join(''), whole: [...all('en'), ...all('fa'), ...SIGNS.flat()].every(k => k.length === 3 && k[0] && k[1] && Number.isInteger(k[2])),
+    c: all('en').find(k => k[0] === 'c')[2], v: all('en').find(k => k[0] === 'v')[2],
+    language: ['us', 'gb+dvorak', 'ir', 'ir+pes_keypad', 'de', undefined].map(languageOf), start: ['', 'Hi. ', 'Hi', 'Hi.', 'a\n', 'v1.5 '].map(startsSentence),
+    joined: [joined('I will', 'go now.'), joined('I will ', 'go'), joined('I will', ', then'), joined('می\u200c', 'روم')]}));"""
+        with tempfile.TemporaryDirectory() as d:
+            with open(os.path.join(d, "t.mjs"), "w", encoding="utf-8") as f:
+                f.write(source)
+            out = json.loads(subprocess.run(["node", os.path.join(d, "t.mjs")], capture_output=True, text=True, check=True).stdout)
+        self.assertLessEqual(set("abcdefghijklmnopqrstuvwxyz0123456789,."), set(out["en"]))
+        self.assertLessEqual(set("ابپتثجچحخدذرزژسشصضطظعغفقکگلمنوهی۰۱۲۳۴۵۶۷۸۹،."), set(out["fa"]))
+        self.assertTrue(out["whole"])
+        self.assertEqual((out["c"], out["v"]), (46, 47))
+        self.assertEqual(out["language"], ["en", "en", "fa", "fa", "", ""])
+        self.assertEqual(out["start"], [True, True, False, False, True, False])
+        self.assertEqual(out["joined"], [" go now. ", "go ", ", then ", "روم "])
+        keys = read("app", "shell", "claude@aiworkspace", "screenkeys.js")
+        for part in ("canAI('aikeys')", "_secret()", "toggleDictation()"):
+            self.assertIn(part, keys)
 
     def test_find_what_i_want(self):
         """Nobody has to know a feature's name: plain words find it, and what is turned off is not offered."""

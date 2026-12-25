@@ -75,7 +75,7 @@ export const SYSTEM = [
         ['pick', UI, 'cursor-size', 'Pointer size', '', [[24, 'Normal'], [32, 'Medium'], [48, 'Large'], [64, 'Larger'], [96, 'Largest']]],
         ['on', `${A11Y}.applications`, 'screen-magnifier-enabled', 'Zoom', 'Makes the screen bigger around the pointer'],
         ['on', `${A11Y}.applications`, 'screen-reader-enabled', 'Screen reader', 'Reads the screen aloud'],
-        ['on', `${A11Y}.applications`, 'screen-keyboard-enabled', 'Keyboard on the screen', ''],
+        ['on', `${A11Y}.applications`, 'screen-keyboard-enabled', 'Keyboard on the screen', 'Comes by itself when you click in a text field'],
         ['on', `${A11Y}.keyboard`, 'stickykeys-enable', 'Sticky keys', 'Press Shift, Ctrl or Alt first, then the other key'],
         ['on', 'org.gnome.desktop.wm.preferences', 'visual-bell', 'Flash the screen for alerts', ''],
     ], open: [['universal-access', 'All accessibility settings', '']]},

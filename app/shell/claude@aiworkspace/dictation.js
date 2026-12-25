@@ -138,7 +138,8 @@ export class Dictation {
         if (!m || !this._pill) return;
         const [, w] = this._pill.get_preferred_width(-1);
         const [, h] = this._pill.get_preferred_height(w);
-        this._pill.set_position(Math.round(m.x + (m.width - w) / 2), Math.round(m.y + m.height - h - 96));
+        const x = Math.round(m.x + (m.width - w) / 2), y = Math.round(m.y + m.height - h - 96);
+        this._pill.set_position(x, this._ext._part_screenkeys?.clear(x, y, w, h) ?? y);
     }
 
     _say(text) {

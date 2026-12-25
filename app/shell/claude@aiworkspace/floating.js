@@ -117,6 +117,7 @@ export class FloatingButtons {
         const ext = this._ext;
         return [
             [ext._part_emoji, 'face-smile-symbolic', 'Emoji', () => ext._part_emoji?.toggle({x: r.x, top: r.y, bottom: r.y + r.height})],
+            [ext._part_screenkeys && !ext._part_screenkeys.visible && Clutter.get_default_backend().get_default_seat().get_touch_mode(), 'input-keyboard-symbolic', 'Keyboard on the screen', () => ext._part_screenkeys?.show()],
             [ext.canDictate(), 'audio-input-microphone-symbolic', 'Speak, and it is typed here', () => ext.toggleDictation()],
             [ext.canAI('aiwriting'), ext.claudeIcon(), 'Claude writes it, or fixes what you wrote',
                 () => ext.openWriter({editable: true, at: {x: r.x, top: r.y, bottom: r.y + r.height}})],

@@ -70,6 +70,7 @@ export const FEATURES = [
     ['awake', 'awake', 'Keep the PC awake', 'No sleep, no dark screen', 'weather-clear-symbolic', 'awake no sleep screen off dark caffeine stay on download presentation'],
     ['saveset', 'sets', 'Open several apps together', 'Save the windows that are open now', 'view-grid-symbolic', 'apps together layout workspace save set open windows group'],
     ['snippets', 'snippets', 'Type a long text with a short word', 'Your snippets', 'insert-text-symbolic', 'snippet snippets shortcut text expand address signature phrase template'],
+    ['keyboard', 'screenkeys', 'Keyboard on the screen', 'Move it anywhere; type or speak', 'input-keyboard-symbolic', 'on screen keyboard virtual keyboard osk touch type with mouse broken keyboard persian letters'],
     ['emoji', 'emoji', 'Emoji', 'Pick one, and it is typed', 'face-smile-symbolic', 'emoji smiley sticker face heart'],
     ['screenshot', '', 'Take a screenshot', 'Or record the screen', 'applets-screenshooter-symbolic', 'screenshot picture photo of screen record video capture'],
     [['home', 'tools'], '', 'A website as an app', 'Its own window and icon', 'web-browser-symbolic', 'website site web app shortcut open like app instagram youtube whatsapp'],
