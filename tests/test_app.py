@@ -915,6 +915,12 @@ console.log(JSON.stringify([line([300, 100], [100, 110]), line([100, 100], [100,
                             silent.append(f"{folder}/{name}: {text[m.start():m.start() + 60]}")
         self.assertEqual(silent, [])
 
+    def test_licence_goes_with_the_app(self):
+        with open(os.path.join(APP, "LICENSE"), encoding="utf-8") as mine, open(os.path.join(APP, "..", "LICENSE"), encoding="utf-8") as root:
+            text = mine.read()
+            self.assertEqual(text, root.read())
+        self.assertIn("GNU GENERAL PUBLIC LICENSE\n                       Version 3", text)
+
     def test_guest_browser(self):
         code = """import {guestBrowser} from './guestweb.mjs';
 const g = (c, id) => guestBrowser(c, id, '/home/a', '/home/a/.cache');

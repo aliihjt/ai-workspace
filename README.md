@@ -395,5 +395,16 @@ Checks: `python3 -m unittest discover -s tests`. The desktop part: `dbus-run-ses
 
 ---
 
+## Licence
+
+4lii OS is free software under the [GNU General Public License, version 3](LICENSE) (GPL-3.0). You may use it, change it and share it.
+If you share a changed version, share its code under the same licence. It comes without any warranty.
+
+Copyright © 2026 the 4lii OS authors.
+
+Some parts belong to others and keep their own licences: the emoji names ([MIT and Unicode](app/assets/emoji.LICENSE.txt)) and the website's
+font ([Inter](docs/fonts/LICENSE.txt)). Programs, voices, models and themes that 4lii OS downloads on your PC are not part of this repo and have
+their own licences too. The models for signing in with the face are for non-commercial use only.
+
 4lii OS is an independent project. It is not made or endorsed by Zorin, Ubuntu, GNOME or Anthropic; their names belong to them.
 The dark app style is [WhiteSur](https://github.com/vinceliuice/WhiteSur-gtk-theme) by Vince Liu.

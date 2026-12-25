@@ -266,6 +266,8 @@
   name, FLAVOUR in the initrd keeps the live user "ubuntu"); sentences like "Welcome to Ubuntu" are inside Ubuntu's signed app: never patch it.
   Updates are the usual ones. Ubuntu's dock steps aside like Zorin's taskbar (TASKBARS). Test: build.yml with input iso=true (tools/iso-test.py: live system, an
   install on a virtual disk, its first log-in; uploads pictures only).
+- Licence: GPL-3.0 (the owner's choice, 2026-12-25). LICENSE is also in app/ (installed PCs and the ISO carry it; a test keeps them the same).
+  Code or pictures from others only with a licence that fits GPL-3.0, noted in README › Licence.
 - The website (docs/, plain HTML; GitHub Pages from main › /docs, https://aliihjt.github.io/ai-workspace/): nothing from other servers (no
   Google fonts). Its theme picker changes the picture and the page's colours together (site.js, style.css data-theme). Pictures are
   real screenshots; take them again when the desktop's look changes. Only claims that are true in the app: README and page say the same.
