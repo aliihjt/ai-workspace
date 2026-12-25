@@ -27,6 +27,7 @@ import {ScreenTimePage} from './screentime.js';
 import {PlansPage} from './plans.js';
 import {shopGroup} from './shop.js';
 import {snippetsGroup} from './snippets.js';
+import {VaultGroup} from './vault.js';
 import {SafetyPage} from './safety.js';
 import {UpdatesPage} from './updates.js';
 import {SYSTEM, systemPage, wordsOf} from './system.js';
@@ -321,10 +322,22 @@ class HomeWindow {
         this.window.add_controller(keys);
     }
 
+    _guestGroup() {
+        const group = new Adw.PreferencesGroup({title: 'Guest mode', description: 'For lending this PC for a moment. Someone who tries hard can still find files: put what is private in the locked folder.'});
+        group.add(this.taste.row('guest', 'Use it', 'A clean browser, a calculator and games; your windows, chats and notifications are away'));
+        const row = new Adw.ActionRow({title: 'Start it now', subtitle: 'To end it, click End and give the password of this PC', activatable: true});
+        row.add_suffix(new Gtk.Image({icon_name: 'go-next-symbolic', css_classes: ['dim-label']}));
+        row.connect('activated', () => call('Action', new GLib.Variant('(s)', ['guest'])));
+        group.add(row);
+        return group;
+    }
+
     show(id, tab = null) {
         const system = SYSTEM.find(p => p.id === id);
         if (system && !this.stack.get_child_by_name(id)) {
-            this.stack.add_named(systemPage(system, id === 'privacy' ? sensorsGroup(this.taste.row('sensors', 'Watch them', 'It also says so when an app turns the camera on')) : null), id);
+            this.stack.add_named(systemPage(system, id === 'privacy' ? [
+                new VaultGroup(this.taste.row('locked', 'Use it', 'In the Control Center, and in the menu when you right-click files')).widget, this._guestGroup(),
+                sensorsGroup(this.taste.row('sensors', 'Watch them', 'It also says so when an app turns the camera on'))] : null), id);
             this.taste.sync();
         }
         this.stack.visible_child_name = id;
@@ -732,6 +745,8 @@ class HomeWindow {
             ['Show me how', 'Claude points at the button to press, step by step', 'find-location-symbolic', action('guide', true)],
             ['English practice', 'Speak with Claude and be corrected gently', 'audio-input-microphone-symbolic', action('practice', true)],
             ['Shelf', 'Files wait here while you go somewhere else', 'folder-download-symbolic', action('shelf', true)],
+            ['Locked folder', 'Opens with its password; click again to lock it', 'system-lock-screen-symbolic', action('locked', true)],
+            ['Guest mode', 'Someone else uses this PC for a moment; your things are away', 'avatar-default-symbolic', action('guest', true)],
             ['Read aloud', 'The text you selected, in a voice of this PC; again to stop', 'audio-speakers-symbolic', action('readaloud')],
             ['Pick a colour', 'Click anywhere on the screen', 'color-select-symbolic', action('colour', true)],
             ['Clipboard history', 'The last things you copied; pick one to paste it', 'edit-paste-symbolic',

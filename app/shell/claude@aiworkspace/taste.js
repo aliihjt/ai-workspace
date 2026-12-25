@@ -21,7 +21,7 @@ export const DEFAULTS = {
     phone: 'on', phonenotify: 'on', phonecalls: 'on', phonemedia: 'on', phonesound: 'off', dns: 'on', lowdata: 'on', netuse: 'on', sensors: 'on', photosearch: 'on', tidy: 'on', island: 'on', standby: 'on', sounds: 'on', focus: 'on', eyebreaks: 'off', screentime: 'on', persiancal: 'on', screentools: 'on', windowtools: 'on', awake: 'on', sets: 'on', snippets: 'on', phonecode: 'on', phonelock: 'off', phonebattery: 'on', phonepause: 'on', aiphone: 'on', aikeys: 'on', readaloud: 'on', aitranslate: 'on', aierror: 'on', aifolder: 'on', recall: 'off',
     aiwriting: 'on', aishots: 'on', aisystem: 'on', aimodes: 'on', aicontrol: 'on', ainote: 'on', airestore: 'on',
     aifind: 'on', ainames: 'on', aicaptions: 'on', aigames: 'on',
-    recorder: 'on', studio: 'on', aireply: 'on', aistudio: 'on', plans: 'on', aiplans: 'on', aiguide: 'on', aipractice: 'on', shelf: 'on', gestures: 'on', softwindows: 'on', scrolllevels: 'on', findpointer: 'on', livewall: 'off', wplans: 'on', wcountdown: 'on', wprices: 'on', wmusic: 'on', wphoto: 'off', aibuttons: 'on', aicenter: 'on', aiwindows: 'on', aipreview: 'on', ailock: 'on',
+    recorder: 'on', studio: 'on', aireply: 'on', aistudio: 'on', plans: 'on', aiplans: 'on', aiguide: 'on', aipractice: 'on', shelf: 'on', gestures: 'on', softwindows: 'on', scrolllevels: 'on', findpointer: 'on', livewall: 'off', wplans: 'on', wcountdown: 'on', wprices: 'on', wmusic: 'on', wphoto: 'off', locked: 'on', guest: 'on', aibuttons: 'on', aicenter: 'on', aiwindows: 'on', aipreview: 'on', ailock: 'on',
     holdtime: 'normal', voice: 'auto', answers: 'short', iconshape: 'rounded', hearing: 'accurate', hearlang: 'auto',
     access: 'smart', wakeword: 'hey', wakesense: 'normal',
 };
@@ -208,6 +208,8 @@ export const PAGES = [
             ['sounds', 'Background sounds', 'In the Control Center: rain, sea, wind, fire or a café, made on this PC'],
         ]},
         {title: 'Internet and privacy', rows: [
+            ['guest', 'Guest mode', 'For lending this PC for a moment: only a clean browser, a calculator and games. Your windows, chats and notifications are away; ending it asks for the password.'],
+            ['locked', 'Locked folder', 'A folder with its own password, encrypted. It locks itself with the screen. Made in Settings › Privacy.'],
             ['sensors', 'Camera and microphone', 'Says when an app uses the camera, and keeps a list of who used both, in Settings › Privacy'],
             ['netuse', 'Internet use', 'How much each day, and a warning before your package is used up'],
             ['lowdata', 'Low data', 'In the Control Center: updates and cloud files wait, for slow or costly internet'],

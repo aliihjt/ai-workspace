@@ -466,7 +466,7 @@ class DesktopTest(unittest.TestCase):
                                  "aibuttons", "aicenter", "aiwindows", "aipreview", "ailock",
                                  "aiwriting", "aishots", "aisystem", "aimodes", "aicontrol", "ainote", "airestore", "aifind", "ainames", "aicaptions", "aigames",
                                  "phone", "phonenotify", "phonecalls", "phonemedia", "phonesound", "phonecode", "phonelock",
-                                 "screenkeys", "recorder", "studio", "aireply", "aistudio", "plans", "aiplans", "aiguide", "aipractice", "shelf", "gestures", "softwindows", "scrolllevels", "findpointer", "livewall", "wplans", "wcountdown", "wprices", "wmusic", "wphoto", "aikeys", "readaloud", "aitranslate", "aierror", "aifolder", "recall", "dns", "lowdata", "netuse", "sensors", "photosearch", "tidy", "island", "standby", "sounds", "focus", "eyebreaks", "screentime", "persiancal", "screentools", "windowtools", "awake", "sets", "snippets",
+                                 "screenkeys", "recorder", "studio", "aireply", "aistudio", "plans", "aiplans", "aiguide", "aipractice", "shelf", "gestures", "softwindows", "scrolllevels", "findpointer", "livewall", "wplans", "wcountdown", "wprices", "wmusic", "wphoto", "locked", "guest", "aikeys", "readaloud", "aitranslate", "aierror", "aifolder", "recall", "dns", "lowdata", "netuse", "sensors", "photosearch", "tidy", "island", "standby", "sounds", "focus", "eyebreaks", "screentime", "persiancal", "screentools", "windowtools", "awake", "sets", "snippets",
                                  "phonebattery", "phonepause", "aiphone"})
         for name in names:
             self.assertIn(name, aiw)
@@ -495,7 +495,7 @@ class DesktopTest(unittest.TestCase):
         self.assertIn("this._emitEvent(msg)", ext)
         # only GTK, libadwaita, GLib and the extension's own shared files: nothing to install
         for module in re.findall(r"^import .* from '([^']+)';", home, re.M):
-            self.assertTrue(module.startswith(("gi://", "../shell/claude@aiworkspace/")) or module in ("./about.js", "./updates.js", "./pc.js", "./system.js", "./games.js", "./phone.js", "./snippets.js", "./shop.js", "./plans.js", "./panels.js", "./files.js", "./ask.js", "./recall.js", "./internet.js", "./screentime.js", "./cloud.js", "./safety.js", "cairo", "system"),
+            self.assertTrue(module.startswith(("gi://", "../shell/claude@aiworkspace/")) or module in ("./about.js", "./updates.js", "./pc.js", "./system.js", "./games.js", "./phone.js", "./snippets.js", "./shop.js", "./plans.js", "./panels.js", "./files.js", "./ask.js", "./recall.js", "./internet.js", "./screentime.js", "./cloud.js", "./safety.js", "./vault.js", "cairo", "system"),
                             module)
         self.assertNotIn("resource:///org/gnome/shell", read("app", "shell", "claude@aiworkspace", "customize.js"))
         setup = read("app", "setup.sh")
@@ -893,6 +893,55 @@ console.log(JSON.stringify([line([300, 100], [100, 110]), line([100, 100], [100,
                 f.write(code)
             out = json.loads(subprocess.run(["node", os.path.join(d, "t.mjs")], capture_output=True, text=True, check=True).stdout)
         self.assertEqual(out, ["left", "down right", "down up", ""])
+
+    def test_every_picture_button_has_a_hint(self):
+        """the owner's rule: a button with only a sign on it says what it does while the pointer is on it"""
+        silent = []
+        for name in sorted(os.listdir(EXT)):
+            if not name.endswith(".js"):
+                continue
+            with open(os.path.join(EXT, name), encoding="utf-8") as f:
+                text = f.read()
+            for m in re.finditer(r"([\w.]+) = new St\.Button\(\{[^;]*?child: new St\.Icon\(", text):
+                if not re.search(r"hint\(" + re.escape(m[1]) + r"\b", text):
+                    silent.append(f"{name}: {m[1]}")
+        for folder in ("home", "files", "shots", "preview"):
+            for name in sorted(os.listdir(os.path.join(APP, folder))):
+                if name.endswith(".js"):
+                    with open(os.path.join(APP, folder, name), encoding="utf-8") as f:
+                        text = f.read()
+                    for m in re.finditer(r"new Gtk\.(?:Toggle)?Button\(\{icon_name", text):
+                        if "tooltip" not in text[m.start():m.start() + 500]:
+                            silent.append(f"{folder}/{name}: {text[m.start():m.start() + 60]}")
+        self.assertEqual(silent, [])
+
+    def test_guest_browser(self):
+        code = """import {guestBrowser} from './guestweb.mjs';
+const g = (c, id) => guestBrowser(c, id, '/home/a', '/home/a/.cache');
+console.log(JSON.stringify([g('firefox %u', 'firefox.desktop'), g('/usr/bin/flatpak run --branch=stable com.brave.Browser @@u %U @@', 'com.brave.Browser.desktop'),
+    g('env X=1 /snap/bin/firefox %u', 'firefox_firefox.desktop'), g('epiphany %U', 'org.gnome.Epiphany.desktop')]));"""
+        with tempfile.TemporaryDirectory() as d:
+            shutil.copy(os.path.join(EXT, "guestweb.js"), os.path.join(d, "guestweb.mjs"))
+            with open(os.path.join(d, "t.mjs"), "w", encoding="utf-8") as f:
+                f.write(code)
+            out = json.loads(subprocess.run(["node", os.path.join(d, "t.mjs")], capture_output=True, text=True, check=True).stdout)
+        self.assertEqual(out[0]["argv"], ["firefox", "--new-instance", "--profile", "/home/a/.cache/4lii-guest"])
+        self.assertEqual(out[1]["folder"], "/home/a/.var/app/com.brave.Browser/cache/4lii-guest")
+        self.assertNotIn("@@", " ".join(out[1]["argv"]))
+        self.assertEqual(out[2]["folder"], "/home/a/snap/firefox/common/4lii-guest")
+        self.assertIsNone(out[3])
+
+    def test_locked_folder_leaves_no_traces(self):
+        sys.path.insert(0, os.path.join(APP, "system"))
+        try:
+            import vault
+            text = ('<xbel>\n  <bookmark href="file:///home/a/Locked/x.pdf" added="1">\n    <info/>\n  </bookmark>\n'
+                    '  <bookmark href="file:///home/a/Locked%20not/y.pdf" added="1">\n    <info/>\n  </bookmark>\n</xbel>')
+            left = vault.forget(text, "file:///home/a/Locked")
+            self.assertNotIn("x.pdf", left)
+            self.assertIn("y.pdf", left)
+        finally:
+            sys.path.pop(0)
 
     def test_background_sounds(self):
         sys.path.insert(0, os.path.join(APP, "system"))

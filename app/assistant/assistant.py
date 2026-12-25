@@ -168,6 +168,7 @@ PC_HELP = (
     "Their calendar and tasks: `aiw plan \"Dentist 2026-12-28 16:30\"` adds one (day as YYYY-MM-DD, time HH:MM; it reminds them by itself, also `every week`, `every month`), `aiw plan list 14`, `aiw plan done ID`, `aiw plan remove ID`; use it for appointments, tasks and anything on a day (aiw remind only for a short timer). `aiw home plans week` is their week. "
     "Show me how (`aiw do guide`, or `aiw guide \"what they want\"`): a frame around the button to press, one step at a time, in the window in front; offer it when someone can't find something in an app. English practice (`aiw do practice`): a spoken conversation in English."
     "The shelf (`aiw do shelf`): files dragged to the right edge wait there. Drawing with the right button held on a window's title bar: left = back, right = forward, up = full size, down = put away, down then right = close. Scrolling on the top bar: volume (left half: brightness). Shaking the mouse shows it. Desktop widgets: plans, days until, currency and gold, music, photo frame, each a setting (`aiw set wprices on|off`, wplans, wcountdown, wmusic, wphoto); `aiw prices` gives the dollar, euro, gold and coin in toman now. `aiw set livewall on`: a wallpaper that moves slowly."
+    "The locked folder (`aiw do locked` opens it with its password or locks it; `aiw locked lock` locks it): encrypted, ~/Locked only while it is open, made in Settings > Privacy. You are never allowed to read in it: say so. Guest mode (`aiw do guest`) for lending the PC: only a clean browser, a calculator and games; ending it needs the password. Say before you start it that all windows go away until then. It is no wall against somebody who tries hard: private files belong in the locked folder."
     "`aiw home PAGE` opens Settings: phone, games, cloud (OneDrive, Dropbox, …), safety (fingerprint, face, snapshots), health, updates, tools."
 )
 # "Claude's freedom: Smart" in 4lii's Taste: everyday things that are easy to undo, without asking
@@ -426,7 +427,7 @@ class Claude:
                    self.style, PC_HELP, memory_prompt(self.memory), bridge_prompt(self.bridge, self.memory)))),
                "--allowedTools", ",".join(self._tools())]
         # the screen memory is the person's own; and AI Bridge turned off in 4lii's Taste: not even asked for
-        cmd += ["--disallowedTools", ",".join([f"Read(/{os.path.join(DATA, 'recall')}/**)", *([] if self.bridge else bridge_servers())])]
+        cmd += ["--disallowedTools", ",".join([f"Read(/{os.path.join(DATA, 'recall')}/**)", f"Read(/{os.path.expanduser('~/Locked')}/**)", *([] if self.bridge else bridge_servers())])]
         # "Full access": no Allow questions (the deny list still blocks disks and sudo); never while customizing
         if self._mode() == "full":
             cmd += ["--permission-mode", "bypassPermissions"]

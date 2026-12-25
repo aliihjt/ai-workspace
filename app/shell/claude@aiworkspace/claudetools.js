@@ -239,7 +239,7 @@ export class Recall {
     // a picture when another window or page is in front since the last look, or the same one for 3 minutes; the person must be there
     look() {
         const win = global.display.focus_window, now = Date.now() / 1000;
-        if (this._busy || !win || Main.sessionMode.isLocked || Main.modalCount > 0 || global.backend.get_core_idle_monitor().get_idletime() > REST_S * 1000) return false;
+        if (this._busy || !win || this._ext._part_locked?.isOpen || Main.sessionMode.isLocked || Main.modalCount > 0 || global.backend.get_core_idle_monitor().get_idletime() > REST_S * 1000) return false;
         const app = Shell.WindowTracker.get_default().get_window_app(win), title = win.get_title() ?? '', id = app?.get_id() ?? '';
         if (win.is_fullscreen() || win.get_window_type() !== Meta.WindowType.NORMAL || SECRET.test(title) || SECRET_APPS.test(`${id} ${win.get_wm_class()}`)) return false;
         const name = `${id} ${title}`;

@@ -136,10 +136,10 @@ case "$cmd" in
         exec python3 "$APP/assistant/assistant.py" --wake-test
         ;;
     do)
-        # start a tool of the desktop: aiw do captions|record|studio|shop|plans|week|guide|practice|shelf|note|stage|snap|clipboard|dictate|emoji|keyboard|screenshot|controls|words|colour|ontop|mini|snippets|saveset|awake|standby|sound|focus|screentime|photos|tidy|twice|netuse|lowdata|sensors|readaloud|translate|whatserror|askfolder|seen|phonescreen|phonephotos|set-NAME|sound-rain|dns-shecan
+        # start a tool of the desktop: aiw do captions|record|studio|shop|plans|week|guide|practice|shelf|locked|guest|note|stage|snap|clipboard|dictate|emoji|keyboard|screenshot|controls|words|colour|ontop|mini|snippets|saveset|awake|standby|sound|focus|screentime|photos|tidy|twice|netuse|lowdata|sensors|readaloud|translate|whatserror|askfolder|seen|phonescreen|phonephotos|set-NAME|sound-rain|dns-shecan
         case "${1:-}" in
-            captions | record | studio | shop | plans | week | guide | practice | shelf | note | stage | snap | clipboard | dictate | emoji | keyboard | screenshot | controls | words | colour | ontop | mini | snippets | saveset | awake | standby | sound | focus | screentime | photos | tidy | twice | netuse | lowdata | sensors | readaloud | translate | whatserror | askfolder | seen | phonescreen | phonephotos | set-* | sound-* | dns-*) ;;
-            *) echo "Usage: aiw do captions|record|studio|shop|plans|week|guide|practice|shelf|note|stage|snap|clipboard|dictate|emoji|keyboard|screenshot|controls|words|colour|ontop|mini|snippets|saveset|awake|standby|sound|focus|screentime|photos|tidy|twice|netuse|lowdata|sensors|readaloud|translate|whatserror|askfolder|seen|phonescreen|phonephotos|set-NAME|sound-rain|dns-shecan" >&2; exit 2 ;;
+            captions | record | studio | shop | plans | week | guide | practice | shelf | locked | guest | note | stage | snap | clipboard | dictate | emoji | keyboard | screenshot | controls | words | colour | ontop | mini | snippets | saveset | awake | standby | sound | focus | screentime | photos | tidy | twice | netuse | lowdata | sensors | readaloud | translate | whatserror | askfolder | seen | phonescreen | phonephotos | set-* | sound-* | dns-*) ;;
+            *) echo "Usage: aiw do captions|record|studio|shop|plans|week|guide|practice|shelf|locked|guest|note|stage|snap|clipboard|dictate|emoji|keyboard|screenshot|controls|words|colour|ontop|mini|snippets|saveset|awake|standby|sound|focus|screentime|photos|tidy|twice|netuse|lowdata|sensors|readaloud|translate|whatserror|askfolder|seen|phonescreen|phonephotos|set-NAME|sound-rain|dns-shecan" >&2; exit 2 ;;
         esac
         gdbus call --session --dest org.aiworkspace.Claude --object-path /org/aiworkspace/Claude \
             --method org.aiworkspace.Claude.Action "$1" >/dev/null 2>&1 ||
@@ -371,7 +371,7 @@ json.dump(modes, open(sys.argv[1], "w"), ensure_ascii=False)' "$DATA/modes.json"
         key="${1:-}"
         value="${2:-}"
         usage="Usage: aiw set KEY VALUE   (the same settings as the 4lii's Taste window)
-  enabled|recorder|studio|aireply|aistudio|plans|aiplans|aiguide|aipractice|shelf|gestures|softwindows|scrolllevels|findpointer|livewall|wplans|wcountdown|wprices|wmusic|wphoto|hold|wake|autolisten|speak|screen|glow|selection|memory|bridge|aiindicator|files|history|search|rainbowmenus|rainbowwork|rainbowapps|appicons|macbar|smartmenu|maclook|macdock|maccc|clipboard|dictation|live|notifications|center|snap|switcher|preview|osd|lock|shots|appvolume|sysmon|modes|autodark|widgets|langpill|emoji|restore|floating|splash|corners|stage|captions|filetools|suggest|gametile|fpsshow|phone|phonenotify|phonecalls|phonemedia|phonesound|screenkeys|aikeys|readaloud|aitranslate|aierror|aifolder|recall|dns|lowdata|netuse|sensors|photosearch|tidy|island|standby|sounds|focus|eyebreaks|screentime|persiancal|screentools|windowtools|awake|sets|snippets|phonecode|phonelock|phonebattery|phonepause|aiphone|aibuttons|aicenter|aiwindows|aipreview|ailock|aiwriting|aishots|aisystem|aimodes|aicontrol|ainote|airestore|aifind|ainames|aicaptions|aigames  on|off
+  enabled|recorder|studio|aireply|aistudio|plans|aiplans|aiguide|aipractice|shelf|gestures|softwindows|scrolllevels|findpointer|livewall|wplans|wcountdown|wprices|wmusic|wphoto|locked|guest|hold|wake|autolisten|speak|screen|glow|selection|memory|bridge|aiindicator|files|history|search|rainbowmenus|rainbowwork|rainbowapps|appicons|macbar|smartmenu|maclook|macdock|maccc|clipboard|dictation|live|notifications|center|snap|switcher|preview|osd|lock|shots|appvolume|sysmon|modes|autodark|widgets|langpill|emoji|restore|floating|splash|corners|stage|captions|filetools|suggest|gametile|fpsshow|phone|phonenotify|phonecalls|phonemedia|phonesound|screenkeys|aikeys|readaloud|aitranslate|aierror|aifolder|recall|dns|lowdata|netuse|sensors|photosearch|tidy|island|standby|sounds|focus|eyebreaks|screentime|persiancal|screentools|windowtools|awake|sets|snippets|phonecode|phonelock|phonebattery|phonepause|aiphone|aibuttons|aicenter|aiwindows|aipreview|ailock|aiwriting|aishots|aisystem|aimodes|aicontrol|ainote|airestore|aifind|ainames|aicaptions|aigames  on|off
   theme  own|aurora|ocean|sunset|rain|rose|forest|day, or one Claude made (aiw theme list)
   access  smart|ask|full (Claude's freedom)
   holdtime  short|normal|long   voice|hearlang  auto|fa|en   hearing  accurate|fast   answers  short|detailed
@@ -380,7 +380,7 @@ json.dump(modes, open(sys.argv[1], "w"), ensure_ascii=False)' "$DATA/modes.json"
   fpslimit     0|30|40|60|75|90|120|144|165
   wakeword  hey|claude|computer|jarvis   wakesense  easy|normal|strict"
         case "$key" in
-            enabled | recorder | studio | aireply | aistudio | plans | aiplans | aiguide | aipractice | shelf | gestures | softwindows | scrolllevels | findpointer | livewall | wplans | wcountdown | wprices | wmusic | wphoto | hold | wake | autolisten | speak | screen | glow | selection | memory | bridge | aiindicator | files | history | search | rainbowmenus | rainbowwork | rainbowapps | appicons | macbar | smartmenu | maclook | macdock | maccc | clipboard | dictation | live | notifications | center | snap | switcher | preview | osd | lock | shots | appvolume | sysmon | modes | autodark | widgets | langpill | emoji | restore | floating | splash | corners | stage | captions | filetools | suggest | gametile | fpsshow | phone | phonenotify | phonecalls | phonemedia | phonesound | screenkeys | aikeys | readaloud | aitranslate | aierror | aifolder | recall | dns | lowdata | netuse | sensors | photosearch | tidy | island | standby | sounds | focus | eyebreaks | screentime | persiancal | screentools | windowtools | awake | sets | snippets | phonecode | phonelock | phonebattery | phonepause | aiphone | aibuttons | aicenter | aiwindows | aipreview | ailock | aiwriting | aishots | aisystem | aimodes | aicontrol | ainote | airestore | aifind | ainames | aicaptions | aigames)
+            enabled | recorder | studio | aireply | aistudio | plans | aiplans | aiguide | aipractice | shelf | gestures | softwindows | scrolllevels | findpointer | livewall | wplans | wcountdown | wprices | wmusic | wphoto | locked | guest | hold | wake | autolisten | speak | screen | glow | selection | memory | bridge | aiindicator | files | history | search | rainbowmenus | rainbowwork | rainbowapps | appicons | macbar | smartmenu | maclook | macdock | maccc | clipboard | dictation | live | notifications | center | snap | switcher | preview | osd | lock | shots | appvolume | sysmon | modes | autodark | widgets | langpill | emoji | restore | floating | splash | corners | stage | captions | filetools | suggest | gametile | fpsshow | phone | phonenotify | phonecalls | phonemedia | phonesound | screenkeys | aikeys | readaloud | aitranslate | aierror | aifolder | recall | dns | lowdata | netuse | sensors | photosearch | tidy | island | standby | sounds | focus | eyebreaks | screentime | persiancal | screentools | windowtools | awake | sets | snippets | phonecode | phonelock | phonebattery | phonepause | aiphone | aibuttons | aicenter | aiwindows | aipreview | ailock | aiwriting | aishots | aisystem | aimodes | aicontrol | ainote | airestore | aifind | ainames | aicaptions | aigames)
                 [[ $value =~ ^(on|off)$ ]] ;;
             holdtime) [[ $value =~ ^(short|normal|long)$ ]] ;;
             voice | hearlang) [[ $value =~ ^(auto|fa|en)$ ]] ;;
@@ -435,7 +435,19 @@ json.dump(modes, open(sys.argv[1], "w"), ensure_ascii=False)' "$DATA/modes.json"
         ;;
     prices)
         # aiw prices: dollar, euro, gold and coin in Iran's free market, from tgju.org
-        python3 "$HERE/system/prices.py" "${@:2}"
+        python3 "$HERE/system/prices.py" "$@"
+        ;;
+    locked)
+        # the locked folder: aiw locked [status|lock] | put FILE…  (the desktop asks for the password)
+        if [ "${1:-}" = put ]; then
+            python3 -I - "$DATA/locked-put.json" "${@:2}" <<'PY'
+import json, os, sys
+with os.fdopen(os.open(sys.argv[1], os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as f:
+    json.dump([os.path.abspath(p) for p in sys.argv[2:] if p], f)
+PY
+            exec "$0" "do" locked
+        fi
+        python3 -I "$HERE/system/vault.py" "$([ "${1:-}" = lock ] && echo lock || echo status)"
         ;;
     webapp)
         # websites as apps: aiw webapp add ADDRESS [NAME] | list | remove ID | open ID
@@ -591,7 +603,11 @@ json.dump(modes, open(sys.argv[1], "w"), ensure_ascii=False)' "$DATA/modes.json"
         python3 -I "$APP/system/games.py" hud-off >/dev/null 2>&1     # and its numbers and limit go
         python3 -I "$APP/system/cloud.py" remove-all 2>/dev/null | grep -q unsent &&  # the clouds leave Files
             echo "A cloud still has files to send: it stays in ~/Cloud until they are sent."
-        for f in 'Ask Claude' 'Ready to post or send' 'Rename files' 'Send to a phone or PC'; do rm -f "${XDG_DATA_HOME:-$HOME/.local/share}/nautilus/scripts/$f"; done
+        for f in 'Ask Claude' 'Lock away' 'Ready to post or send' 'Rename files' 'Send to a phone or PC'; do rm -f "${XDG_DATA_HOME:-$HOME/.local/share}/nautilus/scripts/$f"; done
+        if [ -f "$HOME/.4lii-locked/gocryptfs.conf" ]; then  # it is theirs: locked, and it stays
+            python3 -I "$APP/system/vault.py" lock --now >/dev/null 2>&1
+            echo "Your locked folder stays (~/.4lii-locked). Without 4lii OS, the app gocryptfs from the system's store opens it with the same password."
+        fi
         rm -f "$APPS"/aiweb-*.desktop "$APPS/org.localsend.localsend_app.desktop"  # websites as apps, LocalSend
         rm -f "${XDG_DATA_HOME:-$HOME/.local/share}"/icons/hicolor/256x256/apps/{aiweb-*,localsend}.png
         remove_mac_look  # the look from before and Zorin's taskbar come back
@@ -645,8 +661,9 @@ aiw taste       open Settings at 4lii's Taste (all settings)
 aiw wake-test   check that "Hey Claude" works: shows the microphone level and what it hears
 aiw tweak list  the changes Claude made in "Customize your OS how you want"; aiw tweak undo ID|all  undoes them
 aiw missed      "What did I miss?": Claude sums up the notifications waiting for you
+aiw locked [lock|put FILE…]   the folder with its own password
 aiw webapp add ADDRESS   a website as an app (list, remove ID)      aiw send FILE   to a phone or PC on your Wi-Fi
-aiw do captions|record|studio|shop|plans|week|guide|practice|shelf|note|stage|snap|clipboard|dictate|emoji|keyboard|screenshot|controls|words|colour|ontop|mini|snippets|saveset|awake|standby|sound|focus|screentime|photos|tidy|twice|netuse|lowdata|sensors|readaloud|translate|whatserror|askfolder|seen|phonescreen|phonephotos|set-NAME|sound-rain|dns-shecan   start a tool of the desktop
+aiw do captions|record|studio|shop|plans|week|guide|practice|shelf|locked|guest|note|stage|snap|clipboard|dictate|emoji|keyboard|screenshot|controls|words|colour|ontop|mini|snippets|saveset|awake|standby|sound|focus|screentime|photos|tidy|twice|netuse|lowdata|sensors|readaloud|translate|whatserror|askfolder|seen|phonescreen|phonephotos|set-NAME|sound-rain|dns-shecan   start a tool of the desktop
 aiw games       Steam and games: status, install, open, pause PID, continue
 aiw phone       your iPhone over Bluetooth: status, recent, notifications, call NUMBER, answer, hangup, play, pause
 aiw rename FILES   many names at once, with a preview

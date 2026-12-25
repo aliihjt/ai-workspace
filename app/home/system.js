@@ -223,7 +223,7 @@ export function systemPage(page, extra = null) {
         row.connect('activated', () => openPanel(row, panel));
         more.add(row);
     }
-    if (extra) widget.add(extra);
+    for (const group of extra ?? []) widget.add(group);
     widget.add(more);
     return widget;
 }

@@ -151,6 +151,7 @@ export class Island {
             keys: [['media-skip-backward-symbolic', 'Back', () => p.previous()], ['media-playback-pause-symbolic', 'Pause', () => p.playPause()], ['media-skip-forward-symbolic', 'Next', () => p.next()]]});
         const sound = ext._part_sounds?.playing;
         if (sound) list.push({icon: 'weather-showers-symbolic', words: sound, about: 'Background sound', keys: [['media-playback-stop-symbolic', 'Stop', () => ext._part_sounds?.stop()]]});
+        if (ext._part_locked?.isOpen) list.push({icon: 'changes-allow-symbolic', words: 'Locked folder open', about: 'Anyone here can read it now', keys: [['system-lock-screen-symbolic', 'Lock it', () => ext._part_locked?.lock()]]});
         if (ext._part_readaloud?.reading) list.push({icon: 'audio-speakers-symbolic', words: 'Reading', about: 'Read aloud', keys: [['media-playback-stop-symbolic', 'Stop', () => ext._part_readaloud?.stop()]]});
         for (const {what, app} of ext._part_sensors?.using ?? []) list.push({icon: what === 'camera' ? 'camera-web-symbolic' : 'audio-input-microphone-symbolic', words: app, about: `Uses the ${what}`,
             keys: [['security-high-symbolic', 'Who used it, and when', () => ext.openHome('privacy')]]});
