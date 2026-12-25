@@ -52,20 +52,13 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - name: Bluetooth, the sound system and a virtual iPhone
+      - name: Room and the tools for a virtual PC
         run: |
           sudo apt-get update -q
-          sudo apt-get install -y -q bluez bluez-obexd pipewire pipewire-pulse pulseaudio-utils wireplumber libspa-0.2-bluetooth libspa-0.2-modules python3-gi \
-            dbus-user-session "linux-modules-extra-$(uname -r)" >/dev/null
-          sudo modprobe hci_vhci && sudo modprobe bluetooth && sudo modprobe rfcomm
-          sudo systemctl start bluetooth
-          sudo loginctl enable-linger "$USER"
-          python3 -m venv /tmp/v && /tmp/v/bin/pip install -q bumble==0.0.236
+          sudo apt-get install -y -q qemu-system-x86 qemu-utils cloud-image-utils imagemagick >/dev/null
+          sudo chmod 666 /dev/kvm
       - name: Pair, notifications, media, calls, away and back
-        run: |
-          export XDG_RUNTIME_DIR=/run/user/$(id -u) DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u)/bus
-          systemctl --user start pipewire pipewire-pulse wireplumber
-          python3 tools/phone-test.py /tmp/v/bin/python
+        run: python3 tools/phone-vm.py out
 
   try-it:
     needs: check
