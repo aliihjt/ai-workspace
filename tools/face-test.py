@@ -91,7 +91,7 @@ def main():
     run("convert", "stranger.png", "-crop", "320x240+130+170", "+repage", "-resize", "640x480!", "stranger.jpg")
 
     os.makedirs(f"{OUT}/cam", exist_ok=True)
-    run(sys.executable, f"{ROOT}/tools/face/poses.py", "me.jpg", "cam", "330", "245", "210")
+    run(sys.executable, f"{ROOT}/tools/face/poses.py", "me.jpg", "cam", "330", "245", "210", "313", "312")
     run("cp", "me.jpg", "stranger.jpg", f"{ROOT}/tools/face/enroll.js", "cam/")
 
     tpm = subprocess.Popen(["swtpm", "socket", "--tpm2", "--tpmstate", f"dir={OUT}/tpm", "--ctrl", f"type=unixio,path={OUT}/tpm/sock"])
@@ -153,8 +153,8 @@ def steps(pc):
     if problems:
         return  # the rest would only repeat it
     check("no sign-in file changed", ssh("cd /etc/pam.d && sha256sum $(ls | grep -v gdm-face)")[1] == before)
-    check("an update of another package does not add the face to the password",
-          ssh("pam-auth-update --package; grep -rl pam_gaze /etc/pam.d")[1] == "/etc/pam.d/gdm-face")
+    said = ssh("DEBIAN_FRONTEND=noninteractive pam-auth-update --package >/dev/null 2>&1; grep -rl pam_gaze /etc/pam.d")[1]
+    check("an update of another package does not add the face to the password", said == "/etc/pam.d/gdm-face", said)
     print(ssh("systemctl is-active gazed; ls -la /var/cache/gaze; grep -n ^encrypt /etc/gaze/config.toml; journalctl -u gazed --no-pager | tail -5")[1])
     # only for this test: the pretend camera is allowed, and the pretend face may be a photo
     ssh("""sed -i -e 's#^rgb = "primary"#rgb = "/dev/video0"\\nallow_nonphysical_rgb = true\\nallow_untrusted_rgb_writers = true#' /etc/gaze/config.toml
