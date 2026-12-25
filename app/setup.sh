@@ -91,7 +91,7 @@ write_desktop "$APPS/aiworkspace-undo.desktop" 'Undo 4lii OS' 'Remove 4lii OS fr
 if command -v gnome-control-center >/dev/null; then
     write_desktop "$APPS/org.gnome.Settings.desktop" 'Settings' 'Settings of this computer and Claude' \
         "$LOCALBIN/aiw home settings" org.gnome.Settings false "$hidden"
-    one_settings
+    one_settings on
 fi
 install_phone_service
 # separate icons of older versions: all of it is in Settings now
