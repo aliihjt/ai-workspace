@@ -8,6 +8,7 @@ import logging
 import struct
 import sys
 import time
+from types import SimpleNamespace
 
 from bumble import hci, hfp, link, lmp, rfcomm
 from bumble.controller import Controller
@@ -97,15 +98,15 @@ class Radio(Controller):
             self.event(0x17, bytes(mine.peer_address))
         elif name in ("REJECT_CONNECTION_REQUEST", "REJECT_SYNCHRONOUS_CONNECTION_REQUEST"):
             self.event(0x0F, b"\0\x01" + op)
-            self.sco_links.pop(command.bd_addr, None)
             for other in self.link.controllers:
                 asked = other.classic_pending_commands.get(self.public_address, {}).pop(lmp.Opcode.LMP_ESCO_LINK_REQ, None) if other is not self else None
                 if asked and not asked.done():
-                    asked.set_result(command.reason)
+                    asked.set_result(command.parameters[6])
         elif name == "SETUP_SYNCHRONOUS_CONNECTION":
-            self.on_hci_enhanced_setup_synchronous_connection_command(command)
+            self.on_hci_enhanced_setup_synchronous_connection_command(SimpleNamespace(op_code=command.op_code, connection_handle=struct.unpack("<H", handle)[0]))
         elif name == "ACCEPT_SYNCHRONOUS_CONNECTION_REQUEST":
-            self.on_hci_enhanced_accept_synchronous_connection_request_command(command)
+            who = hci.Address(command.parameters[:6], hci.Address.PUBLIC_DEVICE_ADDRESS)
+            self.on_hci_enhanced_accept_synchronous_connection_request_command(SimpleNamespace(op_code=command.op_code, bd_addr=who))
         else:
             super().on_hci_command_packet(command)
 
