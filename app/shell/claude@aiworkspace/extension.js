@@ -32,6 +32,7 @@ import {GameTile} from './gametile.js';
 import {AppSets, Awake, ScreenTools, WindowTools} from './everyday.js';
 import {EyeBreaks, Focus, Island, ScreenTime, Sounds, Standby} from './life.js';
 import {PersianMonth} from './month.js';
+import {Dns, LowData, NetUse, Sensors} from './net.js';
 import {Phone} from './phone.js';
 import {Snippets} from './snippets.js';
 import {Suggestions} from './suggest.js';
@@ -955,6 +956,7 @@ class SmartMenu {
                 return GLib.SOURCE_REMOVE;
             });
         }
+        if (this._ext.conf.photosearch === 'on' && q.length > 2) this._link('Find it in my photos', 'image-x-generic-symbolic', () => this._ext.openHome('files', `photos:${q}`));
         // a file whose name you forgot: only your words go to Claude, the search is on this PC
         if (this._ext.canAI('aifind') && q.split(/\s+/).length > 1) {
             const link = this._link('Find this file with Claude', this._ext.claudeIcon(), () => this._findWithClaude(q));
@@ -1181,6 +1183,10 @@ const PARTS = [
     ['captions', ext => new Captions(ext)],
     ['gametile', ext => new GameTile(ext)],
     ['phone', ext => new Phone(ext)],
+    ['dns', ext => new Dns(ext)],
+    ['lowdata', () => new LowData()],
+    ['netuse', ext => new NetUse(ext)],
+    ['sensors', ext => new Sensors(ext)],
     ['persiancal', () => new PersianMonth()],
     ['sounds', ext => new Sounds(ext)],
     ['focus', ext => new Focus(ext)],
@@ -2083,6 +2089,12 @@ export default class ClaudeExtension extends Extension {
             captions: () => this._part_captions?.toggle(),
             stage: () => this.setSetting('stage', this.conf.stage === 'on' ? 'off' : 'on'),
             arrange: () => this._part_snap?.arrange(),
+            lowdata: () => this._part_lowdata?.set(!this._part_lowdata.on),
+            netuse: () => this.openHome('internet'),
+            photos: () => this.openHome('files', 'photos'),
+            tidy: () => this.openHome('files', 'tidy'),
+            twice: () => this.openHome('files', 'twice'),
+            sensors: () => this.openHome('privacy'),
             standby: () => this._part_standby?.show(),
             sound: () => this._part_sounds?._tile.emit('clicked', 1),
             focus: () => this._part_focus?._tile.emit('clicked', 1),
@@ -2099,6 +2111,7 @@ export default class ClaudeExtension extends Extension {
             weather: () => this._part_center?.refreshWeather(),
         };
         if (name.startsWith('sound-')) this._part_sounds?.play(name.slice(6));
+        else if (name.startsWith('dns-')) this._part_dns?.set(name.slice(4));
         else if (name.startsWith('set-')) this._part_sets?.open(name.slice(4));
         else if (name.startsWith('mode-')) this._part_modes?.set(name.slice(5));
         else actions[name]?.();

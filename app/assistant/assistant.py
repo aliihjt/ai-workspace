@@ -163,7 +163,7 @@ PC_HELP = (
     "`aiw phone answer|hangup|play|pause|next|previous`, and `aiw phone call NUMBER`, only when they ask you to call someone, with a number "
     "from them or from `recent`; `aiw phone internet on|off` (its internet over Bluetooth), `aiw do phonescreen` (its screen in a window), "
     "`aiw do phonephotos` (its new photos over the cable); it can't send messages or answer them. Not connected yet: `aiw home phone`. "
-    "`aiw do words` (copy words from the screen), `colour`, `ontop`, `mini` (a small live copy of a window), `awake`, `snippets`, `saveset`, `set-NAME` (open an app set), `standby` (big clock), `sound-rain` (or -sea, -wind, -fire, -cafe; `sound` stops it), `focus` (25 minutes of work, then a break), `screentime`. "
+    "`aiw do words` (copy words from the screen), `colour`, `ontop`, `mini` (a small live copy of a window), `awake`, `snippets`, `saveset`, `set-NAME` (open an app set), `standby` (big clock), `photos` (find a photo by what is in it), `tidy` (sort Downloads), `twice` (duplicate files), `netuse` (internet used, the package), `lowdata` (updates and cloud wait; again = off), `dns-shecan` (or -electro, -radar, -cloudflare, -quad9, -adguard, -auto), `sensors` (who used the camera and microphone), `sound-rain` (or -sea, -wind, -fire, -cafe; `sound` stops it), `focus` (25 minutes of work, then a break), `screentime`. "
     "`aiw home PAGE` opens Settings: phone, games, cloud (OneDrive, Dropbox, …), safety (fingerprint, face, snapshots), health, updates, tools."
 )
 # "Claude's freedom: Smart" in 4lii's Taste: everyday things that are easy to undo, without asking

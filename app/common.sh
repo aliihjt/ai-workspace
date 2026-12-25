@@ -490,7 +490,7 @@ After=network-online.target
 
 [Service]
 Type=oneshot
-ExecStart=$APP/aiw update
+ExecStart=$APP/aiw update --by-itself
 
 [Install]
 WantedBy=default.target

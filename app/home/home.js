@@ -21,6 +21,8 @@ import {OS_NAME, aboutPage} from './about.js';
 import {CloudPage} from './cloud.js';
 import {GamesPage} from './games.js';
 import {PhonePage} from './phone.js';
+import {FilesPage, sensorsGroup} from './files.js';
+import {InternetPage} from './internet.js';
 import {ScreenTimePage} from './screentime.js';
 import {snippetsGroup} from './snippets.js';
 import {SafetyPage} from './safety.js';
@@ -54,6 +56,8 @@ const CSS = `
 .aiw-theme { padding: 10px; border-radius: 20px; }
 .aiw-theme picture { border-radius: 12px; }
 .aiw-theme.chosen { box-shadow: inset 0 0 0 3px @accent_bg_color; }
+.aiw-photo { border-radius: 10px; }
+.aiw-photo-button { padding: 4px; }
 .aiw-bar { background: alpha(@accent_bg_color, 0.55); border-radius: 7px; }
 .aiw-bar-chosen .aiw-bar { background: @accent_bg_color; }
 .aiw-bar-day { border-radius: 12px; padding: 10px 2px; margin: 4px; }
@@ -228,11 +232,13 @@ class HomeWindow {
             ['games', 'Games', 'applications-games-symbolic', 'Steam, frame rate, graphics driver',
                 () => (this._games = new GamesPage(run, this.taste, name => () => call('Action', new GLib.Variant('(s)', [name])))).widget],
             ['phone', 'Phone', 'phone-symbolic', 'iPhone: notifications, calls, what it plays', () => (this._phone = new PhonePage(run, this.taste)).widget],
+            ['files', 'Files', 'folder-symbolic', 'Find a photo, tidy Downloads, files that are there twice', () => (this._files = new FilesPage(this.taste)).widget],
+            ['internet', 'Internet use', 'network-transmit-receive-symbolic', 'Each day, your package, DNS, low data', () => (this._internet = new InternetPage(run, this.taste)).widget],
             ['health', 'This PC', 'computer-symbolic', 'Health, storage, startup apps', () => this._pcPage()],
             ['account', 'Claude account', 'avatar-default-symbolic', 'Sign-in and the Claude app', () => this._accountPage()],
             ['taste', "4lii's Taste", 'emblem-system-symbolic', 'Dock, menus, voice, privacy, look', () => this._tastePage()],
         ];
-        const desktop = ['phone', 'themes', 'taste', 'games', 'health'];
+        const desktop = ['phone', 'themes', 'taste', 'games', 'files', 'internet', 'health'];
         const order = [...pages.filter(([id]) => !desktop.includes(id)).map(p => ['Claude', ...p]),
             ...desktop.map(id => ['This desktop', ...pages.find(p => p[0] === id)]),
             ...SYSTEM.map(p => ['System', p.id, p.title, p.icon, p.about, null]),
@@ -313,7 +319,10 @@ class HomeWindow {
 
     show(id, tab = null) {
         const system = SYSTEM.find(p => p.id === id);
-        if (system && !this.stack.get_child_by_name(id)) this.stack.add_named(systemPage(system), id);
+        if (system && !this.stack.get_child_by_name(id)) {
+            this.stack.add_named(systemPage(system, id === 'privacy' ? sensorsGroup(this.taste.row('sensors', 'Watch them', 'It also says so when an app turns the camera on')) : null), id);
+            this.taste.sync();
+        }
         this.stack.visible_child_name = id;
         this._list.select_row(this._rows[id]);
         this._contentPage.title = this._titles[id];
@@ -321,7 +330,8 @@ class HomeWindow {
         if (id === 'taste') this.taste.open(tab);
         if (id === 'health') this._openPc(tab);
         if (id === 'updates') this._updates.open();
-        ({phone: this._phone, games: this._games, cloud: this._cloud, safety: this._safety})[id]?.open();
+        ({phone: this._phone, games: this._games, cloud: this._cloud, safety: this._safety, internet: this._internet})[id]?.open();
+        if (id === 'files') this._files.open(tab);
         if (id === 'chats') this._fillChats();
         if (id === 'memory') this._fillMemory();
     }
