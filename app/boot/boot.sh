@@ -98,7 +98,7 @@ login_on() {  # LOGO PICTURE
 [ "$(id -u)" = 0 ] || { echo 'Start this with: aiw boot on'; exit 1; }
 case "${1:-}" in
     on)
-        [ $# = 4 ] && [ -s "$4" ] || { echo 'Usage: boot.sh on FOLDER LOGO PICTURE'; exit 1; }
+        if [ $# != 4 ] || [ ! -s "$4" ]; then echo 'Usage: boot.sh on FOLDER LOGO PICTURE'; exit 1; fi
         install -d -m 755 "$STATE"
         done_one=1
         login_on "$3" "$4" && done_one=0

@@ -589,7 +589,9 @@ sleep 2
     fail "GNOME Shell warned about destroyed objects: $(grep -A3 'Gjs-CRITICAL' "$shots/gnome-shell.log" | tail -4)"
 
 # 17) the lock screen, really locked: our look, Ask Claude, and a question that waits (not sent) until it is unlocked
-criticals=$(grep -c 'CRITICAL' "$shots/gnome-shell.log")
+# (a test computer without a log-in service says so when the password page asks for it)
+lock_warnings() { grep 'CRITICAL' "$shots/gnome-shell.log" | grep -v 'reauthentication channel'; }
+criticals=$(lock_warnings | wc -l)
 ev 'import("resource:///org/gnome/shell/ui/screenShield.js").then(m => (globalThis.shield = Main.screenShield ?? new m.ScreenShield())); "ok"' >/dev/null
 sleep 1
 ev 'shield.lock(false); "ok"' >/dev/null
@@ -613,8 +615,8 @@ ev 'shield.deactivate(false); "ok"' >/dev/null
 sleep 3
 [[ $(ev "[$ext._enabled, !!$ext._lock, $ext._entry.get_text(), $ext._state].join()") == *"true,false,open my files,idle"* ]] ||
     fail "after unlocking: $(ev "[$ext._enabled, !!$ext._lock, $ext._entry.get_text(), $ext._state].join()")"
-[ "$(grep -c 'CRITICAL' "$shots/gnome-shell.log")" = "$criticals" ] ||
-    fail "GNOME Shell warned on the lock screen: $(grep -A3 'CRITICAL' "$shots/gnome-shell.log" | tail -4)"
+[ "$(lock_warnings | wc -l)" = "$criticals" ] ||
+    fail "GNOME Shell warned on the lock screen: $(lock_warnings | tail -4)"
 
 grep -E 'JS ERROR|claude@aiworkspace' "$shots/gnome-shell.log" | grep -v 'has been moved' | head -20
 exit $failed

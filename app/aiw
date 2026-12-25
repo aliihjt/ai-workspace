@@ -490,7 +490,7 @@ PY
                     rm -rf "${DATA:?}/boot"
                     if gjs -m "$APP/boot/draw.js" "$DATA/boot" "${colour:-#4aa3cf}"; then
                         # the log-in screen gets the picture of your theme, never one of your own
-                        picture="$APP/assets/wallpapers/$(sed -n 's/^theme=//p' "$SETTINGS" 2>/dev/null | tail -n 1).jpg"
+                        picture="$APP/assets/wallpapers/$(sed -n 's/^theme=//p' "$SETTINGS_FILE" 2>/dev/null | tail -n 1).jpg"
                         [ -f "$picture" ] || picture="$APP/assets/wallpapers/ocean.jpg"
                         sudo bash "$APP/boot/boot.sh" on "$DATA/boot" "$APP/assets/4lii-login.svg" "$picture"
                     else
