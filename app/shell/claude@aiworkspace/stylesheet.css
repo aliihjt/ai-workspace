@@ -596,6 +596,7 @@
 
 /* the keyboard on the screen (screenkeys.js) */
 .aiw-keys { padding: 8px 10px 12px 10px; spacing: 5px; border-radius: 24px; }
+.aiw-keys.aiw-light { color: rgba(0, 0, 0, 0.85); }
 .aiw-keys-row { spacing: 5px; }
 .aiw-keys-head { spacing: 4px; padding: 0 0 3px 0; }
 .aiw-keys-handle { width: 54px; height: 5px; border-radius: 3px; background-color: rgba(140, 140, 160, 0.55); }
@@ -605,6 +606,7 @@
 .aiw-key-soft { background-color: rgba(140, 140, 160, 0.18); }
 .aiw-key:hover { background-color: rgba(140, 140, 160, 0.5); }
 .aiw-key:active { background-color: rgba(140, 140, 160, 0.75); }
+.aiw-key.aiw-writer-main, .aiw-key.aiw-chosen { color: #ffffff; }
 .aiw-keys-way { padding: 8px 12px; font-size: 10.5pt; }
 
 /* a call of the iPhone (phone.js) */
