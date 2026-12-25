@@ -13,6 +13,7 @@ import * as MessageTray from 'resource:///org/gnome/shell/ui/messageTray.js';
 
 import {ask} from './ai.js';
 import {lastWeather, persianDate} from './center.js';
+import {DeskCards} from './deskcards.js';
 import {Popup} from './extras.js';
 import {hint} from './hint.js';
 
@@ -148,11 +149,14 @@ export class DesktopWidgets {
         } catch {
             this._state = {};
         }
-        this._column = new St.BoxLayout({vertical: true, style_class: 'aiw-desk', width: WIDTH});
+        this._column = new St.BoxLayout({style_class: 'aiw-desk'});  // of one or more columns, as many as the cards need
+        this._columns = [this._newColumn()];
+        this._cards = [];
         this._buildClock();
         this._buildWeather();
         this._buildNote();
         this._buildTimer();
+        this._more = new DeskCards(this, ext);
         global.window_group.add_child(this._column);
         this._notes = [];
         this._tracked = new Set();  // (Xorg) the ones that get clicks now
@@ -162,7 +166,7 @@ export class DesktopWidgets {
         this._ids = [
             [global.display, global.display.connect('restacked', () => this._stack())],
             [Main.layoutManager, Main.layoutManager.connect('monitors-changed', () => this._place())],
-            [global.display, global.display.connect('workareas-changed', () => this._place())],
+            [global.display, global.display.connect('workareas-changed', () => this.arrange())],
         ];
         this._tick();
         this._stack();
@@ -182,8 +186,50 @@ export class DesktopWidgets {
 
     _card(child, props = {}) {
         const card = new St.Button({style_class: 'aiw-desk-card', child, x_expand: true, ...props});
-        this._column.add_child(card);
+        this.addCard(card);
         return card;
+    }
+
+    _newColumn() {
+        const column = new St.BoxLayout({vertical: true, style_class: 'aiw-desk', width: WIDTH, y_align: Clutter.ActorAlign.START});
+        this._column.add_child(column);
+        return column;
+    }
+
+    addCard(card) {
+        this._cards.push(card);
+        this._columns.at(-1).add_child(card);
+    }
+
+    get state() { return this._state; }
+
+    showPlans() { this._more?.showPlans(); }
+    syncCards() { this._more?.sync(); }
+
+    // the cards fill the height of the screen, then go on in the next column
+    arrange() {
+        if (this._arranging || Main.layoutManager.primaryIndex < 0) return;
+        this._arranging = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+            this._arranging = 0;
+            const most = Main.layoutManager.getWorkAreaForMonitor(Main.layoutManager.primaryIndex).height - 2 * EDGE;
+            let at = 0, used = 0;
+            for (const card of this._cards) {
+                const h = card.visible ? card.get_preferred_height(WIDTH)[1] + 12 : 0;
+                if (used && h && used + h - 12 > most) [at, used] = [at + 1, 0];
+                used += h;
+                const column = this._columns[at] ??= this._newColumn();
+                if (card.get_parent() === column) continue;
+                card.get_parent().remove_child(card);
+                column.add_child(card);
+            }
+            for (const column of this._columns) {  // in their order, and no empty columns
+                const mine = this._cards.filter(c => c.get_parent() === column);
+                mine.forEach((c, i) => column.get_child_at_index(i) !== c && column.set_child_at_index(c, i));
+                column.visible = mine.some(c => c.visible);
+            }
+            this._place();
+            return GLib.SOURCE_REMOVE;
+        });
     }
 
     // ---- the time; dragging it moves all of them
@@ -223,8 +269,8 @@ export class DesktopWidgets {
 
     _room() {
         const area = Main.layoutManager.getWorkAreaForMonitor(Main.layoutManager.primaryIndex);
-        const [, h] = this._column.get_preferred_height(WIDTH);
-        return {x: area.x + EDGE, y: area.y + EDGE, w: Math.max(1, area.width - WIDTH - 2 * EDGE), h: Math.max(1, area.height - h - 2 * EDGE)};
+        const [, w] = this._column.get_preferred_width(-1), [, h] = this._column.get_preferred_height(w);
+        return {x: area.x + EDGE, y: area.y + EDGE, w: Math.max(1, area.width - w - 2 * EDGE), h: Math.max(1, area.height - h - 2 * EDGE)};
     }
 
     _moveTo(x, y) {
@@ -336,7 +382,7 @@ export class DesktopWidgets {
                 console.error(`AI Workspace: note: ${e.message}`);
             }
             this._showNote();
-            this._place();
+            this.arrange();
         });
     }
 
@@ -494,8 +540,7 @@ export class DesktopWidgets {
         this._running.add_child(hint(stop, 'Stop the timer'));
         box.add_child(this._choices);
         box.add_child(this._running);
-        const card = new St.Bin({style_class: 'aiw-desk-card', child: box, x_expand: true, reactive: true});
-        this._column.add_child(card);
+        this.addCard(new St.Bin({style_class: 'aiw-desk-card', child: box, x_expand: true, reactive: true}));
     }
 
     _startTimer(minutes) {
@@ -558,7 +603,9 @@ export class DesktopWidgets {
                 set(this._degrees, `${Math.round(w.temp)}°  ${w.city}`);
                 set(this._words, `${w.words}, ${Math.round(w.low)}° to ${Math.round(w.high)}°`);
             }
+            this._more?.sync();
         }
+        this._more?.second();
         for (const actor of [this._column, ...this._notes.map(n => n.actor)]) this._look(actor);
         const timer = this._state.timer;
         const left = timer ? Math.ceil(timer.end - now()) : 0;
@@ -583,7 +630,8 @@ export class DesktopWidgets {
     }
 
     destroy() {
-        for (const id of [this._timerId, this._xorg]) if (id) GLib.source_remove(id);
+        this._more.destroy();
+        for (const id of [this._timerId, this._xorg, this._arranging]) if (id) GLib.source_remove(id);
         for (const [object, id] of this._ids) object.disconnect(id);
         this._endDrag();
         this._popup?.close();

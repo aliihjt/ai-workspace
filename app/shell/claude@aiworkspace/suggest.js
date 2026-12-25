@@ -111,12 +111,14 @@ export class Suggestions {
             const files = text.split('\n').slice(1).filter(u => u.startsWith('file://')).map(u => Gio.File.new_for_uri(u.trim()).get_path()).filter(Boolean);
             if (!files.length || this._ext.conf.filetools !== 'on') return;
             const send = ['Send to a phone or PC', () => run([AIW, 'send', ...files])];
+            const keep = this._ext._part_shelf ? [['Put on the shelf', () => this._ext._part_shelf?.keep(files)]] : [];
             const pictures = files.every(p => /\.(jpe?g|png|heic|webp)$/i.test(p)), videos = files.length === 1 && /\.(mp4|mov|mkv|webm)$/i.test(files[0]);
             if (this._ext.conf.studio === 'on' && (pictures || videos) &&
                 this._offer(pictures ? 'studio' : 'video', pictures ? `You copied ${files.length === 1 ? 'a picture' : `${files.length} pictures`}` : 'You copied a video',
                     [[pictures ? 'Make ready to post' : 'Cut, subtitles, smaller', () => run([AIW, 'studio', ...files])], send])) return;
-            if (files.length >= 3) this._offer('rename', `You copied ${files.length} files`, [['Rename them together', () => run([AIW, 'rename', ...files])], send]);
-            else if (files.every(p => MEDIA.test(p))) this._offer('send', files.length === 1 ? 'You copied a picture or video' : 'You copied 2 pictures or videos', [send]);
+            if (files.length >= 3) this._offer('rename', `You copied ${files.length} files`, [['Rename them together', () => run([AIW, 'rename', ...files])], ...keep, send]);
+            else if (files.every(p => MEDIA.test(p))) this._offer('send', files.length === 1 ? 'You copied a picture or video' : 'You copied 2 pictures or videos', [send, ...keep]);
+            else if (keep.length) this._offer('shelf', files.length === 1 ? 'You copied a file' : `You copied ${files.length} files`, keep);
         });
     }
 
