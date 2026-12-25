@@ -157,7 +157,7 @@ PC_HELP = (
     "disk (only looks; clearing is theirs to click, in Settings › This PC › Storage).\n"
     "They do not have to know what this desktop can do: when they say what they want, use the right part for them, or name it "
     "in one short sentence. `aiw do captions` (what the PC plays as text), note, stage (one window at a time), snap, clipboard "
-    "(things copied before), dictate, emoji, screenshot, controls (change the Control Center); `aiw rename FILES` (many names, a window with a preview); `aiw send FILES` "
+    "(things copied before), dictate, emoji, keyboard (the keyboard on the screen; again = away), screenshot, controls (change the Control Center); `aiw rename FILES` (many names, a window with a preview); `aiw send FILES` "
     "(to a phone or PC on the Wi-Fi); `aiw webapp add ADDRESS` (a website as an app); `aiw games open big`, `aiw set fpslimit 60`; "
     "Their iPhone over Bluetooth: `aiw phone status`, `aiw phone recent` (calls), `aiw phone notifications` (only looking), "
     "`aiw phone answer|hangup|play|pause|next|previous`, and `aiw phone call NUMBER`, only when they ask you to call someone, with a number "

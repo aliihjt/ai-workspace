@@ -20,6 +20,12 @@ export function putWords(label, words) {
     label.text = words;
 }
 
+// the keyboard on the screen (screenkeys.js): it has to be inside what is open over the desktop, or it gets no clicks
+let keys = null;
+export const setKeys = k => (keys = k);
+export const hostKeys = actor => keys?.host(actor);
+export const unhostKeys = actor => keys?.unhost(actor);
+
 export class Popup {
     constructor(styleClass, onClose) {
         this._onClose = onClose;
@@ -42,13 +48,16 @@ export class Popup {
             return Clutter.EVENT_PROPAGATE;
         });
         this._grab = Main.pushModal(this.backdrop);
+        hostKeys(this.backdrop);
     }
 
     place(x, y) {
         const m = Main.layoutManager.primaryMonitor;
         const [, w] = this.card.get_preferred_width(-1);
         const [, h] = this.card.get_preferred_height(w);
-        this.card.set_position(Math.round(x ?? m.x + (m.width - w) / 2), Math.round(y ?? m.y + Math.max(40, (m.height - h) / 3)));
+        x = Math.round(x ?? m.x + (m.width - w) / 2);
+        y = Math.round(y ?? m.y + Math.max(40, (m.height - h) / 3));
+        this.card.set_position(x, keys?.clear(x, y, w, h) ?? y);
     }
 
     // next to the cursor ({x, top, bottom}): under it, or above it when there is no room; without it, in the middle
@@ -68,6 +77,7 @@ export class Popup {
         if (!this.backdrop) return;
         if (this._grab) Main.popModal(this._grab);
         this._grab = null;
+        unhostKeys(this.backdrop);
         this.backdrop.destroy();
         this.backdrop = null;
         this._onClose?.();
@@ -213,6 +223,11 @@ export const KEY_RIGHT = 106;
 export const TERMINALS = /terminal|kgx|ptyxis|console|tilix|kitty|alacritty|konsole|xterm|terminator|wezterm|foot|blackbox/i;
 let keyboard = null;
 
+// made before the first key: an older app (X11) misses what is typed in the same moment
+export function readyKeyboard() {
+    keyboard ??= Clutter.get_default_backend().get_default_seat().create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
+}
+
 export function forgetKeyboard() {
     keyboard = null;
 }
@@ -220,10 +235,22 @@ export function forgetKeyboard() {
 // press these keys together, by their place on the keyboard (so they work with the Persian layout too)
 export function pressKeys(keys) {
     try {
-        keyboard ??= Clutter.get_default_backend().get_default_seat().create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
+        readyKeyboard();
         let t = GLib.get_monotonic_time();
         for (const key of keys) keyboard.notify_key(t += 10, key, Clutter.KeyState.PRESSED);
         for (const key of [...keys].reverse()) keyboard.notify_key(t += 10, key, Clutter.KeyState.RELEASED);
+    } catch (e) {
+        console.error(`Claude (AI Workspace): keys: ${e.message}`);
+    }
+}
+
+// a key by what it types: only what the system's keyboard has now
+export function pressValue(value) {
+    try {
+        readyKeyboard();
+        const t = GLib.get_monotonic_time();
+        keyboard.notify_keyval(t, value, Clutter.KeyState.PRESSED);
+        keyboard.notify_keyval(t + 10, value, Clutter.KeyState.RELEASED);
     } catch (e) {
         console.error(`Claude (AI Workspace): keys: ${e.message}`);
     }

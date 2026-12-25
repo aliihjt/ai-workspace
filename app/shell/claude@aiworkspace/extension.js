@@ -38,6 +38,7 @@ import {Phone} from './phone.js';
 import {Snippets} from './snippets.js';
 import {Suggestions} from './suggest.js';
 import {convert, findFeatures, findFiles, findSettings, latinDigits} from './search.js';
+import {ScreenKeys} from './screenkeys.js';
 import {SessionRestore} from './session.js';
 import {Stage} from './stage.js';
 import {StartScreen} from './splash.js';
@@ -48,7 +49,7 @@ import {EmojiPicker, LanguagePill} from './typing.js';
 import {DesktopWidgets} from './widgets.js';
 import {LINE_FILE, LINE_NEW_S, ask, lockLine} from './ai.js';
 import {ControlCenter} from './controlcenter.js';
-import {AreaPicker, ClipboardHistory, forgetKeyboard, pictureOf} from './extras.js';
+import {AreaPicker, ClipboardHistory, forgetKeyboard, hostKeys, pictureOf, unhostKeys} from './extras.js';
 import {Dictation} from './dictation.js';
 import {NotificationCenter, lastWeather} from './center.js';
 import {LockLook} from './lock.js';
@@ -455,18 +456,26 @@ class EdgeLayer {
             return;
         }
         frame.area.visible = this._ext.conf.rainbowmenus === 'on';
-        const at = [Math.round(x) - FRAME_MARGIN, Math.round(y) - FRAME_MARGIN];
+        const group = Main.layoutManager.uiGroup, parent = actor.get_parent();
+        // the keyboard on the screen lies on this window: the edge goes in between
+        const keys = this._ext._part_screenkeys?.box, under = keys && actor !== keys && parent !== group && keys.get_parent() === parent;
+        const home = under ? parent : group;
+        if (frame.area.get_parent() !== home) {
+            frame.area.get_parent().remove_child(frame.area);
+            home.add_child(frame.area);
+        }
+        const [px, py] = under ? parent.get_transformed_position() : [0, 0];
+        const at = [Math.round(x - px) - FRAME_MARGIN, Math.round(y - py) - FRAME_MARGIN];
         const size = [Math.round(w) + 2 * FRAME_MARGIN, Math.round(h) + 2 * FRAME_MARGIN];
         if (frame.area.x !== at[0] || frame.area.y !== at[1]) frame.area.set_position(...at);
         if (frame.area.width !== size[0] || frame.area.height !== size[1]) frame.area.set_size(...size);
         const opacity = actor.get_paint_opacity();
         if (frame.area.opacity !== opacity) frame.area.opacity = opacity;
         // just above the menu's own top-level actor, not above everything on the screen
-        const group = Main.layoutManager.uiGroup;
         let top = actor;
-        while (top && top.get_parent() !== group) top = top.get_parent();
+        while (top && top.get_parent() !== home) top = top.get_parent();
         if (top && top !== frame.area && frame.area.get_previous_sibling() !== top)
-            group.set_child_above_sibling(frame.area, top);
+            home.set_child_above_sibling(frame.area, top);
     }
 
     _paint(area, actor) {
@@ -638,6 +647,7 @@ class SmartMenu {
         Main.layoutManager.uiGroup.set_child_above_sibling(this._root, null);
         this._root.show();
         // opened again while it was still fading out: keep the one grab it has (two would never both be let go)
+        if (!this._grab) hostKeys(this._root);
         this._grab ??= Main.pushModal(this._root, {actionMode: Shell.ActionMode.POPUP});
         this._card.opacity = 0;
         this._card.scale_x = this._card.scale_y = 0.96;
@@ -652,6 +662,7 @@ class SmartMenu {
         this._stopFinding();
         if (this._grab) Main.popModal(this._grab);
         this._grab = null;
+        unhostKeys(this._root);
         this._card.ease({opacity: 0, duration: 120, mode: Clutter.AnimationMode.EASE_IN_QUAD,
             onComplete: () => this._root.hide()});
     }
@@ -1177,6 +1188,7 @@ const PARTS = [
     ['widgets', ext => new DesktopWidgets(ext)],
     ['langpill', ext => new LanguagePill(ext)],
     ['emoji', ext => new EmojiPicker(ext)],
+    ['screenkeys', ext => new ScreenKeys(ext)],
     ['restore', ext => new SessionRestore(ext)],
     ['floating', ext => new FloatingButtons(ext)],
     ['modes', ext => new Modes(ext)],
@@ -2087,6 +2099,7 @@ export default class ClaudeExtension extends Extension {
             area: () => this.askAboutArea(),
             clipboard: () => this.showClipboard(),
             emoji: () => this._part_emoji?.toggle(),
+            keyboard: () => this._part_screenkeys?.toggle(),
             controls: () => this._cc?.change(),
             screenshot: () => Main.screenshotUI.open(),
             dictate: () => this.toggleDictation(),
@@ -3394,6 +3407,7 @@ export default class ClaudeExtension extends Extension {
             Main.uiGroup.set_child_above_sibling(this._root, null);
             this._root.show();
             this._grab = Main.pushModal(this._root, {actionMode: Shell.ActionMode.POPUP});
+            hostKeys(this._root);
             this._visible = true;
             if (this.conf.glow === 'on') this._glow.start();
             this._card.opacity = 0;
@@ -3423,6 +3437,7 @@ export default class ClaudeExtension extends Extension {
         this._send({type: 'quiet'});  // stop listening and stop talking
         Main.popModal(this._grab);
         this._grab = null;
+        unhostKeys(this._root);
         this._backdrop.ease({opacity: 0, duration: 160, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
         this._card.ease({
             opacity: 0, translation_y: 30, duration: 180, mode: Clutter.AnimationMode.EASE_IN_QUAD,

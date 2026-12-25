@@ -723,6 +723,7 @@ class HomeWindow {
             ['Send files to a phone or PC', 'Over your own Wi-Fi, with LocalSend. The other device needs LocalSend too (free, for Android, iPhone, Windows and Mac). Keep it open to receive.',
                 'send-to-symbolic', () => run([AIW, 'send'])],
             ['Stage Manager', 'On or off: one window in the middle, the others as small pictures at the left', 'view-dual-symbolic', action('stage', false)],
+            ['Keyboard on the screen', 'Move it anywhere, Persian and English; type with the mouse or a finger, or speak', 'input-keyboard-symbolic', action('keyboard', true)],
             ['Emoji', 'Pick one and it is typed in the window behind this one', 'face-smile-symbolic', action('emoji', true)],
             ['What did I miss?', 'Claude sums up the notifications waiting for you', 'preferences-system-notifications-symbolic',
                 () => this._ask('What did I miss?')],
