@@ -26,13 +26,13 @@ const panel = () => Main.panel.statusArea.quickSettings;
 // the pages at the first start; [control, size]. A control that is new in an update joins its page by itself.
 const START = [
     ['Favourites', 'starred-symbolic', [['ai', 'b'], ['connect', 'l'], ['media', 'l'], ['volume', 'v'], ['brightness', 'v'], ['mode', 'm'], ['dnd', 's'], ['dark', 's'],
-        ['phone', 'm'], ['screenshot', 's'], ['clipboard', 's'], ['night', 's'], ['captions', 's'], ['awake', 's']]],
+        ['phone', 'm'], ['screenshot', 's'], ['clipboard', 's'], ['night', 's'], ['captions', 's'], ['awake', 's'], ['focus', 's']]],
     ['Sound', 'audio-volume-high-symbolic', [['media', 'w'], ['volume', 'v'], ['microphone', 'v'], ['appvolume', 'm'], ['captions', 'm'], ['set:phonesound', 'm'], ['set:osd', 'm']]],
     ['Connections', 'network-wireless-symbolic', [['wifi', 'm'], ['bluetooth', 'm'], ['wired', 'm'], ['vpn', 'm'], ['airplane', 'm'], ['modem', 'm'], ['location', 's']]],
     ['iPhone', 'phone-symbolic', [['phone', 'w'], ['hotspot', 'm'], ['phonescreen', 'm'], ['phonephotos', 'm'], ['set:phonelock', 'm'], ['set:phonenotify', 's'], ['set:phonecalls', 's'],
         ['set:phonemedia', 's'], ['set:phonesound', 's'], ['set:phonecode', 's'], ['set:phonebattery', 's'], ['set:phonepause', 's']]],
     ['Tools', 'applications-utilities-symbolic', [['ai', 'b'], ['claude', 'm'], ['missed', 'm'], ['dictate', 's'], ['area', 's'], ['emoji', 's'], ['note', 's'], ['arrange', 's'], ['snap', 's'], ['clipboard', 's'],
-        ['screenshot', 's'], ['words', 's'], ['colour', 's'], ['ontop', 's'], ['mini', 's'], ['snippets', 's'], ['sets', 'm'], ['awake', 'm'], ['stage', 'm'], ['sysmon', 'm'], ['game', 'm'], ['power', 'm'], ['set:widgets', 's'], ['set:floating', 's'], ['set:corners', 's'], ['set:suggest', 's']]],
+        ['screenshot', 's'], ['words', 's'], ['colour', 's'], ['ontop', 's'], ['mini', 's'], ['snippets', 's'], ['sets', 'm'], ['awake', 'm'], ['focus', 'm'], ['standby', 's'], ['screentime', 's'], ['stage', 'm'], ['sysmon', 'm'], ['game', 'm'], ['power', 'm'], ['set:widgets', 's'], ['set:floating', 's'], ['set:corners', 's'], ['set:suggest', 's']]],
 ];
 
 // a sign and a short name for a setting as a control (else its page's sign and its own name)
@@ -49,6 +49,7 @@ const FACES = {
     modes: ['emblem-default'], appvolume: ['audio-volume-medium', 'App volume'], captions: ['media-view-subtitles'], gametile: ['applications-games'], fpsshow: ['power-profile-performance', 'Game numbers'],
     sysmon: ['computer'], phone: ['phone', 'iPhone'], phonenotify: ['preferences-system-notifications', 'Phone news'], phonecalls: ['call-start', 'Phone calls'], phonemedia: ['emblem-music', 'Phone music'],
     phonesound: ['audio-speakers', 'Phone sound here'], phonecode: ['edit-copy', 'Copy codes'], phonelock: ['system-lock-screen', 'Auto-lock'],
+    island: ['view-more-horizontal', 'Live capsule'], standby: ['preferences-desktop-screensaver', 'Big clock'], sounds: ['weather-showers', 'Sounds'], focus: ['preferences-system-time', 'Focus timer'], eyebreaks: ['view-reveal', 'Eye breaks'], screentime: ['x-office-calendar', 'Screen time'], persiancal: ['x-office-calendar', 'Persian calendar'],
     screentools: ['color-select', 'Words and colours'], windowtools: ['view-pin', 'Window tools'], awake: ['weather-clear', 'Keep awake'], sets: ['view-grid', 'App sets'], snippets: ['insert-text', 'Snippets'],
     phonebattery: ['battery-caution', 'Phone battery low'], phonepause: ['media-playback-pause', 'Pause for calls'], snap: ['view-dual', 'Layouts'], switcher: ['view-paged', 'Big Alt+Tab'], filetools: ['folder', 'File tools'], preview: ['view-reveal'],
     restore: ['document-open-recent', 'Carry on'], shots: ['camera-photo', 'Shot buttons'], clipboard: ['edit-paste', 'Keep copies'], corners: ['view-fullscreen'], macdock: ['go-bottom', 'Dock'], macbar: ['go-top', 'Mac bar'],
@@ -80,6 +81,7 @@ export class Controls {
         tile('rotate', 'Auto-rotate', 'rotation-allowed-symbolic', 'Screen', () => item('_autoRotate'));
         for (const [id, title, icon, group, key] of [['mode', 'Mode', 'emblem-default-symbolic', 'This PC', 'modes'], ['phone', 'iPhone', 'phone-symbolic', 'Connections', 'phone'],
             ['awake', 'Keep awake', 'weather-clear-symbolic', 'This PC', 'awake'], ['sets', 'App sets', 'view-grid-symbolic', 'Tools', 'sets'],
+            ['sounds', 'Background sound', 'weather-showers-symbolic', 'Sound', 'sounds'], ['focus', 'Focus timer', 'preferences-system-time-symbolic', 'Tools', 'focus'],
             ['game', 'Game', 'applications-games-symbolic', 'This PC', 'gametile'], ['captions', 'Captions', 'media-view-subtitles-symbolic', 'Sound', 'captions'],
             ['sysmon', 'System', 'computer-symbolic', 'This PC', 'sysmon']]) tile(id, title, icon, group, () => ext[`_part_${key}`]?._tile);
 
@@ -129,6 +131,8 @@ export class Controls {
         act('emoji', 'Emoji', 'face-smile-symbolic', 'Tools', 'emoji', 'emoji');
         act('note', 'New note', 'accessories-text-editor-symbolic', 'Tools', 'note', 'widgets');
         act('snap', 'Windows side by side', 'view-dual-symbolic', 'Tools', 'snap', 'snap');
+        act('standby', 'Big clock', 'preferences-desktop-screensaver-symbolic', 'This PC', 'standby', 'standby');
+        act('screentime', 'Screen time', 'x-office-calendar-symbolic', 'This PC', 'screentime', 'screentime');
         act('words', 'Words from the screen', 'format-text-rich-symbolic', 'Tools', 'words', 'screentools');
         act('colour', 'Pick a colour', 'color-select-symbolic', 'Tools', 'colour', 'screentools');
         act('snippets', 'Snippets', 'insert-text-symbolic', 'Tools', 'snippets', 'snippets');

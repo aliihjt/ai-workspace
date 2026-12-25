@@ -466,7 +466,7 @@ class DesktopTest(unittest.TestCase):
                                  "aibuttons", "aicenter", "aiwindows", "aipreview", "ailock",
                                  "aiwriting", "aishots", "aisystem", "aimodes", "aicontrol", "ainote", "airestore", "aifind", "ainames", "aicaptions", "aigames",
                                  "phone", "phonenotify", "phonecalls", "phonemedia", "phonesound", "phonecode", "phonelock",
-                                 "screentools", "windowtools", "awake", "sets", "snippets",
+                                 "island", "standby", "sounds", "focus", "eyebreaks", "screentime", "persiancal", "screentools", "windowtools", "awake", "sets", "snippets",
                                  "phonebattery", "phonepause", "aiphone"})
         for name in names:
             self.assertIn(name, aiw)
@@ -495,7 +495,7 @@ class DesktopTest(unittest.TestCase):
         self.assertIn("this._emitEvent(msg)", ext)
         # only GTK, libadwaita, GLib and the extension's own shared files: nothing to install
         for module in re.findall(r"^import .* from '([^']+)';", home, re.M):
-            self.assertTrue(module.startswith(("gi://", "../shell/claude@aiworkspace/")) or module in ("./about.js", "./updates.js", "./pc.js", "./system.js", "./games.js", "./phone.js", "./snippets.js", "./cloud.js", "./safety.js", "cairo", "system"),
+            self.assertTrue(module.startswith(("gi://", "../shell/claude@aiworkspace/")) or module in ("./about.js", "./updates.js", "./pc.js", "./system.js", "./games.js", "./phone.js", "./snippets.js", "./screentime.js", "./cloud.js", "./safety.js", "cairo", "system"),
                             module)
         self.assertNotIn("resource:///org/gnome/shell", read("app", "shell", "claude@aiworkspace", "customize.js"))
         setup = read("app", "setup.sh")
@@ -815,6 +815,42 @@ console.log(JSON.stringify(['x ;ad ', ';ad\\n', 'x;ad ', ';ad', 'خب سلام۱
         both = ocr.words("\n".join(["head", row(1, 200, 90, "قیمت"), row(1, 140, 60, "gal"), row(1, 80, 90, "كالا,"), row(2, 0, 90, "Hello")]))
         persian = ocr.words("\n".join(["head", row(1, 200, 90, "قیمت"), row(1, 140, 48, "این"), row(1, 80, 90, "کالا"), row(3, 0, 95, "۲۳۴")]))
         self.assertEqual(ocr.together(both, persian), "قیمت این کالا،\nHello")
+
+    def test_persian_calendar(self):
+        code = """import {isOff, monthOf, moon, occasions, persian} from './persian.mjs';
+const day = (y, m, d) => new Date(y, m - 1, d, 12);
+const off = {};
+for (let i = 0; i < 365; i++) {
+    const date = new Date(2026, 2, 21 + i, 12);
+    if (occasions(date).some(o => o.off)) off[persian(date)[1]] = (off[persian(date)[1]] ?? 0) + 1;
+}
+console.log(JSON.stringify({ashura: [day(2026, 6, 25), day(2025, 7, 6), day(2024, 7, 16)].map(d => moon(d).slice(1, 3).join('/')),
+    fitr: [day(2026, 3, 21), day(2025, 3, 31), day(2024, 4, 10)].map(d => moon(d).slice(1, 3).join('/')), off,
+    lengths: [0, 1, 2, 3, -9].map(by => monthOf(day(2026, 12, 25), by)).map(m => [m.year, m.month, m.days.length]), friday: isOff(day(2026, 12, 25)), monday: isOff(day(2026, 12, 28))}));"""
+        with tempfile.TemporaryDirectory() as d:
+            shutil.copy(os.path.join(EXT, "persian.js"), os.path.join(d, "persian.mjs"))
+            with open(os.path.join(d, "t.mjs"), "w", encoding="utf-8") as f:
+                f.write(code)
+            for zone in ("Asia/Tehran", "UTC"):
+                out = json.loads(subprocess.run(["node", os.path.join(d, "t.mjs")], capture_output=True, text=True, check=True, env=dict(os.environ, TZ=zone)).stdout)
+                self.assertEqual(out["ashura"], ["1/10"] * 3)
+                self.assertEqual(out["fitr"], ["10/1"] * 3)
+                self.assertEqual((out["off"]["5"], out["off"]["12"]), (4, 4))  # as in the official calendar of 1405
+                self.assertFalse({"2", "7", "9"} & set(out["off"]))
+                self.assertEqual(out["lengths"], [[1405, 10, 30], [1405, 11, 30], [1405, 12, 29], [1406, 1, 31], [1405, 1, 31]])
+                self.assertEqual((out["friday"], out["monday"]), (True, False))
+
+    def test_background_sounds(self):
+        sys.path.insert(0, os.path.join(APP, "system"))
+        try:
+            import sounds
+        finally:
+            sys.path.pop(0)
+        for name in sounds.SOUNDS:
+            made = sounds.make(name)
+            self.assertEqual(len(made), sounds.LONG * sounds.RATE, name)
+            self.assertGreater(max(made), 5000, name)
+            self.assertLess(abs(made[0] - made[-1]), 9000, name)  # no click where it starts again
 
     def test_rename_many(self):
         # no screen in renamer.js, so Node can run it too (the machine that publishes has no GNOME)

@@ -612,3 +612,30 @@
 .aiw-colour-small { width: 26px; height: 26px; border-radius: 13px; padding: 0; }
 .aiw-mini { border-radius: 16px; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45); background-color: rgba(20, 22, 28, 1); }
 .aiw-mini-tools { spacing: 4px; padding: 3px; border-radius: 16px; background-color: rgba(20, 22, 28, 0.85); }
+
+/* around the work (life.js, month.js) */
+.aiw-island { spacing: 6px; background-color: rgba(255, 255, 255, 0.16); border-radius: 11px; padding: 1px 10px; }
+.aiw-light .aiw-island { background-color: rgba(0, 0, 0, 0.1); }
+.aiw-island-words { max-width: 200px; }
+.aiw-island-row { spacing: 10px; min-width: 300px; }
+.aiw-island-text { max-width: 260px; }
+.aiw-standby { background-color: rgba(6, 8, 12, 1); }
+.aiw-standby-card { spacing: 6px; }
+.aiw-standby-time { font-size: 150pt; font-weight: 300; color: rgba(255, 255, 255, 0.92); font-feature-settings: "tnum"; }
+.aiw-standby-date { font-size: 24pt; color: rgba(255, 255, 255, 0.75); }
+.aiw-standby-small { font-size: 15pt; color: rgba(255, 255, 255, 0.5); }
+.aiw-standby-music { font-size: 14pt; color: rgba(255, 255, 255, 0.6); padding-top: 26px; max-width: 700px; }
+.aiw-break { spacing: 14px; min-width: 380px; }
+.aiw-break-left { font-size: 17pt; font-weight: bold; min-width: 34px; text-align: right; }
+.aiw-month { padding: 4px 6px; spacing: 6px; }
+.aiw-month-key { padding: 8px; border-radius: 16px; }
+.aiw-month-title { font-weight: bold; padding: 6px; border-radius: 12px; }
+.aiw-month-key:hover, .aiw-month-key:focus, .aiw-month-title:hover, .aiw-month-title:focus { background-color: rgba(140, 140, 160, 0.25); }
+.aiw-month-week { font-size: 8.5pt; padding: 2px 0; }
+.aiw-month-day { border-radius: 12px; padding: 3px 0; min-width: 36px; }
+.aiw-month-day:hover, .aiw-month-day:focus { background-color: rgba(140, 140, 160, 0.25); }
+.aiw-month-chosen { background-color: rgba(140, 140, 160, 0.35); }
+.aiw-month-off { color: rgba(240, 120, 120, 1); }
+.aiw-month-small { font-size: 7pt; }
+.aiw-month-about { font-size: 9.5pt; padding: 4px 8px; }
+.aiw-month-switch { margin: 2px 8px 6px 8px; }

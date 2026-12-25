@@ -69,7 +69,7 @@ ${name}.aiw-light { background-color: ${rgba(dayFlat, 0.93)}; background-gradien
             `background-gradient-end: ${rgba(day, 0.92)}; }`);
     const css = `/* made by colours.js from the theme's colour, ${accent} */
 ${fill('.quick-toggle:checked', '.quick-toggle-arrow:checked', '.quick-menu-toggle:checked .quick-toggle', '.quick-menu-toggle:checked .quick-toggle-arrow',
-        '.calendar .calendar-today', '.calendar-day.calendar-today', '.aiw-pill.aiw-accent', '.aiw-round.aiw-accent', '.aiw-chosen', '.aiw-cc-on', '.aiw-writer-main',
+        '.calendar .calendar-today', '.calendar-day.calendar-today', '.aiw-pill.aiw-accent', '.aiw-round.aiw-accent', '.aiw-month-day.aiw-accent', '.aiw-chosen', '.aiw-cc-on', '.aiw-writer-main',
         '.aiw-emoji-tab:checked', '.aiw-captions-lang:checked', '.modal-dialog-button:default')}
 .toggle-switch:checked { background-color: transparent; border-color: transparent; background-image: url("toggle-${accent.slice(1)}.svg"); }
 .slider, .aiw-osd .level, .aiw-osd.aiw-light .level { -barlevel-active-background-color: ${accent}; -barlevel-active-border-color: ${accent}; }

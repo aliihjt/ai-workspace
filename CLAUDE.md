@@ -174,6 +174,10 @@
   `windowtools` (on top; a live Clutter.Clone in a corner: a minimized window has no picture, so it is lowered instead), `awake` (session manager Inhibit; goes on
   while locked), `sets` ($DATA/sets.json, opened by WindowOpener in session.js, which `restore` uses too); snippets.js + snippetlist.js = `snippets`
   ($DATA/snippets.json; Main.inputMethod surrounding text, never in password fields; list for the other apps).
+- Around the work (same list): life.js = `island` (a PanelMenu button next to the clock; its _items() is the one list of what goes on; its clock runs only while something moves),
+  `standby` (idle watch, never while the session is kept awake by a film), `sounds` (app/system/sounds.py makes them from noise, plays with paplay --raw), `focus` ($DATA/focus.json: goes on over the
+  lock screen, gives show-banners back), `eyebreaks` (off by default), `screentime` ($DATA/screentime.json, 60 days; app/home/screentime.js). persian.js = the calendar without a screen (tested in Node): sun
+  holidays are a list, moon ones follow when the new moon is 15 hours old at Tehran's sunset (it matched six known dates but one, kept in OFFICIAL) and say they can move by a day; month.js draws it (`persiancal`).
 - The Control Center (owner's wish, 2026-12-25: "like iOS 27, with all toggles and settings of all features"): controlcenter.js (`maccc`, works with
   Claude off) lays GNOME's own quick settings menu out like a phone's. GNOME's tiles stay in the menu's `_grid`, hidden; Controls.add(id, spec) makes a
   control from a tile (tile:), a slider or our own code (get / press / more); sizes s m l v w; pages in START, the person's layout in
