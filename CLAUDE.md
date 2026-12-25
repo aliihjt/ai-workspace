@@ -156,6 +156,9 @@
   $DATA/suggestions.json); FEATURES in search.js finds features by plain words (menu section "You can"); PC_HELP in assistant.py tells Claude
   what the desktop can do (`aiw do NAME`). A new feature gets a line in FEATURES and PC_HELP, and a suggestion when the desktop can see its
   moment. Never St.Clipboard.get_content (it crashed the shell): Meta.Selection.transfer_async.
+  Moments it knows: files copied (shelf, rename, send, make ready, lock away by their names), a price copied (inToman), the same text copied 3 times (snippet), 3 screenshots (recorder), 5 notifications in
+  5 minutes, 2 hours at the screen, 3+ apps after log-in (app set), a new app's first window, the end of the week, sound off, a call, a full disk or Downloads, late evening, the iPhone. A test fails for a
+  button with only a sign on it and no hint.
 - Floating buttons (owner's wish, 2026-12-24: "no shortcut method; floating buttons that appear when needed, in the whole
   system"): floating.js (`floating`), one pill (FloatingButtons._show(kind, buttons, place)) for typing (caret from
   Main.inputMethod and IBusManager), selected text (PRIMARY) and a moved window. New features get a button there, where they

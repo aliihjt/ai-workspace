@@ -40,7 +40,7 @@ jobs:
         run: shellcheck -x Setup.sh app/setup.sh app/aiw app/common.sh app/boot/boot.sh app/face/face.sh app/iso/make-iso.sh app/iso/first-login.sh tools/desktop-test.sh
       - name: The JavaScript of the desktop and its apps parses
         run: |
-          for f in app/shell/claude@aiworkspace/*.js app/home/*.js app/theme/*.js app/preview/*.js app/shots/*.js app/boot/*.js; do
+          for f in app/shell/claude@aiworkspace/*.js app/home/*.js app/files/*.js app/theme/*.js app/preview/*.js app/shots/*.js app/boot/*.js; do
             cp "$f" /tmp/check.mjs && node --check /tmp/check.mjs || { echo "does not parse: $f"; exit 1; }
           done
       - name: Tests

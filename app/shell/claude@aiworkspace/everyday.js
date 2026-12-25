@@ -47,7 +47,7 @@ export function head(popup, title) {
     const close = new St.Button({style_class: 'aiw-popup-link', can_focus: true, accessible_name: 'Close', child: new St.Icon({icon_name: 'window-close-symbolic', icon_size: 14})});
     close.connect('clicked', () => popup.close());
     line.add_child(words);
-    line.add_child(close);
+    line.add_child(hint(close, 'Close'));
     popup.card.add_child(line);
     return words;
 }
@@ -425,7 +425,7 @@ export class AppSets {
                 writeJson(SETS, this.all.filter(s => s.name !== set.name));
                 this._fill();
             });
-            item.add_child(drop);
+            item.add_child(hint(drop, `Delete “${set.name}”; the apps stay`));
             this._list.addMenuItem(item);
         }
         if (!sets.length) this._list.addMenuItem(new PopupMenu.PopupMenuItem('None yet. Place your windows, then save them.', {reactive: false}));

@@ -134,6 +134,7 @@ The computer, the desktop and Claude share one **Settings** app with one search.
 
 Claude is stopped while the screen is locked. What goes to Claude goes to Anthropic through your own account.
 The weather comes from Open-Meteo (or wttr.in), which gets only the place you set.
+Currency and gold prices come from tgju.org, which gets nothing about you but the request.
 
 ## 🧭 Everyday use
 

@@ -113,6 +113,7 @@ export class ClipboardHistory {
     add(text) {
         if (!text || !text.trim() || text.length > 20000) return;
         this.items = [text, ...this.items.filter(t => t !== text)].slice(0, 30);
+        this._ext._part_suggest?.copied(text);
     }
 
     get open() { return !!this._popup; }

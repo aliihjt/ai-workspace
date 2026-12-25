@@ -45,7 +45,7 @@ export class Writer {
         const close = new St.Button({style_class: 'aiw-popup-link', can_focus: true, accessible_name: 'Close',
             child: new St.Icon({icon_name: 'window-close-symbolic', icon_size: 14})});
         close.connect('clicked', () => this.close());
-        head.add_child(close);
+        head.add_child(hint(close, 'Close'));
         card.add_child(head);
 
         const entry = this._entry = new St.Entry({style_class: 'aiw-popup-entry', can_focus: true, x_expand: true,

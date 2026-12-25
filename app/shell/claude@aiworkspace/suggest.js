@@ -16,6 +16,7 @@ import * as Volume from 'resource:///org/gnome/shell/ui/status/volume.js';
 
 import {hint} from './hint.js';
 import {PHONE_SET} from './phonecalls.js';
+import {inToman} from './search.js';
 
 const DATA = GLib.build_filenamev([GLib.get_user_data_dir(), 'aiworkspace']);
 const FILE = GLib.build_filenamev([DATA, 'suggestions.json']);
@@ -63,6 +64,22 @@ export class Suggestions {
             this._shots = [...(this._shots ?? []).filter(t => now - t < 120), now];
             if (this._shots.length >= 3 && this._ext._part_recorder) this._later('record', 9000, () => this._offer('record', 'Showing how something works?', [['Record a video', () => this._ext._part_recorder?.open()]]));
         });
+        // many notifications while the person is at work
+        const rings = [], ring = source => source.connectObject?.('notification-added', () => {
+            const now = GLib.get_monotonic_time() / 6e7;
+            rings.push(now);
+            while (now - rings[0] > 5) rings.shift();
+            if (rings.length >= 5 && this._ext._part_modes) this._later('rings', 3000, () => this._offer('rings', 'Many notifications', [['No pop-ups for now', () => this._ext._part_modes?.set('work')],
+                this._ext.conf.notifications === 'on' && this._ext.conf.enabled === 'on' ? ['Sum them up', () => this._ext.whatDidIMiss()] : null]));
+        }, this);
+        Main.messageTray.getSources().forEach(ring);
+        on(Main.messageTray, 'source-added', (_t, source) => ring(source));
+        this._sat = Date.now();
+        this._later('sit', 10 * 60 * 1000, () => this._sit());
+        this._later('sets', 12 * 60 * 1000, () => {  // what was opened after the log-in
+            const names = new Set(global.get_window_actors().map(a => a.meta_window).filter(w => w.get_window_type() === Meta.WindowType.NORMAL && !w.skip_taskbar).map(w => w.get_wm_class()));
+            if (names.size >= 3 && this._ext._part_sets) this._offer('sets', `${names.size} apps are open`, [['Open them together next time', () => this._ext._part_sets?.save()]]);
+        });
         this._volumes = Gio.VolumeMonitor.get();
         for (const signal of ['mount-added', 'volume-added']) on(this._volumes, signal, (_m, thing) => this._plugged(thing));
         this._later('disk', 90 * 1000, () => this._disk());
@@ -78,6 +95,32 @@ export class Suggestions {
             this._apps.add(id);
             if (this._ext.canAI('aiguide')) this._later('new', 6000, () => this._offer('guide', `First time in ${app.get_name()}?`, [['Show me how', () => this._ext._part_aiguide?.open()]]));
         });
+    }
+
+    // two hours at the screen, without a break of five minutes
+    _sit() {
+        const now = Date.now();
+        if (global.backend.get_core_idle_monitor().get_idletime() > 5 * 60 * 1000 || now - (this._looked ?? now) > 20 * 60 * 1000) this._sat = now;
+        this._looked = now;
+        if (now - this._sat > 2 * 3600 * 1000 && this._ext.conf.eyebreaks !== 'on' &&
+            this._offer('rest', 'Two hours at the screen', [['Remind me to rest my eyes', () => this._ext.Set('eyebreaks', 'on')]])) this._sat = now;
+        this._later('sit', 5 * 60 * 1000, () => this._sit());
+    }
+
+    // a text was copied (extras.js): a price, or the same words again and again
+    copied(text) {
+        const short = text.trim();
+        if (short.length <= 40) {
+            const worth = this._ext.conf.wprices === 'on' ? inToman(short) : null;
+            if (worth) this._later('money', 600, () => this._offer('money', `${short} = ${worth}`, [['Copy that', () => St.Clipboard.get_default().set_text(St.ClipboardType.CLIPBOARD, worth.replace(/ {2}\(.*$/, ''))]]));
+        }
+        // one word alone may be a password: never offered
+        if (!this._ext._part_snippets || short.length < 12 || short.length > 2000 || !/\s|@/.test(short)) return;
+        this._texts ??= new Map();
+        const n = (this._texts.get(short) ?? 0) + 1;
+        this._texts.set(short, n);
+        if (this._texts.size > 40) this._texts.delete(this._texts.keys().next().value);
+        if (n >= 3) this._later('snippet', 600, () => this._offer('snippet', 'You copy this often', [['Make it a short word', () => this._ext.openHome('tools')]]));
     }
 
     // Thursday evening and Friday, the end of the week in Iran
@@ -296,6 +339,8 @@ export class Suggestions {
     // turned off and on again in Settings: all of them may come back
     destroy() {
         this._gone = true;
+        Main.messageTray.getSources().forEach(s => s.disconnectObject?.(this));
+        this._texts = null;
         const pill = this._pill;
         this._pill = null;
         pill?.destroy();

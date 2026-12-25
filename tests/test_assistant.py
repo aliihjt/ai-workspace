@@ -477,7 +477,7 @@ class ContextTest(unittest.TestCase):
         prompt = self.ask("your instructions")
         self.assertIn("bridge_context", prompt)
         self.assertIn('source "claude"', prompt)
-        self.assertRegex(self.ask("which are off"), r"^Read\(/\S+/recall/\*\*\)$")  # only the screen memory, always
+        self.assertRegex(self.ask("which are off"), r"^Read\(/[^,\s]+/recall/\*\*\),Read\(/[^,\s]+/Locked/\*\*\)$")  # only the screen memory and the locked folder, always
         # a name Claude Code uses that wasn't known: allowed now (no Allow question) and from the next start
         self.assertEqual(self.ask("remember with the bridge"), "Remembered.")
         with open(os.path.join(self.h.home, "data", "aiworkspace", "bridge-server")) as f:

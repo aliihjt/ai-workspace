@@ -151,6 +151,12 @@ function money(n, from, to) {
     }
 }
 
+// "$100", "۲۰۰ دلار" and nothing else in it › what it is in toman, or null
+export function inToman(text) {
+    const m = /^(?:([$€£])\s?(\d+(?:\.\d+)?)|(\d+(?:\.\d+)?)\s?(\S+))$/.exec(latinDigits(text).replace(/,(?=\d{3})/g, '').trim());
+    return m && Number(m[2] ?? m[3]) > 0 ? money(Number(m[2] ?? m[3]), (m[1] ?? m[4]).toLowerCase(), 'toman') : null;
+}
+
 export function convert(text) {
     const m = /^(-?\d+(?:\.\d+)?)\s*(\S+?)\s+(?:in|to|as|=|به)\s+(\S+)$/i.exec(latinDigits(text).replace(/,(?=\d{3})/g, '').trim());
     if (!m) return null;

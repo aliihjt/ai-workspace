@@ -894,6 +894,27 @@ console.log(JSON.stringify([line([300, 100], [100, 110]), line([100, 100], [100,
             out = json.loads(subprocess.run(["node", os.path.join(d, "t.mjs")], capture_output=True, text=True, check=True).stdout)
         self.assertEqual(out, ["left", "down right", "down up", ""])
 
+    def test_every_picture_button_has_a_hint(self):
+        """the owner's rule: a button with only a sign on it says what it does while the pointer is on it"""
+        silent = []
+        for name in sorted(os.listdir(EXT)):
+            if not name.endswith(".js"):
+                continue
+            with open(os.path.join(EXT, name), encoding="utf-8") as f:
+                text = f.read()
+            for m in re.finditer(r"([\w.]+) = new St\.Button\(\{[^;]*?child: new St\.Icon\(", text):
+                if not re.search(r"hint\(" + re.escape(m[1]) + r"\b", text):
+                    silent.append(f"{name}: {m[1]}")
+        for folder in ("home", "files", "shots", "preview"):
+            for name in sorted(os.listdir(os.path.join(APP, folder))):
+                if name.endswith(".js"):
+                    with open(os.path.join(APP, folder, name), encoding="utf-8") as f:
+                        text = f.read()
+                    for m in re.finditer(r"new Gtk\.(?:Toggle)?Button\(\{icon_name", text):
+                        if "tooltip" not in text[m.start():m.start() + 500]:
+                            silent.append(f"{folder}/{name}: {text[m.start():m.start() + 60]}")
+        self.assertEqual(silent, [])
+
     def test_guest_browser(self):
         code = """import {guestBrowser} from './guestweb.mjs';
 const g = (c, id) => guestBrowser(c, id, '/home/a', '/home/a/.cache');

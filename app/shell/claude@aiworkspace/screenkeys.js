@@ -205,6 +205,7 @@ export class ScreenKeys {
         const key = new St.Button({child, style_class: `aiw-key${soft || icon ? ' aiw-key-soft' : ''}${on ? ' aiw-chosen' : ''}${main ? ' aiw-writer-main' : ''}`, style: `width: ${w}px; height: ${h}px;`, can_focus: false,
             accessible_name: name ?? label});
         key._run = run;
+        if (icon && name) hint(key, name);
         // typed when it goes down, like a real key, with the mouse and with fingers
         key.connect('notify::pressed', () => {
             this._stop('again');

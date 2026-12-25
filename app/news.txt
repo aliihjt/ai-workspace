@@ -1,4 +1,5 @@
 2026-12-25
+- More help at the right moment: copy “$250” and see it in toman, copy a paper with a private name and lock it away, copy the same text often and make it a short word, and a rest for your eyes after two hours
 - Privacy: a locked folder with its own password (Settings › Privacy), and guest mode for lending the PC: only a clean browser, a calculator and games, until you give your password
 - The desktop feels alive: a shelf at the right edge for files you drag, lines you draw with the right button on a title bar (hold still to see them), scrolling on the top bar for the sound, a shaken mouse shows where it is, and windows that open softly
 - New widgets on the desktop: today’s plans, days until Nowruz or your own day, dollar, gold and coin in toman, music and your photos. And a wallpaper that moves slowly, if you turn it on
@@ -10,4 +11,3 @@
 - Replies to customers: write your prices and rules in Settings › Tools, select a message anywhere and click Reply. Claude gives three answers, you choose
 - A keyboard on the screen, in the Control Center: move it anywhere, three sizes, Persian and English, speak instead of typing, and Claude shows three ways to finish your sentence
 - Claude explains the screen: draw a box to translate it, “What does it mean?” on error messages, a button that reads selected text aloud, questions to a whole folder of PDFs with the file and page of each answer, and (only if you turn it on) a screen memory that finds “that site I saw yesterday” on this PC
-- Files, internet and privacy: find a photo by what is in it, tidy up Downloads, files that are there twice, how much internet you use and what is left of your package, low data, another DNS with one click, and who used the camera and the microphone

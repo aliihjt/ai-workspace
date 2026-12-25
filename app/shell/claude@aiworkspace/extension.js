@@ -1094,6 +1094,7 @@ class MacBar {
         const button = new St.Button({style_class: 'aiw-macbar-button', name,
             child: new St.Icon({gicon, icon_size: 16, style_class: 'aiw-macbar-icon'})});
         button.connect('clicked', onClick);
+        hint(button, name.startsWith('aiw') ? 'Ask Claude' : name);
         return button;
     }
 
@@ -3274,7 +3275,7 @@ export default class ClaudeExtension extends Extension {
         this._wave = new VoiceWave(() => this._waveClicked());
         const balance = new St.Widget({style_class: 'aiw-round-space'});  // keeps the wave in the middle
         voiceBar.add_child(this._keyboardButton);
-        voiceBar.add_child(this._wave.actor);
+        voiceBar.add_child(hint(this._wave.actor, 'Start or stop talking'));
         voiceBar.add_child(balance);
         this._voice.add_child(voiceBar);
         this._card.add_child(this._voice);
