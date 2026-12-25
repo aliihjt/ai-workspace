@@ -18,6 +18,10 @@ on:
         description: Only try signing in with the face, in a virtual PC with a pretend camera
         type: boolean
         default: false
+      phone:
+        description: Only try the iPhone's part, with a virtual iPhone
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -42,9 +46,30 @@ jobs:
       - name: Tests
         run: python3 -m unittest discover -s tests -v
 
+  phone:
+    if: github.event_name == 'workflow_dispatch' && inputs.phone
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Bluetooth, the sound system and a virtual iPhone
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q bluez bluez-obexd pipewire pipewire-pulse pulseaudio-utils wireplumber libspa-0.2-bluetooth libspa-0.2-modules python3-gi \
+            dbus-user-session "linux-modules-extra-$(uname -r)" >/dev/null
+          sudo modprobe hci_vhci && sudo modprobe bluetooth && sudo modprobe rfcomm
+          sudo systemctl start bluetooth
+          sudo loginctl enable-linger "$USER"
+          python3 -m venv /tmp/v && /tmp/v/bin/pip install -q bumble==0.0.236
+      - name: Pair, notifications, media, calls, away and back
+        run: |
+          export XDG_RUNTIME_DIR=/run/user/$(id -u) DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u)/bus
+          systemctl --user start pipewire pipewire-pulse wireplumber
+          python3 tools/phone-test.py /tmp/v/bin/python
+
   try-it:
     needs: check
-    if: github.event_name == 'workflow_dispatch' && !inputs.iso && !inputs.face
+    if: github.event_name == 'workflow_dispatch' && !inputs.iso && !inputs.face && !inputs.phone
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
