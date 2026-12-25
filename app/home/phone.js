@@ -146,6 +146,25 @@ export class PhonePage {
         this._noteList = new List(noteGroup);
         this._have.push(noteGroup);
 
+        // ---- its internet, its screen, its photos
+        this._net = new Gtk.Button({label: 'Use it', valign: Gtk.Align.CENTER});
+        this._net.connect('clicked', () => this._ask('Internet', bool(this._state.internet !== 'on')));
+        this._netRow = new Adw.ActionRow({title: 'Its internet', subtitle: 'For when there is no Wi-Fi: over Bluetooth, slower, with the phone’s data. On the iPhone first: Settings › Personal Hotspot › Allow Others to Join.'});
+        const tool = (icon, title, subtitle, label, name) => {
+            const row = new Adw.ActionRow({title, subtitle}), b = new Gtk.Button({label, valign: Gtk.Align.CENTER});
+            b.connect('clicked', () => run([GLib.build_filenamev([GLib.get_home_dir(), '.local', 'bin', 'aiw']), 'do', name]));
+            row.add_suffix(b);
+            row.add_prefix(new Gtk.Image({icon_name: icon}));
+            row.subtitle_lines = 0;
+            return row;
+        };
+        this._netRow.subtitle_lines = 0;
+        this._netRow.add_prefix(new Gtk.Image({icon_name: 'network-cellular-symbolic'}));
+        this._netRow.add_suffix(this._net);
+        add({title: 'More from it'}, this._netRow,
+            tool('video-display-symbolic', 'Its screen in a window', 'Over your Wi-Fi (AirPlay), with UxPlay: about 20 MB the first time. Click again to stop.', 'Show or stop', 'phonescreen'),
+            tool('camera-photo-symbolic', 'Its new photos', 'Plug it in and unlock it. They are copied to Pictures › iPhone, by month; the iPhone keeps its own.', 'Bring them', 'phonephotos'));
+
         // ---- what it may do
         const forget = new Gtk.Button({label: 'Forget', valign: Gtk.Align.CENTER, css_classes: ['destructive-action']});
         let sure = false;
@@ -166,7 +185,11 @@ export class PhonePage {
             taste.row('phonenotify', 'Notifications', 'Nothing comes? On the iPhone: Settings › Bluetooth › ⓘ next to this PC › Share System Notifications.'),
             taste.row('phonecalls', 'Calls', 'Answer, call and talk with the microphone and speakers of this PC'),
             taste.row('phonemedia', 'What it plays', 'Title and buttons where this PC shows its own music'),
-            taste.row('phonesound', 'Its music from these speakers', 'The iPhone then shows this PC as a speaker. The sound stops for a second when you change this.')),
+            taste.row('phonesound', 'Its music from these speakers', 'The iPhone then shows this PC as a speaker. The sound stops for a second when you change this.'),
+            taste.row('phonecode', 'Copy codes with one button', 'A message with a log-in code gets a “Copy” button'),
+            taste.row('phonepause', 'Pause for calls', 'What plays on this PC stops for a call, and goes on after it'),
+            taste.row('phonebattery', 'Say when its battery is low', 'Once, at 20%'),
+            taste.row('phonelock', 'Lock when it goes away', 'You leave with the iPhone: this PC warns, then locks')),
         add({}, lose));
 
         this.widget.connect('map', () => this._listen());
@@ -198,7 +221,7 @@ export class PhonePage {
         phoneCall(method, args, (text, error) => {
             if (error) this._say(error);
             else done?.(text);
-        });
+        }, 60000);
     }
 
     _say(text) {
@@ -242,6 +265,7 @@ export class PhonePage {
         }
         this._say(s.error || (s.lost ? 'The iPhone and this PC do not know each other any more. Forget it below and connect it again.' : s.bluetooth === 'none' ? 'No Bluetooth was found in this PC.' : ''));
         for (const group of this._have) group.visible = set;
+        this._netRow.visible = set;
         if (!set) return;
         const near = s.notifications || s.calls || s.media;
         this._phone.title = escape(s.phone.name);
@@ -256,6 +280,8 @@ export class PhonePage {
             this._call.subtitle = {incoming: 'Is calling', waiting: 'Another call', held: 'On hold', active: s.here ? 'You talk on this PC' : 'You talk on the iPhone'}[s.call.state] ?? 'Calling…';
             this._answer.visible = ringing;
         }
+        this._net.label = {on: 'Stop', busy: 'Connecting…'}[s.internet] ?? 'Use it';
+        this._net.sensitive = s.internet !== 'busy';
         this._number.sensitive = !!s.calls && !s.call;
         const m = s.music;
         this._music.visible = !!m;
@@ -300,6 +326,7 @@ export class PhonePage {
             return this._more(few('notes', this._notes).map(n => {
                 const row = new Adw.ActionRow({title: escape(n.title || n.app), subtitle: escape(`${n.app} · ${callAbout(n)}\n${n.text}`)});
                 row.subtitle_lines = 4;
+                if (n.code) row.add_suffix(button('edit-copy-symbolic', `Copy ${n.code}`, () => row.get_clipboard().set(n.code)));
                 if (n.live && n.no) row.add_suffix(button('edit-clear-symbolic', `${n.no} on the iPhone too`, () => this._ask('Act', new GLib.Variant('(ub)', [n.uid, false]))));
                 return row;
             }), 'notes', this._notes);

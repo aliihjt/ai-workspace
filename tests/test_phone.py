@@ -38,6 +38,12 @@ class TestApple(unittest.TestCase):
         self.assertEqual(apple.answer(b"\x01a.b\0\0\x04\0Mail"), {"app": "a.b", "name": "Mail"})
         self.assertEqual(apple.do_action(5, False), b"\x02\x05\0\0\0\x01")
 
+    def test_codes(self):
+        for text, code in (("Code 1234", "1234"), ("123 456 is your Instagram code. Don't share it.", "123456"), ("G-918273 is your Google verification code", "918273"),
+                           ("رمز پویا: ۸۴۷۲۹۱\nمبلغ: 5,000,000 ریال\n1404/10/04", "847291"), ("کد تایید شما 55120 است", "55120"), ("Your OTP is 0042. Call 02188776655", "0042"),
+                           ("واریز 2500000 ریال مانده 1200", ""), ("See you at 1830", ""), ("Code of conduct, page 12, 2026-12-25", ""), ("کد: 1,234,567", ""), ("", "")):
+            self.assertEqual(apple.code_in(text), code, text)
+
     def test_music(self):
         m = apple.Music()
         self.assertIsNone(m.as_dict())
@@ -48,6 +54,40 @@ class TestApple(unittest.TestCase):
         self.assertTrue(30.5 <= m.position < 32)
         m.update(b"\0\1\x000,0,41")
         self.assertEqual((m.playing, m.position), (False, 41))
+
+
+@unittest.skipUnless(PYTHON, "needs PyGObject")
+class TestPhotos(unittest.TestCase):
+    def test_new_ones_only(self):
+        with tempfile.TemporaryDirectory() as home:
+            phone = os.path.join(home, "phone", "Internal Storage", "DCIM", "100APPLE")
+            os.makedirs(phone)
+
+            def make(name, text, at=1766600000):
+                with open(os.path.join(phone, name), "w", encoding="utf-8") as f:
+                    f.write(text)
+                os.utime(os.path.join(phone, name), (at, at))
+
+            def run():
+                p = subprocess.run([PYTHON, os.path.join(ROOT, "app", "phone", "photos.py"), "run", "--from", home + "/phone"], capture_output=True, text=True,
+                                   env=dict(os.environ, HOME=home, XDG_DATA_HOME=home + "/d", XDG_CONFIG_HOME=home + "/c"), timeout=30)
+                return json.loads(p.stdout.splitlines()[-1])
+            make("IMG_1.HEIC", "one")
+            make("IMG_1.AAE", "edits")
+            make("IMG_2.MOV", "two", 1764000000)
+            self.assertEqual(run()["new"], 2)
+            here = os.path.join(home, "Pictures", "iPhone", time.strftime("%Y-%m", time.localtime(1766600000)))
+            self.assertEqual(os.listdir(here), ["IMG_1.HEIC"])
+            self.assertEqual(int(os.path.getmtime(here + "/IMG_1.HEIC")), 1766600000)
+            os.remove(here + "/IMG_1.HEIC")
+            self.assertEqual(run()["new"], 0)    # what was deleted here stays away
+            make("IMG_1.HEIC", "another", 1766600001)
+            make("IMG_3.JPG", "three")
+            self.assertEqual(run()["new"], 2)
+            make("IMG_1.HEIC", "one more, same name", 1766600002)
+            self.assertEqual(run()["new"], 1)
+            self.assertEqual(sorted(os.listdir(here)), ["IMG_1 (2).HEIC", "IMG_1.HEIC", "IMG_3.JPG"])
+            self.assertEqual(len(os.listdir(phone)), 4)
 
 
 @unittest.skipUnless(PYTHON and shutil.which("dbus-daemon"), "needs PyGObject and D-Bus")
@@ -65,7 +105,7 @@ class TestPhone(unittest.TestCase):
             self.programs.append(bus)
             self.env[name] = bus.stdout.readline().strip()
         os.makedirs(self.home + "/bin")
-        for name in ("systemctl", "canberra-gtk-play", "pactl", "pacat"):  # nothing real is started
+        for name in ("systemctl", "canberra-gtk-play", "pactl", "pacat", "nmcli"):  # nothing real is started
             with open(f"{self.home}/bin/{name}", "w", encoding="utf-8") as f:
                 f.write(f"#!/bin/sh\necho {name} \"$@\" >> {self.home}/ran\n")
             os.chmod(f"{self.home}/bin/{name}", 0o755)
@@ -178,8 +218,9 @@ class TestPhone(unittest.TestCase):
         sent = self.until(lambda: (n := self.notes()) and len(n) == 2 and n)
         self.assertEqual((sent[0]["app"], sent[0]["title"], sent[0]["actions"]), ("Instagram · iPhone", "ali", ["no", "Clear on iPhone"]))
         self.assertTrue(sent[0]["text"].startswith("&lt;b&gt;سلام&lt;/b&gt; &amp; hello x"))
-        self.assertEqual((sent[1]["app"], sent[1]["urgency"]), ("Messages · iPhone", 0))
+        self.assertEqual((sent[1]["app"], sent[1]["urgency"], sent[1]["actions"]), ("Messages · iPhone", 0, ["copy", "Copy 1234", "no", "Clear on iPhone"]))
         log = json.loads(self.ask("Notifications"))
+        self.assertEqual([n["code"] for n in log], ["1234", "", ""])
         self.assertEqual([n["title"] for n in log], ["Bank", "ali", "Old"])  # the old one is only in the list
         self.ask("Press", str(sent[0]["id"]), "no", dest="org.freedesktop.Notifications", path="/org/freedesktop/Notifications")
         self.until(lambda: ["69d1", "020200000001"] in self.do("look")["written"])
@@ -249,6 +290,25 @@ class TestPhone(unittest.TestCase):
         path = os.path.join(self.home, "d", "aiworkspace", "phone", "calls.json")
         self.assertEqual(os.stat(path).st_mode & 0o777, 0o600)
 
+    def test_battery_and_internet(self):
+        self.pair()
+        for level in (40, 19, 18, 22, 90, 20):
+            self.do("battery", level=level)
+            self.until(lambda level=level: self.state()["battery"] == level)
+            time.sleep(0.2)
+        self.assertEqual([n["title"] for n in self.notes()], ["The iPhone has 19% left", "The iPhone has 20% left"])  # once until it was charged
+        self.ask("Internet", "true")
+        with open(self.home + "/ran", encoding="utf-8") as f:
+            ran = [line for line in f if line.startswith("nmcli")]
+        self.assertIn("connection.permissions user:", ran[1])
+        self.assertIn("addr AA:BB:CC:00:11:22", ran[1])
+        self.assertIn("connection up", ran[2])
+        with open(self.home + "/bin/nmcli", "w", encoding="utf-8") as f:
+            f.write("#!/bin/sh\necho no >&2; exit 4\n")
+        with self.assertRaisesRegex(RuntimeError, "Personal Hotspot"):
+            self.ask("Internet", "true")
+        self.assertEqual(self.state()["internet"], "off")
+
     def test_without_calls(self):
         """The switch for calls is off: the call comes as a notification with the phone's own buttons."""
         with open(self.home + "/c/aiworkspace/settings", "w", encoding="utf-8") as f:
@@ -280,7 +340,7 @@ ASK = """
 import json, sys
 from gi.repository import Gio, GLib
 bus, dest, path, interface, method, *args = sys.argv[1:]
-kinds = {"Confirm": "(b)", "Get": "(ss)", "Press": "(us)", "Do": "(ss)", "Call": "(s)", "Find": "(s)"}.get(method)
+kinds = {"Confirm": "(b)", "Internet": "(b)", "Get": "(ss)", "Press": "(us)", "Do": "(ss)", "Call": "(s)", "Find": "(s)"}.get(method)
 values = tuple({"true": True, "false": False}.get(a, int(a) if method == "Press" and a.isdigit() else a) for a in args)
 got = Gio.bus_get_sync(Gio.BusType.SYSTEM if bus == "system" else Gio.BusType.SESSION).call_sync(dest, path, interface, method,
     GLib.Variant(kinds, values) if kinds else None, None, 0, 9000, None)

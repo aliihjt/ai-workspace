@@ -79,7 +79,8 @@ It updates itself every day; Settings › **Updates** shows what is new and can 
 - **Your iPhone on the PC:** over Bluetooth, without an app on the phone. Its notifications come like the PC's own, what it plays is
   under the clock with its buttons, and you answer, talk, decline and call on the PC. Calls so far, the dial field and Claude
   (“Who called me today?”, a summary of the notifications) are in Settings › Phone. Messages can't be answered from the PC:
-  Apple does not allow it.
+  Apple does not allow it. Also: copy a log-in code with one button, use the phone's internet,
+  see its screen in a window (AirPlay), bring its new photos over the cable, and lock the PC when you leave with it.
 - **Cloud files and safety:** OneDrive, Google Drive, Dropbox, pCloud, MEGA and Nextcloud as folders in Files; fingerprint,
   face (with a camera; your password always works too) and system snapshots (Timeshift) in Settings › Sign-in and backup.
 - **Quick preview:** press Space on a file to see it.
@@ -211,6 +212,10 @@ Open **Settings › 4lii's Taste**. Start with **Simple**, **Balanced** or **Eve
 | Its calls | A card at the top: answer, decline, talk on this PC or on the phone |
 | What it plays | Title and buttons under the clock, on the lock screen and on the media keys |
 | Its music from these speakers | This PC is then a speaker for the iPhone |
+| Copy codes with one button | A message with a log-in code gets a “Copy” button |
+| Pause for calls | What plays on this PC stops for a call, and goes on after it |
+| Say when its battery is low | Once, at 20% |
+| Lock when it goes away | You leave with the iPhone: this PC warns, then locks. It comes back unlocked only with your password. |
 | Window layouts | Move a window and buttons for its place appear; or drag it to the top. When Zorin’s own tiling is on, it does the dragging. |
 | Alt+Tab with pictures | See the windows themselves. W closes the chosen one. |
 | Stage Manager | The window you use in the middle, the others as small pictures at the left. Click one to change places. |

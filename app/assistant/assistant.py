@@ -161,7 +161,8 @@ PC_HELP = (
     "(to a phone or PC on the Wi-Fi); `aiw webapp add ADDRESS` (a website as an app); `aiw games open big`, `aiw set fpslimit 60`; "
     "Their iPhone over Bluetooth: `aiw phone status`, `aiw phone recent` (calls), `aiw phone notifications` (only looking), "
     "`aiw phone answer|hangup|play|pause|next|previous`, and `aiw phone call NUMBER`, only when they ask you to call someone, with a number "
-    "from them or from `recent`; it can't send messages or answer them. Not connected yet: `aiw home phone`. "
+    "from them or from `recent`; `aiw phone internet on|off` (its internet over Bluetooth), `aiw do phonescreen` (its screen in a window), "
+    "`aiw do phonephotos` (its new photos over the cable); it can't send messages or answer them. Not connected yet: `aiw home phone`. "
     "`aiw home PAGE` opens Settings: phone, games, cloud (OneDrive, Dropbox, …), safety (fingerprint, face, snapshots), health, updates, tools."
 )
 # "Claude's freedom: Smart" in 4lii's Taste: everyday things that are easy to undo, without asking

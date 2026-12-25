@@ -13,7 +13,9 @@ Only the Python standard library and PyGObject, which the desktop itself has.
 import json
 import os
 import re
+import shutil
 import socket
+import subprocess
 import sys
 import time
 
@@ -31,7 +33,9 @@ DATA = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.join(HOME, ".loca
 CONFIG = os.environ.get("XDG_CONFIG_HOME") or os.path.join(HOME, ".config")
 FOLDER = os.path.join(DATA, "phone")
 SETTINGS = os.path.join(CONFIG, "aiworkspace", "settings")
-DEFAULTS = {"phone": "on", "phonenotify": "on", "phonemedia": "on", "phonecalls": "on", "phonesound": "off"}
+LOW = 20                                     # percent
+NET_ID = "4c110a5e-0f1c-4b6e-9d53-1f0e5b1c0a4e"  # our connection in NetworkManager
+DEFAULTS = {"phone": "on", "phonenotify": "on", "phonemedia": "on", "phonecalls": "on", "phonesound": "off", "phonecode": "on", "phonebattery": "on", "phonepause": "on"}
 NAME, PATH = "org.aiworkspace.Phone", "/org/aiworkspace/Phone"
 BLUEZ, OURS = "org.bluez", "/org/aiworkspace/phone"
 HANDSFREE, GATEWAY = "0000111e-0000-1000-8000-00805f9b34fb", "0000111f-0000-1000-8000-00805f9b34fb"
@@ -47,6 +51,7 @@ INTERFACE = f"""<node><interface name="{NAME}">
   <method name="Answer"/><method name="HangUp"/><method name="Swap"/>
   <method name="Mute"><arg type="b" direction="in"/></method>
   <method name="Here"><arg type="b" direction="in"/></method>
+  <method name="Internet"><arg type="b" direction="in"/></method>
   <method name="Tone"><arg type="s" direction="in"/></method>
   <method name="Media"><arg type="s" direction="in"/></method>
   <method name="Act"><arg type="u" direction="in"/><arg type="b" direction="in"/></method>
@@ -56,6 +61,7 @@ INTERFACE = f"""<node><interface name="{NAME}">
   <method name="Restart"/>
   <method name="ClearRecent"/><method name="ClearNotifications"/><method name="Sync"/>
   <signal name="Changed"><arg type="s"/></signal>
+  <signal name="Copy"><arg type="s"/></signal>
 </interface></node>"""
 BLUEZ_CALLS_US = """<node>
 <interface name="org.bluez.Agent1">
@@ -217,6 +223,7 @@ class Phone:
         self.source = self.control = self.data_path = self.command = self.update = None
         self.asking, self.wishes, self.piece, self.ask_timer = None, [], b"", 0
         self.items, self.apps, self.shown = {}, {}, {}        # uid → notification · app id → name · uid → the desktop's number
+        self.codes = {}                          # uid → the code in it
         self.log = []                            # every notification since the log-in, oldest first
         self.now = self.caller = None            # the call as it is written down · (name, time) from the call's notification
         self.calls = load("calls.json", [])
@@ -508,6 +515,7 @@ class Phone:
                 os.unlink(os.path.join(FOLDER, name))
             except OSError:
                 pass
+        self._run(["nmcli", "connection", "delete", "uuid", NET_ID], lambda *_: None)
         self._drop_agent()
         sound_setup(False)
         self._look()
@@ -742,7 +750,7 @@ class Phone:
         seen = any((n["app"], n["title"], n["text"], n["at"]) == (name, title, text, at) for n in self.log)
         if not seen:
             self.log = (self.log + [{"uid": uid, "app": name, "title": title, "text": text, "at": at, "kind": item["category"],
-                                     "yes": item.get("yes", ""), "no": item.get("no", "")}])[-KEEP_NOTIFICATIONS:]
+                                     "yes": item.get("yes", ""), "no": item.get("no", ""), "code": apple.code_in(f"{title}\n{text}")}])[-KEEP_NOTIFICATIONS:]
             if item["category"] == "missed":
                 self._missed(title, at)
         else:
@@ -753,6 +761,10 @@ class Phone:
         if seen or item["flags"] & apple.OLD or self.conf["phonenotify"] != "on":
             return
         actions = [x for key, label in (("yes", item.get("yes")), ("no", item.get("no"))) if label for x in (key, f"{label} on iPhone" if len(label) < 12 else label)]
+        code = apple.code_in(f"{title}\n{text}") if self.conf["phonecode"] == "on" else ""
+        if code:
+            self.codes[uid] = code
+            actions = ["copy", f"Copy {code}", *actions]
         urgency = 2 if item["category"] == "call" else 0 if item["flags"] & apple.SILENT else 1
         safe = GLib.markup_escape_text(text, -1)
         hints = {"urgency": GLib.Variant("y", urgency), "category": GLib.Variant("s", "x-4lii.phone")}
@@ -779,10 +791,13 @@ class Phone:
         uid = next((u for u, n in self.shown.items() if args and n == args[0]), None)
         if uid is None:
             return
-        if signal == "ActionInvoked" and args[1] in ("yes", "no"):
+        if signal == "ActionInvoked" and args[1] == "copy":
+            self.session.emit_signal(None, PATH, NAME, "Copy", GLib.Variant("(s)", (self.codes.get(uid, ""),)))
+        elif signal == "ActionInvoked" and args[1] in ("yes", "no"):
             self.act(uid, args[1] == "yes")
         elif signal == "NotificationClosed":
             self.shown.pop(uid, None)
+            self.codes.pop(uid, None)
 
     def act(self, uid, yes):
         if self.control and uid in self.items:
@@ -964,7 +979,7 @@ class Phone:
 
     # music on this PC stops for a call, and goes on after it
     def _pause_others(self):
-        if self.paused is None or self._pausing:
+        if self.paused is None or self._pausing or self.conf["phonepause"] != "on":
             return
         self._pausing = True
 
@@ -1158,7 +1173,7 @@ class Phone:
             call["since"] = int((self.now or {}).get("talk", 0))
         lights = self.hands.lights if self.hands else {}
         battery = self.have(device, "org.bluez.Battery1").get("Percentage") if device else None
-        if battery is None and self.hands and "battchg" in lights:
+        if battery is None and lights.get("battchg"):  # steps of 20; 0 is also what a phone says that does not tell
             battery = lights["battchg"] * 20
         confirm = self.confirm and {"code": self.confirm["code"], "name": self.have(self.confirm["device"], "org.bluez.Device1").get("Alias", "A phone")}
         return {
@@ -1168,6 +1183,7 @@ class Phone:
             "near": bool(info.get("Connected")), "lost": bool(self.mine and self.adapter and (not device or info.get("Paired") is False)),
             "notifications": bool(self.source), "media": bool(self.update), "calls": bool(self.hands and self.hands.ready),
             "battery": battery, "signal": lights.get("signal"), "operator": self.hands.operator if self.hands else "",
+            "internet": "busy" if self._net_busy else "on" if device and self.have(device, "org.bluez.Network1").get("Connected") else "off",
             "call": call, "here": bool(self.voice and self.voice.on), "muted": bool(self.voice and self.voice.muted),
             "music": self.music.as_dict() if self.update else None, "waiting": len(self.items), "contacts": len(self.contacts),
             "missed": sum(1 for c in self.calls if c["missed"] and time.time() - c["at"] < 86400)}
@@ -1178,7 +1194,9 @@ class Phone:
 
         def go():
             self._say = 0
-            text = json.dumps(self.state(), ensure_ascii=False)
+            state = self.state()
+            self._battery(state["battery"])
+            text = json.dumps(state, ensure_ascii=False)
             if text != self._told:
                 self._told = text
                 self.session.emit_signal(None, PATH, NAME, "Changed", GLib.Variant("(s)", (text,)))
@@ -1186,6 +1204,59 @@ class Phone:
         self._say = GLib.timeout_add(60, go)
 
     _told = ""
+    _low = False
+
+    def _battery(self, level):
+        """Once when it gets low, and again only after it was charged."""
+        if level is None:
+            return
+        if level > LOW + 5:
+            self._low = False
+        elif level <= LOW and not self._low and self.conf["phonebattery"] == "on":
+            self._low = True
+            self._desktop("Notify", GLib.Variant("(susssasa{sv}i)", (self.mine.get("name", "iPhone"), 0, "battery-caution-symbolic", f"The iPhone has {level}% left",
+                                                                     "Time to charge it.", [], {"category": GLib.Variant("s", "x-4lii.phone")}, -1)))
+
+    # ---- the internet of the phone over Bluetooth, through NetworkManager: a connection of this user only
+    def internet(self, on, answer):
+        address, name = self.mine.get("address"), f"{self.mine.get('name', 'iPhone')} internet"
+        fail = lambda text: answer.return_dbus_error(f"{NAME}.Error", text)  # noqa: E731
+        if not address or self._net_busy:
+            return fail("Wait a moment, it is connecting." if address else "Connect the iPhone first.")
+        self._net_busy = True
+        self._tell()
+
+        def over(error=""):
+            self._net_busy = False
+            self._tell()
+            fail(error) if error else answer.return_value(None)
+
+        def up(_out, _error):
+            self._run(["nmcli", "--wait", "40", "connection", "up", "uuid", NET_ID], lambda _out, error: over(
+                "" if error is None else "The iPhone didn’t share its internet. On it: Settings › Personal Hotspot › Allow Others to Join, and keep that page open."))
+        if not on:
+            return self._run(["nmcli", "connection", "down", "uuid", NET_ID], lambda *_: over())
+        # made anew each time: the phone can be another one now
+        self._run(["nmcli", "connection", "delete", "uuid", NET_ID], lambda *_: self._run(
+            ["nmcli", "connection", "add", "type", "bluetooth", "con-name", name, "ifname", "*", "addr", address, "bt-type", "panu", "--", "connection.uuid", NET_ID,
+             "connection.autoconnect", "no", "connection.permissions", f"user:{GLib.get_user_name()}", "connection.metered", "yes"], up))
+
+    _net_busy = False
+
+    def _run(self, argv, done):
+        def finished(p, result):
+            try:
+                _ok, out, error = p.communicate_utf8_finish(result)
+                if not p.get_successful():
+                    log(*argv[:4], (error or out).strip())
+                    return done(out, (error or out).strip())
+                done(out, None)
+            except GLib.Error as e:
+                done("", e.message)
+        try:
+            Gio.Subprocess.new(argv, Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_PIPE).communicate_utf8_async(None, None, finished)
+        except GLib.Error as e:
+            done("", e.message)
 
     def _settings(self):
         old, self.conf = self.conf, settings()
@@ -1247,6 +1318,9 @@ class Phone:
         elif method == "Here" and self.voice:
             self._want_sound = 0
             self.voice.talk() if args[0] else self.voice.stop()
+        elif method == "Internet":
+            self.internet(args[0], answer)
+            return
         elif method == "Media":
             self.media(args[0])
         elif method == "Act":
@@ -1292,7 +1366,7 @@ def serve():
 # ---------------------------------------------------------------- aiw phone …
 def ask(method, args=None):
     bus = Gio.bus_get_sync(Gio.BusType.SESSION)
-    got = bus.call_sync(NAME, PATH, NAME, method, args, None, Gio.DBusCallFlags.NONE, 30000, None).unpack()
+    got = bus.call_sync(NAME, PATH, NAME, method, args, None, Gio.DBusCallFlags.NONE, 60000, None).unpack()
     return json.loads(got[0]) if got else None
 
 
@@ -1317,6 +1391,7 @@ def main():
         return serve()
     if what == "clean":       # `aiw undo`: also when the service can't start
         sound_setup(False)
+        subprocess.run(["nmcli", "connection", "delete", "uuid", NET_ID], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) if shutil.which("nmcli") else None
         return 0
     plain = {"pair": "Pair", "answer": "Answer", "hangup": "HangUp", "connect": "Connect", "forget": "Forget"}
     when = lambda at: time.strftime("%a %-d %b %H:%M", time.localtime(at))  # noqa: E731
@@ -1336,10 +1411,13 @@ def main():
             print("Calling…")
         elif what in ("play", "pause", "next", "previous"):
             ask("Media", GLib.Variant("(s)", (what,)))
+        elif what == "internet" and rest[:1] in (["on"], ["off"]):
+            ask("Internet", GLib.Variant("(b)", (rest[0] == "on",)))
+            print(f"The iPhone's internet is {rest[0]}.")
         elif what in plain:
             ask(plain[what])
         else:
-            print("aiw phone status | pair | connect | recent | notifications | call NUMBER | answer | hangup | play | pause | next | previous | forget")
+            print("aiw phone status | pair | connect | recent | notifications | call NUMBER | answer | hangup | internet on|off | play | pause | next | previous | forget")
             return 1
     except GLib.Error as e:
         print(re.sub(r"^GDBus\.Error:\S+: ", "", e.message), file=sys.stderr)

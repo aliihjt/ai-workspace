@@ -2067,6 +2067,8 @@ export default class ClaudeExtension extends Extension {
             captions: () => this._part_captions?.toggle(),
             stage: () => this.setSetting('stage', this.conf.stage === 'on' ? 'off' : 'on'),
             arrange: () => this._part_snap?.arrange(),
+            phonescreen: () => this._part_phone?.tools.screen(),
+            phonephotos: () => this._part_phone?.tools.photos(),
             weather: () => this._part_center?.refreshWeather(),
         };
         if (name.startsWith('mode-')) this._part_modes?.set(name.slice(5));

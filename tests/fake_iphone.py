@@ -275,6 +275,8 @@ class IPhone:
                 self.add(path, "org.bluez.GattCharacteristic1", {"UUID": uuid})
             self.add(D, "org.bluez.Battery1", {"Percentage": v.get("battery", 76)})
             self.change(D, "org.bluez.Device1", ServicesResolved=True)
+        elif word == "battery":
+            self.change(D, "org.bluez.Battery1", Percentage=v["level"])
         elif word == "away":
             self.hang_line()
             self.listening.clear()
