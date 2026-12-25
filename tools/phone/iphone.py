@@ -9,7 +9,7 @@ import struct
 import sys
 import time
 
-from bumble import hci, hfp, link, rfcomm
+from bumble import hci, hfp, link, lmp, rfcomm
 from bumble.controller import Controller
 from bumble.core import UUID, AdvertisingData, PhysicalTransport
 from bumble.device import Device, DeviceConfiguration
@@ -90,6 +90,15 @@ class Radio(Controller):
             self.event(0x0F, b"\0\x01" + op)      # first the key from before, only without one a new pairing
             mine.ssp_state.is_initiator = True
             self.event(0x17, bytes(mine.peer_address))
+        elif name in ("REJECT_CONNECTION_REQUEST", "REJECT_SYNCHRONOUS_CONNECTION_REQUEST"):
+            self.event(0x0F, b"\0\x01" + op)
+            self.sco_links.pop(command.bd_addr, None)
+            for other in self.link.controllers:
+                asked = other.classic_pending_commands.get(self.public_address, {}).pop(lmp.Opcode.LMP_ESCO_LINK_REQ, None) if other is not self else None
+                if asked and not asked.done():
+                    asked.set_result(command.reason)
+        elif name == "SETUP_SYNCHRONOUS_CONNECTION":
+            self.on_hci_enhanced_setup_synchronous_connection_command(command)
         elif name == "ACCEPT_SYNCHRONOUS_CONNECTION_REQUEST":
             self.on_hci_enhanced_accept_synchronous_connection_request_command(command)
         else:
@@ -165,6 +174,8 @@ class IPhone:
                     one("C6B2F38C-23AB-46D8-A6AB-A3A870BBD5D7", P.READ | P.WRITE, write=lambda _c, v: setattr(self, "whole", f"{v[0]},{v[1]}"), read=lambda _c: self.music[self.whole].encode())])])
         self.device.on("connection", self.came)
         self.device.on("sco_connection", self.sound)
+        self.device.on("sco_connection_failure", lambda *_: tell("sound refused"))
+        self.device.on("sco_request", self.sound_wanted)
         self.line = None
         self.config = hfp.AgConfiguration(
             supported_ag_features=[hfp.AgFeature.THREE_WAY_CALLING, hfp.AgFeature.ENHANCED_CALL_STATUS, hfp.AgFeature.REJECT_CALL],
@@ -297,6 +308,11 @@ class IPhone:
         self.light("CALL_SETUP", 0)
         await self.device.send_command(hci.HCI_Enhanced_Setup_Synchronous_Connection_Command(
             connection_handle=self.line.handle, **hfp.ESCO_PARAMETERS[hfp.DefaultCodecParameters.ESCO_CVSD_S3].asdict()))
+
+    def sound_wanted(self, connection, _kind):
+        tell("sound wanted")
+        asyncio.ensure_future(self.device.send_command(hci.HCI_Enhanced_Accept_Synchronous_Connection_Request_Command(
+            bd_addr=connection.peer_address, **hfp.ESCO_PARAMETERS[hfp.DefaultCodecParameters.ESCO_CVSD_S3].asdict())))
 
     def sound(self, sco):
         tell("sound")

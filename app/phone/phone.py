@@ -501,7 +501,7 @@ class Phone:
             self.hands.close()
         self._apple_gone()
         if device and self.adapter:
-            self.bluez(self.adapter, "org.bluez.Adapter1", "RemoveDevice", GLib.Variant("(o)", (device,)))
+            self._remove(device, 4)
         self.mine, self.calls, self.contacts, self.numbers, self.theirs, self.log, self.error = {}, [], {}, {}, [], [], ""
         for name in ("phone.json", "calls.json", "contacts.json", "numbers.json", "recents.json"):
             try:
@@ -511,6 +511,17 @@ class Phone:
         self._drop_agent()
         sound_setup(False)
         self._look()
+
+    def _remove(self, device, tries):
+        """A phone that is just connecting can stay in the list: then once more."""
+        self.bluez(self.adapter, "org.bluez.Adapter1", "RemoveDevice", GLib.Variant("(o)", (device,)), lambda *_: None)
+
+        def again():
+            if self.adapter and self.have(device, "org.bluez.Device1") and device != self.device and not self.pairing:
+                self._remove(device, tries - 1)
+            return GLib.SOURCE_REMOVE
+        if tries > 1:
+            GLib.timeout_add_seconds(3, again)
 
     # ---- what BlueZ asks us
     def _bluez_asks(self, _bus, _sender, _path, interface, method, args, answer):
@@ -909,7 +920,7 @@ class Phone:
                 call["name"] = name if last_digits(name) != last_digits(call["number"]) or not last_digits(name) else ""
         self._write_down(call)
         if call and call["state"] in ("incoming", "waiting"):
-            if self.hands.rings and self.hands.rings != self._rang and not self.voice.on and not self.hands.rings_itself:
+            if self.hands.rings and self.hands.rings != self._rang and not self.voice.on and (not self.hands.rings_itself or self.hands.rings > 1):
                 self._rang = self.hands.rings
                 if not self.ringing or self.ringing.poll() is not None:
                     self.ringing = handsfree.ring()
@@ -920,13 +931,26 @@ class Phone:
             self.voice.talking = bool(call and call["state"] in ("active", "dialing", "alerting", "waiting", "held"))
             if not call:
                 self.voice.stop()
+            if self.voice.on or (self._had and not call):
+                self._want_sound = 0
+            elif self._want_sound and call["state"] in ("active", "dialing", "alerting") and not self._sounding:
+                self._later("_sounding", 1500, self._get_sound)
+            self._had = bool(call)
         if call:
             self._pause_others()
         else:
             self._go_on()
         self._tell()
 
-    _rang = 0
+    _rang = _want_sound = _sounding = 0
+    _had = False
+
+    def _get_sound(self):
+        """A call answered or begun here: the phone brings its sound by itself, but Linux refuses that until the next start after pairing
+        (BlueZ lets a phone in that was paired over Bluetooth LE only then). So this side opens it."""
+        if self._want_sound and self.voice and not self.voice.on and self.hands and self.hands.call:
+            self._want_sound -= 1
+            self.voice.talk()                    # when it fails, _voice_changed looks again
 
     def _quiet(self):
         if self.ringing and self.ringing.poll() is None:
@@ -934,7 +958,7 @@ class Phone:
         self.ringing = None
 
     def _voice_changed(self):
-        if self.voice and self.voice.on:
+        if self.voice and (self.voice.on or self._want_sound):
             self._calls_changed()
         self._tell()
 
@@ -1208,16 +1232,20 @@ class Phone:
             if not number or not (self.hands and self.hands.ready):
                 answer.return_dbus_error(f"{NAME}.Error", "That is not a phone number." if not number else "The iPhone is not connected for calls.")
                 return
+            self._want_sound = 3
             self.hands.dial(number, lambda ok: answer.return_value(None) if ok else answer.return_dbus_error(f"{NAME}.Error", "The iPhone did not make the call."))
             return
         elif method in ("Answer", "HangUp", "Swap", "Tone") and self.hands:
             if method == "HangUp" and self.now:
                 self.now["told"] = True          # said no to: not a missed one
+            if method in ("Answer", "Swap"):
+                self._want_sound = 3
             {"Answer": self.hands.answer, "HangUp": self.hands.hang_up, "Swap": self.hands.swap, "Tone": lambda: self.hands.tone(args[0])}[method]()
         elif method == "Mute" and self.voice:
             self.voice.muted = args[0]
             self._tell()
         elif method == "Here" and self.voice:
+            self._want_sound = 0
             self.voice.talk() if args[0] else self.voice.stop()
         elif method == "Media":
             self.media(args[0])
