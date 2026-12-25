@@ -24,6 +24,7 @@ import {PhonePage} from './phone.js';
 import {FilesPage, sensorsGroup} from './files.js';
 import {InternetPage} from './internet.js';
 import {ScreenTimePage} from './screentime.js';
+import {PlansPage} from './plans.js';
 import {shopGroup} from './shop.js';
 import {snippetsGroup} from './snippets.js';
 import {SafetyPage} from './safety.js';
@@ -234,13 +235,14 @@ class HomeWindow {
             ['games', 'Games', 'applications-games-symbolic', 'Steam, frame rate, graphics driver',
                 () => (this._games = new GamesPage(run, this.taste, name => () => call('Action', new GLib.Variant('(s)', [name])))).widget],
             ['phone', 'Phone', 'phone-symbolic', 'iPhone: notifications, calls, what it plays', () => (this._phone = new PhonePage(run, this.taste)).widget],
+            ['plans', 'Plans', 'x-office-calendar-symbolic', 'Calendar, tasks, reminders and your week', () => (this._plans = new PlansPage()).widget],
             ['files', 'Files', 'folder-symbolic', 'Ask your documents, find a photo, what was on the screen, tidy Downloads', () => (this._files = new FilesPage(run, this.taste)).widget],
             ['internet', 'Internet use', 'network-transmit-receive-symbolic', 'Each day, your package, DNS, low data', () => (this._internet = new InternetPage(run, this.taste)).widget],
             ['health', 'This PC', 'computer-symbolic', 'Health, storage, startup apps', () => this._pcPage()],
             ['account', 'Claude account', 'avatar-default-symbolic', 'Sign-in and the Claude app', () => this._accountPage()],
             ['taste', "4lii's Taste", 'emblem-system-symbolic', 'Dock, menus, voice, privacy, look', () => this._tastePage()],
         ];
-        const desktop = ['phone', 'themes', 'taste', 'games', 'files', 'internet', 'health'];
+        const desktop = ['plans', 'phone', 'themes', 'taste', 'games', 'files', 'internet', 'health'];
         const order = [...pages.filter(([id]) => !desktop.includes(id)).map(p => ['Claude', ...p]),
             ...desktop.map(id => ['This desktop', ...pages.find(p => p[0] === id)]),
             ...SYSTEM.map(p => ['System', p.id, p.title, p.icon, p.about, null]),
@@ -338,6 +340,7 @@ class HomeWindow {
         if (id === 'health') this._openPc(tab);
         if (id === 'updates') this._updates.open();
         ({phone: this._phone, games: this._games, cloud: this._cloud, safety: this._safety, internet: this._internet})[id]?.open();
+        if (id === 'plans') this._plans.open(tab);
         if (id === 'files') this._files.open(tab);
         if (id === 'tools' && tab === 'shop') {
             GLib.timeout_add(GLib.PRIORITY_DEFAULT, 250, () => this._shop.view.grab_focus() && GLib.SOURCE_REMOVE);
@@ -724,6 +727,10 @@ class HomeWindow {
             ['What does this error mean?', 'Draw a box around the message: what it is, and what to do', 'dialog-warning-symbolic', action('whatserror', true)],
             ['Record the screen', 'With your voice, the PC’s sound and you in a circle; click again to stop', 'media-record-symbolic', action('record', true)],
             ['Make pictures ready to post', 'Background, Instagram sizes, your logo, subtitles, smaller files', 'image-x-generic-symbolic', action('studio')],
+            ['Your plans', 'Calendar and tasks, with reminders', 'x-office-calendar-symbolic', action('plans')],
+            ['Your week', 'What got done, screen time, what comes next', 'document-open-recent-symbolic', action('week')],
+            ['Show me how', 'Claude points at the button to press, step by step', 'find-location-symbolic', action('guide', true)],
+            ['English practice', 'Speak with Claude and be corrected gently', 'audio-input-microphone-symbolic', action('practice', true)],
             ['Read aloud', 'The text you selected, in a voice of this PC; again to stop', 'audio-speakers-symbolic', action('readaloud')],
             ['Pick a colour', 'Click anywhere on the screen', 'color-select-symbolic', action('colour', true)],
             ['Clipboard history', 'The last things you copied; pick one to paste it', 'edit-paste-symbolic',

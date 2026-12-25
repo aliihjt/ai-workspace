@@ -98,6 +98,15 @@ It updates itself every day; Settings › **Updates** shows what is new and can 
   face (with a camera; your password always works too) and system snapshots (Timeshift) in Settings › Sign-in and backup.
 - **Quick preview:** press Space on a file to see it.
 - **Screenshots:** draw, cut or hide a part right away.
+- **Plans:** a calendar and tasks in the clock menu, on the Persian or Gregorian month. Write “Dentist tomorrow 16:30”
+  or «جلسه شنبه ساعت ۱۰» and it reminds you; select a text and Claude finds what is to do in it; **Your week** looks back.
+- **Show me how:** say what you want to do; Claude puts a frame around the button to press, step by step.
+- **English practice:** a spoken conversation at your level, with gentle corrections.
+- **Screen recorder:** the screen, a part or a window, with your voice, the PC's sound and you in a small circle.
+- **Ready to post or send:** right-click pictures, a video or a PDF › Scripts. Take the background away, Instagram sizes, your logo, cutting,
+  Persian or English subtitles, smaller files. All on this PC (the first use loads 29 MB for videos, about 210 MB for backgrounds).
+- **Replies to customers:** select a message, click *Reply*, and choose one of three answers Claude wrote from your own prices and rules.
+- **One Settings app:** Wi-Fi, Bluetooth, sound, screens, printers and the rest are inside *Settings*, next to everything of 4lii OS.
 - **Clipboard history:** the last 30 things you copied.
 - **Desktop widgets:** the time, the weather, a timer, and as many as a dozen notes.
 - **Carry on after a restart:** your open apps come back in their places.
@@ -156,6 +165,7 @@ Open **Settings › 4lii's Taste**. Start with **Simple**, **Balanced** or **Eve
 | Sensitivity | Easy: wakes even when you say it quietly, sometimes by mistake. Strict: only when it’s clear. |
 | Length | Short: a sentence or two. Detailed: with the reasons and steps. |
 | Keep history | The last 30 questions and answers, between log-ins |
+| Plans | Select a text and click “To-do”: Claude finds what is to do and when. In Settings › Plans: planning in your words, and a look back at your week. |
 | Pictures and videos | In “Ready to post or send”: say how you want it, the text of the post, subtitles put right or in Persian. Claude gets one small picture or the words, when you ask. |
 | Replies to customers | Select a message: “Reply” gives three answers from your own prices and rules (Settings › Tools). You choose, and you send. |
 | Buttons in the dock | One click: arrange windows, ask about the screen, voice typing, clipboard, emoji, brief me |
@@ -212,6 +222,7 @@ Open **Settings › 4lii's Taste**. Start with **Simple**, **Balanced** or **Eve
 
 | Setting | What it does |
 |---|---|
+| Plans and tasks | Your own calendar in the clock menu: write “Dentist tomorrow 16:30” and it reminds you. All of them, and your week, in Settings › Plans. |
 | Widgets and grouped notifications | Click the clock: weather, battery, the Persian date, and notifications by app |
 | Widgets on the desktop | Behind the windows: the time and both dates, the weather, notes and a timer. Drag the clock to move them; each new note has its own place. |
 | Volume and brightness | Small pop-ups above the dock, with the percentage. You can also ask Claude: “volume 40”. |
@@ -266,6 +277,8 @@ Open **Settings › 4lii's Taste**. Start with **Simple**, **Balanced** or **Eve
 | Clipboard history | The last 30 things you copied, one click to paste. Forgotten when you lock or log out. |
 | Ready to post or send | Right-click pictures, videos or PDFs › Scripts: take the background away, sizes for Instagram, your logo, cutting, subtitles, smaller files. All on this PC. |
 | Screen recorder | A bar that records the screen, a part or a window, with your voice, the PC’s sound and you in a circle; then cut it or add subtitles |
+| English practice | Speak English with Claude: he talks at your level and corrects you gently |
+| Show me how | Say what you want to do, and Claude puts a frame around the button to press, step by step. You press it yourself |
 | Hot corners | Rest the pointer in a corner of the screen for a moment. Not in full-screen apps. |
 | Top left | What it does |
 | Top right | What it does |

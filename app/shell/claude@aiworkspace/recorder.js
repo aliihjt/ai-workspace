@@ -17,7 +17,7 @@ const DATA = GLib.build_filenamev([GLib.get_user_data_dir(), 'aiworkspace']);
 const MEDIA = GLib.build_filenamev([DATA, 'app', 'files', 'media.py']), CAMERA = GLib.build_filenamev([DATA, 'app', 'files', 'camera.js']);
 const KEEP = GLib.build_filenamev([DATA, 'recorder.json']), AIW = GLib.build_filenamev([GLib.get_home_dir(), '.local', 'bin', 'aiw']);
 const CAST = ['org.gnome.Shell.Screencast', '/org/gnome/Shell/Screencast', 'org.gnome.Shell.Screencast'];
-const STAY_S = 20;
+const STAY_S = 20, CIRCLE = /aiworkspace\.Camera/;
 const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s) % 60).padStart(2, '0')}`;
 
 export class Recorder {
@@ -28,6 +28,7 @@ export class Recorder {
             Object.assign(this._want, JSON.parse(new TextDecoder().decode(GLib.file_get_contents(KEEP)[1])));
         } catch {}
         this.since = 0;   // while it records: when it began
+        this._window = null;
         this._windowId = global.display.connect('window-created', (_d, win) => this._place(win));
     }
 
@@ -43,7 +44,9 @@ export class Recorder {
     // ---- before: what, and with what
     open() {
         this._close();
-        const last = this._window = global.display.focus_window, w = this._want;
+        const now = global.display.focus_window, w = this._want;
+        if (!CIRCLE.test(now?.get_wm_class() ?? '')) this._window = now;
+        const last = this._window;
         if (w.what === 'window' && !last) w.what = 'screen';
         const bar = this._bar = new St.BoxLayout({style_class: `aiw-shot aiw-recorder${this._ext.isLight() ? ' aiw-light' : ''}`, reactive: true});
         const add = (icon, words, run, on = false, label = null) => {
@@ -295,11 +298,12 @@ export class Recorder {
         if (!this._camera) return;
         const id = win.connect('shown', () => {
             win.disconnect(id);
-            if (!/aiworkspace\.Camera/.test(`${win.get_wm_class()}${win.get_gtk_application_id?.() ?? ''}`)) return;
+            if (!CIRCLE.test(`${win.get_wm_class()}${win.get_gtk_application_id?.() ?? ''}`)) return;
             const area = win.get_work_area_current_monitor(), f = win.get_frame_rect();
             win.make_above();
             win.stick();
             win.move_frame(true, area.x + 24, area.y + area.height - f.height - 24);
+            this._window?.activate(global.get_current_time());
         });
     }
 
@@ -311,5 +315,6 @@ export class Recorder {
         this._cameraOff();
         this._drop();
         global.display.disconnect(this._windowId);
+        this._window = null;
     }
 }

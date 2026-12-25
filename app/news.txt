@@ -1,12 +1,13 @@
 2026-12-25
+- Plans: a calendar and tasks under the month in the clock menu. Write “Dentist tomorrow 16:30” and it reminds you; select any text and click To-do; and see how your week went in Settings › Plans
+- Show me how: say what you want to do, and Claude puts a frame around the button to press, one step at a time. And English practice: talk with Claude, and he corrects you gently
+- One Settings app: Wi-Fi networks, Bluetooth devices, sound, screens, languages, printers and notifications are now inside Settings, and the second settings app is gone
+- A screen recorder: the red dot in the Control Center. With your voice, the PC’s sound and you in a small circle; then cut it or add subtitles
+- Ready to post or send: right-click pictures, a video or a PDF › Scripts. Take the background away, Instagram sizes, your logo, subtitles, smaller files, and Claude writes the text of the post
+- Replies to customers: write your prices and rules in Settings › Tools, select a message anywhere and click Reply. Claude gives three answers, you choose
 - A keyboard on the screen, in the Control Center: move it anywhere, three sizes, Persian and English, speak instead of typing, and Claude shows three ways to finish your sentence
 - Claude explains the screen: draw a box to translate it, “What does it mean?” on error messages, a button that reads selected text aloud, questions to a whole folder of PDFs with the file and page of each answer, and (only if you turn it on) a screen memory that finds “that site I saw yesterday” on this PC
 - Files, internet and privacy: find a photo by what is in it, tidy up Downloads, files that are there twice, how much internet you use and what is left of your package, low data, another DNS with one click, and who used the camera and the microphone
 - Around your work: a live capsule in the top bar (calls, timers, downloads, music), a big clock when you are away, rain, sea or a café in the background, a focus timer, how long you use each app, and the Persian month with holidays in the clock menu
 - Small tools for every day, in the Control Center’s Tools page: copy the words in a picture or video (Persian too, read on this PC), pick a colour, keep a window on top or small in a corner, keep the PC awake, open several apps together in their places, and snippets: a short word becomes a long text
 - More from the iPhone: copy a log-in code with one button, its internet, its screen in a window, its new photos over the cable, a word when its battery is low, and (if you want) this PC locks when you leave with it. All in the Control Center’s new iPhone page
-- A new Control Center, like on a phone: pages, big sliders, music, controls you can move and size, and every switch of 4lii OS in it. Press + in it to change it
-- Claude in the Control Center: type or say “quieter, darker, no pop-ups” and it is done, with Undo
-- Your iPhone on this PC, over Bluetooth: notifications, calls and what it plays. Settings › Phone › Connect an iPhone
-- Unlock the PC with your face: Settings › Sign-in and backup › Face. Your password always keeps working
-- Forgot a file’s name? Type what it is in the menu, like “the contract from last month”, and click “Find this file with Claude”

@@ -32,6 +32,7 @@ export class Popup {
         this.backdrop = new St.Widget({reactive: true, style_class: 'aiw-popup-backdrop',
             x: 0, y: 0, width: global.stage.width, height: global.stage.height});
         this.card = new St.BoxLayout({vertical: true, style_class: `aiw-popup ${styleClass}`, reactive: true});
+        this.card.request_mode = Clutter.RequestMode.HEIGHT_FOR_WIDTH;  // or wrapped lines are not counted
         this.backdrop.add_child(this.card);
         Main.layoutManager.addTopChrome(this.backdrop);
         this.backdrop.connect('button-press-event', (_a, event) => {

@@ -22,6 +22,8 @@ const GAP = 8;            // between the dock and the screen edge
 // One Settings: the few pages that only GNOME's own window has belong to our icon, never to a second one
 const OURS = 'aiworkspace-home.desktop', THEIRS = 'org.gnome.Settings.desktop';
 const theirs = app => (app.get_id() === OURS ? Shell.AppSystem.get_default().lookup_app(THEIRS) : null);
+// you in a circle, for a recording (recorder.js): not an app to switch to
+const hidden = app => app.get_windows().length > 0 && app.get_windows().every(w => /aiworkspace\.Camera/.test(w.get_wm_class() ?? ''));
 const windowsOf = app => [...app.get_windows(), ...theirs(app)?.get_windows() ?? []];
 
 export class MacDock {
@@ -132,7 +134,7 @@ export class MacDock {
         const favorites = AppFavorites.getAppFavorites().getFavorites();
         const running = Shell.AppSystem.get_default().get_running()
             .map(app => (app.get_id() === THEIRS ? Shell.AppSystem.get_default().lookup_app(OURS) ?? app : app))
-            .filter((app, i, all) => all.indexOf(app) === i && !favorites.some(f => f.get_id() === app.get_id()));
+            .filter((app, i, all) => !hidden(app) && all.indexOf(app) === i && !favorites.some(f => f.get_id() === app.get_id()));
 
         this._add(this._special('Apps', new Gio.ThemedIcon({name: 'view-app-grid-symbolic'}),
             () => this._ext.openAppsMenu(), 'aiw-dock-apps'));

@@ -45,6 +45,8 @@ import {StartScreen} from './splash.js';
 import {Writer} from './writer.js';
 import {Recorder} from './recorder.js';
 import {Replies} from './reply.js';
+import {Plans} from './plans.js';
+import {Guide} from './guide.js';
 import {Shots} from './shots.js';
 import {FloatingButtons} from './floating.js';
 import {EmojiPicker, LanguagePill} from './typing.js';
@@ -82,6 +84,7 @@ const DBUS_XML = `<node>
     <method name="ControlCenter"/>
     <method name="VoiceTyping"/>
     <method name="Customize"><arg type="s" direction="in" name="text"/></method>
+    <method name="Guide"><arg type="s" direction="in" name="wish"/></method>
     <method name="HomeAsk"><arg type="s" direction="in" name="text"/></method>
     <method name="HomeCustomize"><arg type="s" direction="in" name="text"/></method>
     <method name="HomeListen"><arg type="b" direction="in" name="on"/></method>
@@ -1205,11 +1208,13 @@ const PARTS = [
     ['sensors', ext => new Sensors(ext)],
     ['recorder', ext => new Recorder(ext)],
     ['aireply', ext => new Replies(ext)],
+    ['plans', ext => new Plans(ext)],
+    ['aiguide', ext => new Guide(ext)],
     ['readaloud', ext => new ReadAloud(ext)],
     ['aierror', ext => new ExplainErrors(ext)],
     ['aitranslate', ext => new TranslateScreen(ext)],
     ['recall', ext => new Recall(ext)],
-    ['persiancal', () => new PersianMonth()],
+    ['persiancal', ext => new PersianMonth(ext)],
     ['sounds', ext => new Sounds(ext)],
     ['focus', ext => new Focus(ext)],
     ['eyebreaks', ext => new EyeBreaks(ext)],
@@ -2136,6 +2141,10 @@ export default class ClaudeExtension extends Extension {
             snippets: () => this._part_snippets?.toggle(),
             saveset: () => this._part_sets?.save(),
             studio: () => this.runAiw(['studio']),
+            plans: () => this.openHome('plans'),
+            week: () => this.openHome('plans', 'week'),
+            guide: () => this._part_aiguide?.toggle(),
+            practice: () => this.practice(),
             awake: () => this._part_awake?._tile.emit('clicked', 1),
             phonescreen: () => this._part_phone?.tools.screen(),
             phonephotos: () => this._part_phone?.tools.photos(),
@@ -2246,6 +2255,29 @@ export default class ClaudeExtension extends Extension {
         if (!text || this.conf.enabled !== 'on') return;
         this._send({type: 'customize'});
         this.Ask(text);
+    }
+
+    // ---- show me how (guide.js), from `aiw guide "…"`
+    Guide(wish) {
+        this.hide();
+        this._part_aiguide?.open(wish);
+    }
+
+    // ---- speaking English with Claude: he begins, then listens after each answer (live conversation)
+    practice() {
+        if (!this.canAI('aipractice')) return;
+        this._smart?.close?.();
+        this.newConversation();
+        this._send({type: 'practice'});
+        this.show(false);
+        const begin = () => {
+            if (this._shooting) return GLib.SOURCE_CONTINUE;
+            if (this._hasVoice()) this._setTyping(false);
+            this._newTurn('English practice');
+            this._send({type: 'ask', spoken: true, text: 'Hello! Let’s practise English. Please begin: greet me and ask me one easy question.'});
+            return GLib.SOURCE_REMOVE;
+        };
+        GLib.timeout_add(GLib.PRIORITY_DEFAULT, 200, begin);
     }
 
     // ---- PC health check: Claude runs `aiw health` (it only looks) and explains it in simple words

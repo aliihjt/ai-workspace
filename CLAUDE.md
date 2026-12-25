@@ -199,6 +199,17 @@
   tile or an action gets a Controls entry and a place in START. Claude in it (owner's wish; `aicontrol`): ClaudeBar, typed or said (assistant "dictate",
   its words caught by heard()) › quick.py controls (the list from forClaude: names and states only; never Privacy or Claude's freedom) › done at once,
   with Undo; what is not about the panel goes to Claude's panel.
+- One Settings app (owner's wish, 2026-12-25): app/home/panels.js puts the system's own pages into ours (nmcli, BlueZ with a pairing agent, pactl, Mutter's
+  DisplayConfig, timedate1, printers, …); common.sh one_settings sends GNOME's gnome-*-panel.desktop to `aiw home PAGE`, hides Zorin Appearance and switches off
+  GNOME Settings' search (`one_settings undo`); dock.js counts a GNOME window (only for rare pages, "More") to our icon.
+- Claude and plans (same list): plans.js (`plans`: box under the month in the clock menu, reminders) + planlist.js (days and times from words, English and Persian; no screen, tested in Node) +
+  planfile.js ($DATA/plans.json, 0600, also written by app/system/plan.js = `aiw plan`) + app/home/plans.js (Settings › Plans, Your week); `aiplans` = quick.py plans / planner / week.
+  guide.js (`aiguide`, `aiw guide "…"`): one picture of the window at each click, quick.py guide gives the step and a box in thousandths; Claude never presses. `aipractice`: PRACTICE in assistant.py,
+  heard as English, a conversation of its own.
+- Making content (owner's list of 24, 2026-12-25): app/files/media.py (FFmpeg from the pinned imageio-ffmpeg wheel, background remover IS-Net, both in $DATA/media, loaded at the
+  first use; subtitles by the offline Whisper) under studio.js (`studio`, `aiw studio FILES`, results in a folder "Ready"; `aistudio`); recorder.js (`recorder`: GNOME's Screencast
+  D-Bus for the picture, parecord for the sounds, media.py join; camera.js = you in a circle, no icon in the dock); reply.js (`aireply`: "Reply" at a selected text, three ways from
+  ~/AI/shop.md, written in Settings › Tools; "Put the answer here" when the cursor is in a text field; never sent by itself).
 - 4lii's Taste (owner's wish: redesigned): a front page (search, Claude switch, mode cards, categories) and a page per
   category (PAGES in taste.js: claude, voice, privacy, desktop, look); each setting is in exactly one category.
 - One colour (owner's wish, 2026-12-24: "forget the AI colour, match everything with the theme"): no rainbow, no moving colours,

@@ -238,7 +238,7 @@ def pictures(ask):
 
 
 # ---------------------------------------------------------------- video
-def info(path):
+def info(path, still=""):
     kind = "picture" if path.lower().endswith(PICTURES) else "video" if path.lower().endswith(VIDEOS) else "pdf" if path.lower().endswith(".pdf") else ""
     got = {"kind": kind, "mb": round(os.path.getsize(path) / 1e6, 1)}
     if kind == "video" and ffmpeg():
@@ -248,6 +248,8 @@ def info(path):
         if m := re.search(r"Video:.*?(\d{2,5})x(\d{2,5})", text):
             got["width"], got["height"] = int(m[1]), int(m[2])
         got["sound"] = "Audio:" in text
+        if still:  # a picture of it, for a system that can't play this kind of video
+            got["still"] = subprocess.run([ffmpeg(), "-hide_banner", "-nostdin", "-y", "-loglevel", "error", "-ss", str(min(1, got.get("seconds", 0) / 3)), "-i", path, "-frames:v", "1", "-f", "image2", "-c:v", "mjpeg", still], capture_output=True).returncode == 0
     return got
 
 
@@ -460,7 +462,7 @@ def main():
             setup(rest[0])
             got = {}
         elif what == "info":
-            got = info(rest[0])
+            got = info(*rest)
         elif what == "pictures":
             got = pictures(json.load(sys.stdin))
         elif what == "video":

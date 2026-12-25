@@ -70,6 +70,7 @@ app.connect('activate', () => {
     const window = new Adw.ApplicationWindow({application: app, title: 'Pictures and videos', default_width: 1020, default_height: 720});
     const page = new Adw.PreferencesPage({hexpand: true});
     const picture = kind === 'video' ? new Gtk.Video({hexpand: true, vexpand: true}) : new Gtk.Picture({hexpand: true, vexpand: true, content_fit: Gtk.ContentFit.CONTAIN, can_shrink: true});
+    const still = new Gtk.Picture({content_fit: Gtk.ContentFit.CONTAIN, visible: false, can_target: false, css_classes: ['view']});
     const said = new Gtk.Label({xalign: 0, wrap: true, hexpand: true}), bar = new Gtk.ProgressBar({visible: false});
     const go = new Gtk.Button({label: 'Make it', css_classes: ['suggested-action'], tooltip_text: 'Makes copies in a folder “Ready”. Yours stay as they are.'});
     const stop = new Gtk.Button({label: 'Stop', visible: false});
@@ -176,7 +177,7 @@ app.connect('activate', () => {
     } else if (kind === 'video') {
         const cut = new Adw.PreferencesGroup({title: 'Cut it', description: 'Play it, stop at the right moment and press the button of the row.'});
         const mark = (row, name) => {
-            const b = new Gtk.Button({icon_name: 'media-playback-pause-symbolic', valign: Gtk.Align.CENTER, css_classes: ['flat'], tooltip_text: 'The moment the video is at now'});
+            const b = new Gtk.Button({icon_name: 'find-location-symbolic', valign: Gtk.Align.CENTER, css_classes: ['flat'], tooltip_text: 'The moment the video is at now'});
             b.connect('clicked', () => {
                 set[name] = (picture.media_stream?.timestamp ?? 0) / 1e6;
                 controls[name]();
@@ -419,7 +420,10 @@ app.connect('activate', () => {
     const both = new Gtk.Box({homogeneous: false});
     if (kind === 'picture' || kind === 'video') {
         picture.margin_start = picture.margin_top = picture.margin_bottom = 16;
-        both.append(picture);
+        still.margin_start = still.margin_top = still.margin_bottom = 16;
+        const layers = new Gtk.Overlay({child: picture});
+        layers.add_overlay(still);
+        both.append(layers);
         page.width_request = 430;
         page.hexpand = false;
     }
@@ -433,10 +437,15 @@ app.connect('activate', () => {
         state = {video: !!got.video, cut: !!got.cut};
         if (kind === 'picture') look();
         if (kind === 'video') {
-            media(['info', mine[0]], null, () => {}, about => {
+            media(['info', mine[0], PREVIEW], null, () => {}, about => {
                 long = about.seconds ?? 0;
                 set.end = long;
                 controls.end();
+                if (about.still) {  // only seen when the system can't play it
+                    still.set_filename(PREVIEW);
+                    still.visible = !!picture.media_stream?.error;
+                    picture.media_stream?.connect('notify::error', () => (still.visible = !!picture.media_stream.error));
+                }
                 if (about.seconds) working(`${time(long)}, ${about.mb} MB`, null);
                 else if (!state.video) working('To cut it or add subtitles, the video tools (29 MB) are loaded once.', null);
             });

@@ -136,10 +136,10 @@ case "$cmd" in
         exec python3 "$APP/assistant/assistant.py" --wake-test
         ;;
     do)
-        # start a tool of the desktop: aiw do captions|record|studio|shop|note|stage|snap|clipboard|dictate|emoji|keyboard|screenshot|controls|words|colour|ontop|mini|snippets|saveset|awake|standby|sound|focus|screentime|photos|tidy|twice|netuse|lowdata|sensors|readaloud|translate|whatserror|askfolder|seen|phonescreen|phonephotos|set-NAME|sound-rain|dns-shecan
+        # start a tool of the desktop: aiw do captions|record|studio|shop|plans|week|guide|practice|note|stage|snap|clipboard|dictate|emoji|keyboard|screenshot|controls|words|colour|ontop|mini|snippets|saveset|awake|standby|sound|focus|screentime|photos|tidy|twice|netuse|lowdata|sensors|readaloud|translate|whatserror|askfolder|seen|phonescreen|phonephotos|set-NAME|sound-rain|dns-shecan
         case "${1:-}" in
-            captions | record | studio | shop | note | stage | snap | clipboard | dictate | emoji | keyboard | screenshot | controls | words | colour | ontop | mini | snippets | saveset | awake | standby | sound | focus | screentime | photos | tidy | twice | netuse | lowdata | sensors | readaloud | translate | whatserror | askfolder | seen | phonescreen | phonephotos | set-* | sound-* | dns-*) ;;
-            *) echo "Usage: aiw do captions|record|studio|shop|note|stage|snap|clipboard|dictate|emoji|keyboard|screenshot|controls|words|colour|ontop|mini|snippets|saveset|awake|standby|sound|focus|screentime|photos|tidy|twice|netuse|lowdata|sensors|readaloud|translate|whatserror|askfolder|seen|phonescreen|phonephotos|set-NAME|sound-rain|dns-shecan" >&2; exit 2 ;;
+            captions | record | studio | shop | plans | week | guide | practice | note | stage | snap | clipboard | dictate | emoji | keyboard | screenshot | controls | words | colour | ontop | mini | snippets | saveset | awake | standby | sound | focus | screentime | photos | tidy | twice | netuse | lowdata | sensors | readaloud | translate | whatserror | askfolder | seen | phonescreen | phonephotos | set-* | sound-* | dns-*) ;;
+            *) echo "Usage: aiw do captions|record|studio|shop|plans|week|guide|practice|note|stage|snap|clipboard|dictate|emoji|keyboard|screenshot|controls|words|colour|ontop|mini|snippets|saveset|awake|standby|sound|focus|screentime|photos|tidy|twice|netuse|lowdata|sensors|readaloud|translate|whatserror|askfolder|seen|phonescreen|phonephotos|set-NAME|sound-rain|dns-shecan" >&2; exit 2 ;;
         esac
         gdbus call --session --dest org.aiworkspace.Claude --object-path /org/aiworkspace/Claude \
             --method org.aiworkspace.Claude.Action "$1" >/dev/null 2>&1 ||
@@ -308,6 +308,15 @@ json.dump(modes, open(sys.argv[1], "w"), ensure_ascii=False)' "$DATA/modes.json"
         gdbus call --session --dest org.aiworkspace.Claude --object-path /org/aiworkspace/Claude \
             --method org.aiworkspace.Claude.Welcome >/dev/null 2>&1 || echo 'Log out and in once first.'
         ;;
+    guide)
+        # aiw guide "how do I make this text bold": Claude shows it step by step in the window in front
+        gdbus call --session -d org.aiworkspace.Claude -o /org/aiworkspace/Claude -m org.aiworkspace.Claude.Guide -- "${2:-}" >/dev/null
+        ;;
+    plan)
+        # aiw plan "Dentist tomorrow 16:30" | list [DAYS] | done ID | remove ID
+        shift
+        exec gjs -m "$APP/system/plan.js" "$@"
+        ;;
     remind)
         # aiw remind --in 10m "text"   |   aiw remind --at "17:30" "text"   |   aiw remind --cancel ID
         case "${1:-}" in
@@ -362,7 +371,7 @@ json.dump(modes, open(sys.argv[1], "w"), ensure_ascii=False)' "$DATA/modes.json"
         key="${1:-}"
         value="${2:-}"
         usage="Usage: aiw set KEY VALUE   (the same settings as the 4lii's Taste window)
-  enabled|recorder|studio|aireply|aistudio|hold|wake|autolisten|speak|screen|glow|selection|memory|bridge|aiindicator|files|history|search|rainbowmenus|rainbowwork|rainbowapps|appicons|macbar|smartmenu|maclook|macdock|maccc|clipboard|dictation|live|notifications|center|snap|switcher|preview|osd|lock|shots|appvolume|sysmon|modes|autodark|widgets|langpill|emoji|restore|floating|splash|corners|stage|captions|filetools|suggest|gametile|fpsshow|phone|phonenotify|phonecalls|phonemedia|phonesound|screenkeys|aikeys|readaloud|aitranslate|aierror|aifolder|recall|dns|lowdata|netuse|sensors|photosearch|tidy|island|standby|sounds|focus|eyebreaks|screentime|persiancal|screentools|windowtools|awake|sets|snippets|phonecode|phonelock|phonebattery|phonepause|aiphone|aibuttons|aicenter|aiwindows|aipreview|ailock|aiwriting|aishots|aisystem|aimodes|aicontrol|ainote|airestore|aifind|ainames|aicaptions|aigames  on|off
+  enabled|recorder|studio|aireply|aistudio|plans|aiplans|aiguide|aipractice|hold|wake|autolisten|speak|screen|glow|selection|memory|bridge|aiindicator|files|history|search|rainbowmenus|rainbowwork|rainbowapps|appicons|macbar|smartmenu|maclook|macdock|maccc|clipboard|dictation|live|notifications|center|snap|switcher|preview|osd|lock|shots|appvolume|sysmon|modes|autodark|widgets|langpill|emoji|restore|floating|splash|corners|stage|captions|filetools|suggest|gametile|fpsshow|phone|phonenotify|phonecalls|phonemedia|phonesound|screenkeys|aikeys|readaloud|aitranslate|aierror|aifolder|recall|dns|lowdata|netuse|sensors|photosearch|tidy|island|standby|sounds|focus|eyebreaks|screentime|persiancal|screentools|windowtools|awake|sets|snippets|phonecode|phonelock|phonebattery|phonepause|aiphone|aibuttons|aicenter|aiwindows|aipreview|ailock|aiwriting|aishots|aisystem|aimodes|aicontrol|ainote|airestore|aifind|ainames|aicaptions|aigames  on|off
   theme  own|aurora|ocean|sunset|rain|rose|forest|day, or one Claude made (aiw theme list)
   access  smart|ask|full (Claude's freedom)
   holdtime  short|normal|long   voice|hearlang  auto|fa|en   hearing  accurate|fast   answers  short|detailed
@@ -371,7 +380,7 @@ json.dump(modes, open(sys.argv[1], "w"), ensure_ascii=False)' "$DATA/modes.json"
   fpslimit     0|30|40|60|75|90|120|144|165
   wakeword  hey|claude|computer|jarvis   wakesense  easy|normal|strict"
         case "$key" in
-            enabled | recorder | studio | aireply | aistudio | hold | wake | autolisten | speak | screen | glow | selection | memory | bridge | aiindicator | files | history | search | rainbowmenus | rainbowwork | rainbowapps | appicons | macbar | smartmenu | maclook | macdock | maccc | clipboard | dictation | live | notifications | center | snap | switcher | preview | osd | lock | shots | appvolume | sysmon | modes | autodark | widgets | langpill | emoji | restore | floating | splash | corners | stage | captions | filetools | suggest | gametile | fpsshow | phone | phonenotify | phonecalls | phonemedia | phonesound | screenkeys | aikeys | readaloud | aitranslate | aierror | aifolder | recall | dns | lowdata | netuse | sensors | photosearch | tidy | island | standby | sounds | focus | eyebreaks | screentime | persiancal | screentools | windowtools | awake | sets | snippets | phonecode | phonelock | phonebattery | phonepause | aiphone | aibuttons | aicenter | aiwindows | aipreview | ailock | aiwriting | aishots | aisystem | aimodes | aicontrol | ainote | airestore | aifind | ainames | aicaptions | aigames)
+            enabled | recorder | studio | aireply | aistudio | plans | aiplans | aiguide | aipractice | hold | wake | autolisten | speak | screen | glow | selection | memory | bridge | aiindicator | files | history | search | rainbowmenus | rainbowwork | rainbowapps | appicons | macbar | smartmenu | maclook | macdock | maccc | clipboard | dictation | live | notifications | center | snap | switcher | preview | osd | lock | shots | appvolume | sysmon | modes | autodark | widgets | langpill | emoji | restore | floating | splash | corners | stage | captions | filetools | suggest | gametile | fpsshow | phone | phonenotify | phonecalls | phonemedia | phonesound | screenkeys | aikeys | readaloud | aitranslate | aierror | aifolder | recall | dns | lowdata | netuse | sensors | photosearch | tidy | island | standby | sounds | focus | eyebreaks | screentime | persiancal | screentools | windowtools | awake | sets | snippets | phonecode | phonelock | phonebattery | phonepause | aiphone | aibuttons | aicenter | aiwindows | aipreview | ailock | aiwriting | aishots | aisystem | aimodes | aicontrol | ainote | airestore | aifind | ainames | aicaptions | aigames)
                 [[ $value =~ ^(on|off)$ ]] ;;
             holdtime) [[ $value =~ ^(short|normal|long)$ ]] ;;
             voice | hearlang) [[ $value =~ ^(auto|fa|en)$ ]] ;;
@@ -633,7 +642,7 @@ aiw wake-test   check that "Hey Claude" works: shows the microphone level and wh
 aiw tweak list  the changes Claude made in "Customize your OS how you want"; aiw tweak undo ID|all  undoes them
 aiw missed      "What did I miss?": Claude sums up the notifications waiting for you
 aiw webapp add ADDRESS   a website as an app (list, remove ID)      aiw send FILE   to a phone or PC on your Wi-Fi
-aiw do captions|record|studio|shop|note|stage|snap|clipboard|dictate|emoji|keyboard|screenshot|controls|words|colour|ontop|mini|snippets|saveset|awake|standby|sound|focus|screentime|photos|tidy|twice|netuse|lowdata|sensors|readaloud|translate|whatserror|askfolder|seen|phonescreen|phonephotos|set-NAME|sound-rain|dns-shecan   start a tool of the desktop
+aiw do captions|record|studio|shop|plans|week|guide|practice|note|stage|snap|clipboard|dictate|emoji|keyboard|screenshot|controls|words|colour|ontop|mini|snippets|saveset|awake|standby|sound|focus|screentime|photos|tidy|twice|netuse|lowdata|sensors|readaloud|translate|whatserror|askfolder|seen|phonescreen|phonephotos|set-NAME|sound-rain|dns-shecan   start a tool of the desktop
 aiw games       Steam and games: status, install, open, pause PID, continue
 aiw phone       your iPhone over Bluetooth: status, recent, notifications, call NUMBER, answer, hangup, play, pause
 aiw rename FILES   many names at once, with a preview
@@ -643,6 +652,8 @@ aiw health      a quick check of this PC: memory, disk, heat, the NVIDIA driver 
 aiw mode work|movie|game|sleep|off   many things at once, and back again      aiw shot PICTURE   draw on a picture
 aiw storage     what fills the disk; aiw storage clean trash|thumbnails|browsers|downloads|tools  clears it
 aiw set KEY VALUE   change a 4lii's Taste setting (aiw set with nothing after it lists them)
+aiw plan "Dentist tomorrow 16:30"  |  list [DAYS]  |  done ID  |  remove ID      your plans and tasks
+aiw guide "make this text bold"      Claude shows it step by step in the window in front
 aiw remind --in 10m "text"  |  --at "17:30" "text"  |  --cancel ID      aiw reminders   list them
 aiw undo        remove 4lii OS from this PC (keeps your AI folder)
 EOF

@@ -21,7 +21,7 @@ export const DEFAULTS = {
     phone: 'on', phonenotify: 'on', phonecalls: 'on', phonemedia: 'on', phonesound: 'off', dns: 'on', lowdata: 'on', netuse: 'on', sensors: 'on', photosearch: 'on', tidy: 'on', island: 'on', standby: 'on', sounds: 'on', focus: 'on', eyebreaks: 'off', screentime: 'on', persiancal: 'on', screentools: 'on', windowtools: 'on', awake: 'on', sets: 'on', snippets: 'on', phonecode: 'on', phonelock: 'off', phonebattery: 'on', phonepause: 'on', aiphone: 'on', aikeys: 'on', readaloud: 'on', aitranslate: 'on', aierror: 'on', aifolder: 'on', recall: 'off',
     aiwriting: 'on', aishots: 'on', aisystem: 'on', aimodes: 'on', aicontrol: 'on', ainote: 'on', airestore: 'on',
     aifind: 'on', ainames: 'on', aicaptions: 'on', aigames: 'on',
-    recorder: 'on', studio: 'on', aireply: 'on', aistudio: 'on', aibuttons: 'on', aicenter: 'on', aiwindows: 'on', aipreview: 'on', ailock: 'on',
+    recorder: 'on', studio: 'on', aireply: 'on', aistudio: 'on', plans: 'on', aiplans: 'on', aiguide: 'on', aipractice: 'on', aibuttons: 'on', aicenter: 'on', aiwindows: 'on', aipreview: 'on', ailock: 'on',
     holdtime: 'normal', voice: 'auto', answers: 'short', iconshape: 'rounded', hearing: 'accurate', hearlang: 'auto',
     access: 'smart', wakeword: 'hey', wakesense: 'normal',
 };
@@ -60,6 +60,7 @@ export const PAGES = [
             ['history', 'Keep history', 'The last 30 questions and answers, between log-ins'],
         ]},
         {title: 'Inside the desktop', rows: [
+            ['aiplans', 'Plans', 'Select a text and click “To-do”: Claude finds what is to do and when. In Settings › Plans: planning in your words, and a look back at your week.'],
             ['aistudio', 'Pictures and videos', 'In “Ready to post or send”: say how you want it, the text of the post, subtitles put right or in Persian. Claude gets one small picture or the words, when you ask.'],
             ['aireply', 'Replies to customers', 'Select a message: “Reply” gives three answers from your own prices and rules (Settings › Tools). You choose, and you send.'],
             ['aibuttons', 'Buttons in the dock', 'One click: arrange windows, ask about the screen, voice typing, clipboard, emoji, brief me'],
@@ -127,6 +128,7 @@ export const PAGES = [
     ]},
     {id: 'desktop', title: 'Desktop', about: 'Notifications, windows, typing, lock screen', icon: 'video-display-symbolic', weather: true, groups: [
         {title: 'Notifications and widgets', rows: [
+            ['plans', 'Plans and tasks', 'Your own calendar in the clock menu: write “Dentist tomorrow 16:30” and it reminds you. All of them, and your week, in Settings › Plans.'],
             ['center', 'Widgets and grouped notifications', 'Click the clock: weather, battery, the Persian date, and notifications by app'],
             ['widgets', 'Widgets on the desktop', 'Behind the windows: the time and both dates, the weather, notes and a timer. Drag the clock to move them; each new note has its own place.'],
             ['osd', 'Volume and brightness', 'Small pop-ups above the dock, with the percentage. You can also ask Claude: “volume 40”.'],
@@ -191,6 +193,10 @@ export const PAGES = [
         {title: 'Pictures, videos and messages', rows: [
             ['studio', 'Ready to post or send', 'Right-click pictures, videos or PDFs › Scripts: take the background away, sizes for Instagram, your logo, cutting, subtitles, smaller files. All on this PC.'],
             ['recorder', 'Screen recorder', 'A bar that records the screen, a part or a window, with your voice, the PC’s sound and you in a circle; then cut it or add subtitles'],
+        ]},
+        {title: 'claude', rows: [
+            ['aipractice', 'English practice', 'Speak English with Claude: he talks at your level and corrects you gently'],
+            ['aiguide', 'Show me how', 'Say what you want to do, and Claude puts a frame around the button to press, step by step. You press it yourself'],
         ]},
         {title: 'Hot corners', rows: [
             ['corners', 'Hot corners', 'Rest the pointer in a corner of the screen for a moment. Not in full-screen apps.'],

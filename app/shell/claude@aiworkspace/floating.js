@@ -163,6 +163,7 @@ export class FloatingButtons {
             [this._ext._part_aireply && this._ext.canAI('aireply') && !editable && text.length > 5 && !isError(text), null, 'Three answers to this message', () => this._ext._part_aireply?.open(text, at), 'Reply'],
             [write && !editable && !isError(text), null, 'Explain it', open('explain'), 'Explain'],
             [this._ext._part_aierror && this._ext.canAI('aierror') && isError(text), null, 'What does it mean?', () => this._ext._part_aierror?.about({text}), 'What does it mean?'],
+            [this._ext._part_plans && !isError(text), null, 'Put it in your plans', () => this._ext._part_plans?.fromText(text, at), 'To-do'],
             [this._ext._part_readaloud, 'audio-speakers-symbolic', 'Read it aloud', () => this._ext._part_readaloud?.read(text)],
             [this._ext.conf.enabled === 'on', null, 'Ask Claude about it', () => this._ext.askAbout('clip', text), 'Ask Claude'],
         ];

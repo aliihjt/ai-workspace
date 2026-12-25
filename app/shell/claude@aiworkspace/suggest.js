@@ -8,6 +8,7 @@ import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Meta from 'gi://Meta';
+import Shell from 'gi://Shell';
 import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
@@ -65,6 +66,24 @@ export class Suggestions {
         this._later('disk', 90 * 1000, () => this._disk());
         this._later('tidy', 240 * 1000, () => this._tidy());
         this._evening();
+        this._later('week', 20 * 60 * 1000, () => this._week());
+        // the first window of an app that was installed while the desktop runs
+        const apps = Shell.AppSystem.get_default(), ids = () => new Set(apps.get_installed().map(a => a.get_id()));
+        this._apps = ids();
+        on(apps, 'app-state-changed', (_s, app) => {
+            const id = app.get_id();
+            if (app.state !== Shell.AppState.RUNNING || this._apps.has(id) || /^ai(workspace|web-)/.test(id) || !app.get_app_info?.()) return;
+            this._apps.add(id);
+            if (this._ext.canAI('aiguide')) this._later('new', 6000, () => this._offer('guide', `First time in ${app.get_name()}?`, [['Show me how', () => this._ext._part_aiguide?.open()]]));
+        });
+    }
+
+    // Thursday evening and Friday, the end of the week in Iran
+    _week() {
+        const now = GLib.DateTime.new_now_local(), day = now.get_day_of_week(), hour = now.get_hour();
+        if (this._ext._part_plans && ((day === 4 && hour >= 17) || (day === 5 && hour >= 10 && hour < 23)) && this._known.week?.day !== now.add_days(-1).format('%Y-%m-%d'))
+            this._offer('week', 'The week is over', [['See how it went', () => this._ext.openHome('plans', 'week')]]);
+        this._later('week', 3600 * 1000, () => this._week());
     }
 
     _later(name, ms, f) {

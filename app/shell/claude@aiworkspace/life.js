@@ -143,6 +143,9 @@ export class Island {
         const timer = ext._part_widgets?._state?.timer;
         if (timer && timer.end > now()) list.push({icon: 'alarm-symbolic', words: clock(Math.ceil(timer.end - now())), about: 'Timer', moves: true,
             keys: [['media-playback-stop-symbolic', 'Stop the timer', () => ext._part_widgets?._stopTimer()]]});
+        const next = ext._part_plans?.next;
+        if (next) list.push({icon: 'x-office-calendar-symbolic', words: next.text.length > 24 ? `${next.text.slice(0, 23)}…` : next.text, about: `${next.time}, in ${next.left} min`, slow: true,
+            keys: [['object-select-symbolic', 'Done', () => ext._part_plans?.tick(next.id)]]});
         for (const load of this._loads.values()) list.push({icon: 'folder-download-symbolic', words: size(load.bytes), about: load.name, moves: true, keys: []});
         for (const p of players().filter(x => x.status === 'Playing')) list.push({icon: 'audio-x-generic-symbolic', words: p.trackTitle, about: p.trackArtists?.join(', ') || 'Playing',
             keys: [['media-skip-backward-symbolic', 'Back', () => p.previous()], ['media-playback-pause-symbolic', 'Pause', () => p.playPause()], ['media-skip-forward-symbolic', 'Next', () => p.next()]]});
