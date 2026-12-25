@@ -106,7 +106,11 @@ export class Suggestions {
 
     // an iPhone on the cable: its calls and notifications can come here too, without it
     _plugged(thing) {
-        if (!/iphone/i.test(thing.get_name() ?? '') || this._ext.conf.phone !== 'on' || GLib.file_test(PHONE_SET, GLib.FileTest.EXISTS)) return;
+        if (!/iphone/i.test(thing.get_name() ?? '') || this._ext.conf.phone !== 'on') return;
+        if (GLib.file_test(PHONE_SET, GLib.FileTest.EXISTS)) {
+            this._later('iphone', 4000, () => this._offer('photos', 'Your iPhone is plugged in', [['Bring its new photos', () => this._ext._part_phone?.tools.photos()]]));
+            return;
+        }
         this._later('iphone', 4000, () => this._offer('iphone', 'Your iPhone can show its calls and notifications here', [['Connect it', () => this._ext.openHome('phone')]]));
     }
 

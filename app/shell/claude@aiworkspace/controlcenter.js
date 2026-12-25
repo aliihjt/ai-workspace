@@ -18,7 +18,7 @@ import {CHOICES, PAGES} from './taste.js';
 
 const FILE = GLib.build_filenamev([GLib.get_user_data_dir(), 'aiworkspace', 'control-center.json']);
 const COLUMNS = 4, CELL = 74, GAP = 12, HOLD_MS = 450, MOVE_MS = 180;
-const CONNECT = ['wifi', 'bluetooth', 'airplane', 'wired', 'vpn', 'phone', 'modem', 'bttether'];
+const CONNECT = ['wifi', 'bluetooth', 'airplane', 'wired', 'vpn', 'phone', 'modem', 'hotspot'];
 const SWITCHES = new Set(['wifi', 'bluetooth', 'airplane', 'night', 'dark', 'rotate', 'captions']);  // tiles that only go on and off
 const SHAPES = {s: [1, 1], m: [2, 1], l: [2, 2], v: [1, 2], w: [4, 2], b: [4, 1]};  // columns, rows
 const panel = () => Main.panel.statusArea.quickSettings;
@@ -28,8 +28,9 @@ const START = [
     ['Favourites', 'starred-symbolic', [['ai', 'b'], ['connect', 'l'], ['media', 'l'], ['volume', 'v'], ['brightness', 'v'], ['mode', 'm'], ['dnd', 's'], ['dark', 's'],
         ['phone', 'm'], ['screenshot', 's'], ['clipboard', 's'], ['night', 's'], ['captions', 's']]],
     ['Sound', 'audio-volume-high-symbolic', [['media', 'w'], ['volume', 'v'], ['microphone', 'v'], ['appvolume', 'm'], ['captions', 'm'], ['set:phonesound', 'm'], ['set:osd', 'm']]],
-    ['Connections', 'network-wireless-symbolic', [['wifi', 'm'], ['bluetooth', 'm'], ['wired', 'm'], ['vpn', 'm'], ['airplane', 'm'], ['modem', 'm'], ['bttether', 'm'], ['phone', 'm'],
-        ['set:phonenotify', 's'], ['set:phonecalls', 's'], ['set:phonemedia', 's'], ['location', 's']]],
+    ['Connections', 'network-wireless-symbolic', [['wifi', 'm'], ['bluetooth', 'm'], ['wired', 'm'], ['vpn', 'm'], ['airplane', 'm'], ['modem', 'm'], ['location', 's']]],
+    ['iPhone', 'phone-symbolic', [['phone', 'w'], ['hotspot', 'm'], ['phonescreen', 'm'], ['phonephotos', 'm'], ['set:phonelock', 'm'], ['set:phonenotify', 's'], ['set:phonecalls', 's'],
+        ['set:phonemedia', 's'], ['set:phonesound', 's'], ['set:phonecode', 's'], ['set:phonebattery', 's'], ['set:phonepause', 's']]],
     ['Tools', 'applications-utilities-symbolic', [['ai', 'b'], ['claude', 'm'], ['missed', 'm'], ['dictate', 's'], ['area', 's'], ['emoji', 's'], ['note', 's'], ['arrange', 's'], ['snap', 's'], ['clipboard', 's'],
         ['screenshot', 's'], ['stage', 'm'], ['sysmon', 'm'], ['game', 'm'], ['power', 'm'], ['set:widgets', 's'], ['set:floating', 's'], ['set:corners', 's'], ['set:suggest', 's']]],
 ];
@@ -47,7 +48,8 @@ const FACES = {
     lock: ['system-lock-screen', 'Lock look'], suggest: ['dialog-information', 'Suggestions'], floating: ['view-more-horizontal', 'Floating buttons'], emoji: ['face-smile'], langpill: ['preferences-desktop-locale', 'Show language'],
     modes: ['emblem-default'], appvolume: ['audio-volume-medium', 'App volume'], captions: ['media-view-subtitles'], gametile: ['applications-games'], fpsshow: ['power-profile-performance', 'Game numbers'],
     sysmon: ['computer'], phone: ['phone', 'iPhone'], phonenotify: ['preferences-system-notifications', 'Phone news'], phonecalls: ['call-start', 'Phone calls'], phonemedia: ['emblem-music', 'Phone music'],
-    phonesound: ['audio-speakers', 'Phone sound here'], snap: ['view-dual', 'Layouts'], switcher: ['view-paged', 'Big Alt+Tab'], filetools: ['folder', 'File tools'], preview: ['view-reveal'],
+    phonesound: ['audio-speakers', 'Phone sound here'], phonecode: ['edit-copy', 'Copy codes'], phonelock: ['system-lock-screen', 'Auto-lock'],
+    phonebattery: ['battery-caution', 'Phone battery low'], phonepause: ['media-playback-pause', 'Pause for calls'], snap: ['view-dual', 'Layouts'], switcher: ['view-paged', 'Big Alt+Tab'], filetools: ['folder', 'File tools'], preview: ['view-reveal'],
     restore: ['document-open-recent', 'Carry on'], shots: ['camera-photo', 'Shot buttons'], clipboard: ['edit-paste', 'Keep copies'], corners: ['view-fullscreen'], macdock: ['go-bottom', 'Dock'], macbar: ['go-top', 'Mac bar'],
     smartmenu: ['view-app-grid'], autodark: ['weather-clear-night', 'Dark at night'], splash: ['start-here'], maclook: ['preferences-desktop-appearance'], appicons: ['applications-graphics', 'One icon style'],
     rainbowapps: ['applications-graphics', 'Apps match'], rainbowmenus: ['view-restore', 'Menu edges'], glow: ['starred', 'Panel edges'], rainbowwork: ['content-loading', 'Work edges'],
@@ -105,6 +107,14 @@ export class Controls {
         const text = settingsOf('org.gnome.desktop.interface');
         this.add('largetext', {title: 'Large text', icon: 'zoom-in-symbolic', group: 'Accessibility', get: () => ({on: text.get_double('text-scaling-factor') > 1.01}),
             press: () => text.set_double('text-scaling-factor', text.get_double('text-scaling-factor') > 1.01 ? 1 : 1.25)});
+
+        const phone = () => ext._part_phone;
+        this.add('hotspot', {title: 'Phone internet', about: 'Over Bluetooth, for when there is no Wi-Fi. It is slower, and uses the phone’s data.', icon: 'network-cellular-symbolic', group: 'Connections', there: () => !!phone()?._state.phone,
+            get: () => ({on: phone()._state.internet === 'on', words: phone()._state.internet === 'busy' ? 'Connecting…' : undefined}), press: () => phone().tools.internet(phone()._state.internet !== 'on')});
+        this.add('phonescreen', {title: 'Phone screen', about: 'The iPhone’s screen in a window, over your Wi-Fi (AirPlay)', icon: 'video-display-symbolic', group: 'Connections', there: () => !!phone(),
+            get: () => ({on: phone().tools.running('screen'), words: phone().tools.words('screen') || undefined}), press: () => phone().tools.screen()});
+        this.add('phonephotos', {title: 'Phone photos', about: 'New photos and videos of an iPhone on the cable, to Pictures', icon: 'camera-photo-symbolic', group: 'Connections', there: () => !!phone(),
+            get: () => ({on: phone().tools.running('photos'), words: phone().tools.words('photos') || undefined}), press: () => phone().tools.photos()});
 
         const act = (id, title, icon, group, name, setting = null) => this.add(id, {title, icon, group, closes: true, there: () => !setting || ext.conf[setting] === 'on',
             press: () => ext.Action(name)});

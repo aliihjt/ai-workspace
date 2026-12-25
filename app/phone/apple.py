@@ -3,6 +3,7 @@
 ANCS (Apple Notification Center Service) gives the notifications, AMS (Apple Media Service) what is playing. Both are Apple's own
 public services for accessories, the ones watches use. All numbers in them are little-endian.
 """
+import re
 import struct
 import time
 
@@ -82,6 +83,25 @@ def when(date):
         return time.mktime(time.strptime(date, "%Y%m%dT%H%M%S"))
     except (ValueError, OverflowError):
         return time.time()
+
+
+# ---- the code in a message: "123456 is your code", "رمز پویا: 12345"
+CODE_WORDS = re.compile(r"code|otp|passcode|password|verif|pin\b|one.time|کد|کُد|رمز|تایید|تأیید|یکبار", re.I)
+CODE = re.compile(r"(?<![\d,.٬/:*+-])(?:[A-Z]-)?(\d{4,8}|\d{3}[ -]\d{3})(?![\d٬/:*%]|[,.-]\d)")
+DIGITS = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789")
+
+
+def code_in(text):
+    """The one-time code in a notification, or "". Only next to a word for it, never an amount, a date or a phone number."""
+    text = text.translate(DIGITS)
+    words = [m.span() for m in CODE_WORDS.finditer(text)]
+    found = []
+    for m in CODE.finditer(text):
+        for start, end in words:
+            gap = m.start() - end if m.start() >= end else start - m.end() + 12   # the code after its word comes first
+            if 0 <= gap <= 60:
+                found.append((gap, re.sub(r"\D", "", m.group(1))))
+    return min(found)[1] if found else ""
 
 
 class Music:

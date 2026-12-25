@@ -1,4 +1,5 @@
 2026-12-25
+- More from the iPhone: copy a log-in code with one button, its internet, its screen in a window, its new photos over the cable, a word when its battery is low, and (if you want) this PC locks when you leave with it. All in the Control Center’s new iPhone page
 - A new Control Center, like on a phone: pages, big sliders, music, controls you can move and size, and every switch of 4lii OS in it. Press + in it to change it
 - Claude in the Control Center: type or say “quieter, darker, no pop-ups” and it is done, with Undo
 - Your iPhone on this PC, over Bluetooth: notifications, calls and what it plays. Settings › Phone › Connect an iPhone

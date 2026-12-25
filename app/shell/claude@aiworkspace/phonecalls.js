@@ -7,8 +7,8 @@ const NAME = 'org.aiworkspace.Phone', PATH = '/org/aiworkspace/Phone';
 export const PHONE_SET = GLib.build_filenamev([GLib.get_user_data_dir(), 'aiworkspace', 'phone', 'phone.json']);
 
 // phoneCall('Call', variant, (text, error) => …): starts the service when it is not there
-export function phoneCall(method, args = null, done = null) {
-    Gio.DBus.session.call(NAME, PATH, NAME, method, args, null, Gio.DBusCallFlags.NONE, 25000, null, (bus, res) => {
+export function phoneCall(method, args = null, done = null, wait = 25000) {
+    Gio.DBus.session.call(NAME, PATH, NAME, method, args, null, Gio.DBusCallFlags.NONE, wait, null, (bus, res) => {
         try {
             const got = bus.call_finish(res).deepUnpack();
             done?.(got[0] ?? '', '');

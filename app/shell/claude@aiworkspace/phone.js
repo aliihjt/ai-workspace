@@ -12,6 +12,7 @@ import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import * as QuickSettings from 'resource:///org/gnome/shell/ui/quickSettings.js';
 
 import {hint} from './hint.js';
+import {PhoneTools} from './phonetools.js';
 import {PHONE_SET, callAbout, callTitle, phoneCall, phoneWords} from './phonecalls.js';
 
 const NAME = 'org.aiworkspace.Phone', PATH = '/org/aiworkspace/Phone';
@@ -23,6 +24,7 @@ export class Phone {
         this._state = {};
         this._timers = new Map();
         this._starts = 0;
+        this.tools = new PhoneTools(ext);
         const panel = Main.panel.statusArea.quickSettings;
         if (panel) {
             const tile = this._tile = new QuickSettings.QuickMenuToggle({title: 'iPhone', iconName: 'phone-symbolic', toggleMode: false, visible: false});
@@ -41,6 +43,8 @@ export class Phone {
         }
         this._changed = Gio.DBus.session.signal_subscribe(NAME, NAME, 'Changed', PATH, null, Gio.DBusSignalFlags.NONE,
             (_b, _s, _p, _i, _n, args) => this._got(args.deepUnpack()[0]));
+        this._copies = Gio.DBus.session.signal_subscribe(NAME, NAME, 'Copy', PATH, null, Gio.DBusSignalFlags.NONE,
+            (_b, _s, _p, _i, _n, args) => this.tools.copy(args.deepUnpack()[0]));
         // the service starts by itself when it is asked something: only when there is a phone, and again after an update of it
         // a notification that comes during a call: the card makes room for it
         this._banners = Main.messageTray._bannerBin;
@@ -81,6 +85,8 @@ export class Phone {
             this._connect.visible = !this._near;
         }
         this._syncCall();
+        if (s.bluetooth) this.tools.seen(s);
+        this._ext._cc?.refresh();
     }
 
     // the last calls, one click to call back
@@ -224,7 +230,9 @@ export class Phone {
         this._gone = true;
         this._closeCard(true);
         for (const id of this._timers.values()) if (id) GLib.source_remove(id);
+        this.tools.destroy();
         Gio.DBus.session.signal_unsubscribe(this._changed);
+        Gio.DBus.session.signal_unsubscribe(this._copies);
         Gio.bus_unwatch_name(this._watch);
         for (const id of this._bannerIds) this._banners.disconnect(id);
         this._tile?.menu.destroy();

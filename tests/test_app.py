@@ -465,7 +465,8 @@ class DesktopTest(unittest.TestCase):
                          "fpslimit",
                                  "aibuttons", "aicenter", "aiwindows", "aipreview", "ailock",
                                  "aiwriting", "aishots", "aisystem", "aimodes", "aicontrol", "ainote", "airestore", "aifind", "ainames", "aicaptions", "aigames",
-                                 "phone", "phonenotify", "phonecalls", "phonemedia", "phonesound", "aiphone"})
+                                 "phone", "phonenotify", "phonecalls", "phonemedia", "phonesound", "phonecode", "phonelock",
+                                 "phonebattery", "phonepause", "aiphone"})
         for name in names:
             self.assertIn(name, aiw)
         # each on/off setting has its own sign and short name in the Control Center

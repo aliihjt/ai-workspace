@@ -142,6 +142,10 @@
   removes them). phone.js = call card + Control Center tile, app/home/phone.js = Settings › Phone, phonecalls.js = shared. Settings `phone`,
   `phonenotify`, `phonecalls`, `phonemedia`, `phonesound`, `aiphone` (quick.py phone; Claude never dials, a button does). The device class would need
   root: not allowed. Tests: tests/test_phone.py (pretend BlueZ), build.yml input phone=true (real BlueZ and a virtual iPhone in a virtual PC).
+  More (owner's list of 2026-12-25): `phonecode` (apple.py code_in › action "copy" › D-Bus signal Copy), `phonebattery`, `phonepause`, `phonelock` (off by
+  default; phonetools.js warns first), Internet(b) = NetworkManager's Bluetooth connection of this user (NET_ID, by nmcli), phonetools.js runs
+  screen.py (AirPlay with UxPlay: Ubuntu's own packages, `apt-get download` + `dpkg -x` into $DATA/uxplay, never installed; stops when its stdin closes)
+  and photos.py (gvfs, only copies; $DATA/phone/photos.json). The extension's folder is a link: find our programs by $DATA/app, not by import.meta.url.
 - Claude in the features of the list of 40 (owner's wish, 2026-12-24), each behind its own setting: `aifind` = the smart menu's "Find this file with
   Claude" (quick.py find: Claude turns the words into a plan, find.py by_plan searches here; no file name is sent); `ainames` = rename.js;
   `aicaptions` = Sum up / In Persian on the captions bar (words only in memory); `aigames` = games.js (advice, buttons for the frame limit
