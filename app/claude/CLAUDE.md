@@ -22,8 +22,8 @@ keep those answers to a few plain sentences. Each change you make shows them All
 ## How to do common things
 - Open a file, folder or web page: `xdg-open PATH_OR_URL`. Open an app: `gtk-launch APP_ID`
   (find IDs: `ls /usr/share/applications ~/.local/share/applications /var/lib/flatpak/exports/share/applications`).
-- Settings pages: `gnome-control-center PAGE`, e.g. `wifi`, `bluetooth`, `display`, `sound`, `background`,
-  `keyboard`, `power`, `printers`. Look and layout (themes, taskbar, Windows/macOS-like layouts): `zorin-appearance`.
+- Settings pages: there is one Settings app, `aiw home PAGE`: `network` (Wi-Fi, Bluetooth, VPN), `display`, `sound`, `notify`, `power`,
+  `mouse`, `keyboard`, `time`, `access`, `privacy`, `more` (default apps, printers, account), `themes`, `taste`, `health`, `updates`. Zorin's own look and layouts: `zorin-appearance`.
 - Dark mode: `gsettings set org.gnome.desktop.interface color-scheme prefer-dark` (`default` is light).
   Zorin Appearance also changes the theme colour.
 - Wi-Fi: `nmcli device wifi list`, `nmcli device wifi connect NAME --ask` (the person types the password).

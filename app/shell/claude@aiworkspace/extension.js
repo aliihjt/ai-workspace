@@ -43,6 +43,8 @@ import {SessionRestore} from './session.js';
 import {Stage} from './stage.js';
 import {StartScreen} from './splash.js';
 import {Writer} from './writer.js';
+import {Recorder} from './recorder.js';
+import {Replies} from './reply.js';
 import {Shots} from './shots.js';
 import {FloatingButtons} from './floating.js';
 import {EmojiPicker, LanguagePill} from './typing.js';
@@ -1201,6 +1203,8 @@ const PARTS = [
     ['lowdata', () => new LowData()],
     ['netuse', ext => new NetUse(ext)],
     ['sensors', ext => new Sensors(ext)],
+    ['recorder', ext => new Recorder(ext)],
+    ['aireply', ext => new Replies(ext)],
     ['readaloud', ext => new ReadAloud(ext)],
     ['aierror', ext => new ExplainErrors(ext)],
     ['aitranslate', ext => new TranslateScreen(ext)],
@@ -2102,6 +2106,8 @@ export default class ClaudeExtension extends Extension {
             keyboard: () => this._part_screenkeys?.toggle(),
             controls: () => this._cc?.change(),
             screenshot: () => Main.screenshotUI.open(),
+            record: () => this._part_recorder?.toggle(),
+            shop: () => this.openHome('tools', 'shop'),
             dictate: () => this.toggleDictation(),
             snap: () => this._part_snap?.pick(),
             note: () => this._part_widgets?.newNote(),
@@ -2129,6 +2135,7 @@ export default class ClaudeExtension extends Extension {
             mini: () => this._part_windowtools?.shrink(),
             snippets: () => this._part_snippets?.toggle(),
             saveset: () => this._part_sets?.save(),
+            studio: () => this.runAiw(['studio']),
             awake: () => this._part_awake?._tile.emit('clicked', 1),
             phonescreen: () => this._part_phone?.tools.screen(),
             phonephotos: () => this._part_phone?.tools.photos(),
@@ -2504,7 +2511,7 @@ export default class ClaudeExtension extends Extension {
         if (key === 'rainbowmenus' && value === 'off') this._edges?.clear();
         if (key === 'rainbowapps' || key === 'appicons' || key === 'iconshape') this._syncColours();
         if (key === 'rainbowwork' || key === 'enabled') this._syncWorkGlow();
-        if (key === 'files' || key === 'filetools') this._syncFilesScript();
+        if (['files', 'filetools', 'studio'].includes(key)) this._syncFilesScript();
         if (key === 'fpsshow' || key === 'fpslimit') this._syncGameNumbers();
         if (key === 'history' && value === 'off') this._saveHistory();
         if (key === 'glow' && this._visible) {
@@ -2562,7 +2569,7 @@ export default class ClaudeExtension extends Extension {
 
     _syncFilesScript() {
         // Files › right-click › Scripts
-        for (const [key, name] of [['files', 'Ask Claude'], ['filetools', 'Rename files'], ['filetools', 'Send to a phone or PC']]) {
+        for (const [key, name] of [['files', 'Ask Claude'], ['filetools', 'Rename files'], ['studio', 'Ready to post or send'], ['filetools', 'Send to a phone or PC']]) {
             const source = GLib.build_filenamev([NAUTILUS_SOURCES, name]), path = GLib.build_filenamev([NAUTILUS_SCRIPTS, name]);
             const link = Gio.File.new_for_path(path);
             try {

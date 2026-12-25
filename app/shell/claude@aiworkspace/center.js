@@ -333,7 +333,7 @@ export class NotificationCenter {
         this._widgets = new St.BoxLayout({style_class: 'aiw-widgets', vertical: true, x_expand: true});
         this._persian = new St.Label({style_class: 'aiw-widget-persian'});
         this._weatherTile = this._tile(() => this._ext.openTaste('desktop'));
-        this._batteryTile = this._tile(() => this._ext.spawn(['gnome-control-center', 'power']));
+        this._batteryTile = this._tile(() => this._ext.openHome('power'));
         const row = new St.BoxLayout({style_class: 'aiw-widget-tiles', vertical: true, x_expand: true});
         row.add_child(this._weatherTile);
         row.add_child(this._batteryTile);

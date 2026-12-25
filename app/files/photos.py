@@ -54,6 +54,27 @@ def ready():
     return all(os.path.exists(os.path.join(HOME, n)) for n in FILES if not n.endswith(".whl")) and os.path.isdir(os.path.join(PACKAGES, "onnxruntime"))
 
 
+def fetch(url, want, path, whole, got=0):
+    """One pinned file. whole, got: MB of all the files of this set-up, and what is there already"""
+    h = hashlib.sha256()
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"}), timeout=60) as r, open(path + ".part", "wb") as f:
+            done = last = 0
+            while part := r.read(1 << 18):
+                f.write(part)
+                h.update(part)
+                done += len(part)
+                if done - last > 3e6:
+                    last = done
+                    say(say=f"Getting it: {got + round(done / 1e6)} of {whole} MB")
+    except OSError as e:
+        raise Failed(f"The download stopped ({e}). Try again: it goes on where it was.") from e
+    if h.hexdigest() != want:
+        os.unlink(path + ".part")
+        raise Failed("The download was not what it should be, so it was thrown away. Try again later.")
+    os.replace(path + ".part", path)
+
+
 def setup():
     if sys.version_info[:2] != (3, 12):
         raise Failed("This part is made for Python 3.12, which this system does not have.")
@@ -61,31 +82,13 @@ def setup():
     whole, got = sum(f[2] for f in FILES.values()), 0
     for name, (url, want, size) in FILES.items():
         path = os.path.join(HOME, name)
-        if name.endswith(".whl") and os.path.isdir(os.path.join(PACKAGES, name[:-4])) or os.path.exists(path):
-            got += size
-            continue
-        h = hashlib.sha256()
-        try:
-            with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"}), timeout=60) as r, open(path + ".part", "wb") as f:
-                done = last = 0
-                while part := r.read(1 << 18):
-                    f.write(part)
-                    h.update(part)
-                    done += len(part)
-                    if done - last > 3e6:
-                        last = done
-                        say(say=f"Getting it: {got + round(done / 1e6)} of {whole} MB")
-        except OSError as e:
-            raise Failed(f"The download stopped ({e}). Try again: it goes on where it was.") from e
-        if h.hexdigest() != want:
-            os.unlink(path + ".part")
-            raise Failed("The download was not what it should be, so it was thrown away. Try again later.")
-        os.replace(path + ".part", path)
+        if not (name.endswith(".whl") and os.path.isdir(os.path.join(PACKAGES, name[:-4])) or os.path.exists(path)):
+            fetch(url, want, path, whole, got)
+            if name.endswith(".whl"):
+                with zipfile.ZipFile(path) as z:
+                    z.extractall(PACKAGES)
+                os.unlink(path)
         got += size
-        if name.endswith(".whl"):
-            with zipfile.ZipFile(path) as z:
-                z.extractall(PACKAGES)
-            os.unlink(path)
 
 
 # ---- words › numbers. The text model's own way to cut words into pieces (WordPiece, letters as they are)

@@ -466,7 +466,7 @@ class DesktopTest(unittest.TestCase):
                                  "aibuttons", "aicenter", "aiwindows", "aipreview", "ailock",
                                  "aiwriting", "aishots", "aisystem", "aimodes", "aicontrol", "ainote", "airestore", "aifind", "ainames", "aicaptions", "aigames",
                                  "phone", "phonenotify", "phonecalls", "phonemedia", "phonesound", "phonecode", "phonelock",
-                                 "screenkeys", "aikeys", "readaloud", "aitranslate", "aierror", "aifolder", "recall", "dns", "lowdata", "netuse", "sensors", "photosearch", "tidy", "island", "standby", "sounds", "focus", "eyebreaks", "screentime", "persiancal", "screentools", "windowtools", "awake", "sets", "snippets",
+                                 "screenkeys", "recorder", "studio", "aireply", "aistudio", "aikeys", "readaloud", "aitranslate", "aierror", "aifolder", "recall", "dns", "lowdata", "netuse", "sensors", "photosearch", "tidy", "island", "standby", "sounds", "focus", "eyebreaks", "screentime", "persiancal", "screentools", "windowtools", "awake", "sets", "snippets",
                                  "phonebattery", "phonepause", "aiphone"})
         for name in names:
             self.assertIn(name, aiw)
@@ -495,7 +495,7 @@ class DesktopTest(unittest.TestCase):
         self.assertIn("this._emitEvent(msg)", ext)
         # only GTK, libadwaita, GLib and the extension's own shared files: nothing to install
         for module in re.findall(r"^import .* from '([^']+)';", home, re.M):
-            self.assertTrue(module.startswith(("gi://", "../shell/claude@aiworkspace/")) or module in ("./about.js", "./updates.js", "./pc.js", "./system.js", "./games.js", "./phone.js", "./snippets.js", "./files.js", "./ask.js", "./recall.js", "./internet.js", "./screentime.js", "./cloud.js", "./safety.js", "cairo", "system"),
+            self.assertTrue(module.startswith(("gi://", "../shell/claude@aiworkspace/")) or module in ("./about.js", "./updates.js", "./pc.js", "./system.js", "./games.js", "./phone.js", "./snippets.js", "./shop.js", "./panels.js", "./files.js", "./ask.js", "./recall.js", "./internet.js", "./screentime.js", "./cloud.js", "./safety.js", "cairo", "system"),
                             module)
         self.assertNotIn("resource:///org/gnome/shell", read("app", "shell", "claude@aiworkspace", "customize.js"))
         setup = read("app", "setup.sh")
@@ -645,7 +645,7 @@ class DesktopTest(unittest.TestCase):
         """One app in the app menu (Settings); the other entries are hidden, those of older versions are removed."""
         setup = read("app", "setup.sh")
         entries = re.findall(r'write_desktop "\$APPS/aiworkspace-(\w+)\.desktop"((?:\\\n|[^\n])*)', setup)
-        self.assertEqual({name for name, _ in entries}, {"home", "ask", "claude", "undo", "shots", "rename"})
+        self.assertEqual({name for name, _ in entries}, {"home", "ask", "claude", "undo", "shots", "rename", "studio"})
         self.assertEqual([name for name, rest in entries if "$hidden" not in rest], ["home"])
         for old in ("taste", "health", "update"):
             self.assertIn(f'"$APPS/aiworkspace-{old}.desktop"', setup[setup.index("rm -f"):])

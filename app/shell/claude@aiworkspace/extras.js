@@ -422,7 +422,19 @@ export class AreaPicker {
         right.set_size(Math.max(0, W - x - w), h);
     }
 
+    // only where, without a picture: done(rectangle), or done(null)
+    box(done) {
+        this._done = () => done(this._chosen ?? null);
+        this._only = true;
+        this.open();
+    }
+
     _finish(r) {
+        if (this._only) {
+            this._chosen = r;
+            this._close(null);
+            return;
+        }
         this._overlay.hide();  // take the picture without the box on it
         GLib.timeout_add(GLib.PRIORITY_DEFAULT, 120, () => {
             pictureOf(r, path => this._close(path));

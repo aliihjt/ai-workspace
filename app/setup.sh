@@ -83,12 +83,15 @@ write_desktop "$APPS/aiworkspace-shots.desktop" 'Screenshot' 'Draw on a screensh
     applets-screenshooter false "$hidden"$'\nStartupWMClass=org.aiworkspace.Shots'
 write_desktop "$APPS/aiworkspace-rename.desktop" 'Rename files' 'Many names at once' "$LOCALBIN/aiw rename %F" \
     document-edit false "$hidden"$'\nStartupWMClass=org.aiworkspace.Rename'
+write_desktop "$APPS/aiworkspace-studio.desktop" 'Ready to post' 'Pictures and videos ready to post or send' "$LOCALBIN/aiw studio %F" \
+    image-x-generic false "$hidden"$'\nStartupWMClass=org.aiworkspace.Studio'
 write_desktop "$APPS/aiworkspace-undo.desktop" 'Undo 4lii OS' 'Remove 4lii OS from this PC' \
     "$LOCALBIN/aiw undo --wait" "$APP/assets/4lii.svg" true "$hidden"
 # GNOME's own Settings leaves the app menu; its button in the top-right menu opens ours too (aiw undo brings it back)
 if command -v gnome-control-center >/dev/null; then
     write_desktop "$APPS/org.gnome.Settings.desktop" 'Settings' 'Settings of this computer and Claude' \
         "$LOCALBIN/aiw home settings" org.gnome.Settings false "$hidden"
+    one_settings
 fi
 install_phone_service
 # separate icons of older versions: all of it is in Settings now

@@ -654,3 +654,11 @@
 .aiw-month-small { font-size: 7pt; }
 .aiw-month-about { font-size: 9.5pt; padding: 4px 8px; }
 .aiw-month-switch { margin: 2px 8px 6px 8px; }
+/* the recorder's bar and card, Claude's answers to choose from */
+.aiw-recorder { padding: 8px 12px; border-radius: 26px; }
+.aiw-recorder-gap { width: 10px; }
+.aiw-recorder-word { padding: 0 8px; color: #f3f3f5; }
+.aiw-shot.aiw-light .aiw-recorder-word { color: rgba(0, 0, 0, 0.82); }
+.aiw-recorder-main { width: auto; padding: 0 12px; }
+.aiw-reply { padding: 10px 12px; margin-top: 6px; border-radius: 14px; background-color: rgba(128, 128, 128, 0.16); }
+.aiw-reply:hover, .aiw-reply:focus { background-color: rgba(128, 128, 128, 0.32); }

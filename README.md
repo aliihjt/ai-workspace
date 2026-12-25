@@ -156,6 +156,8 @@ Open **Settings › 4lii's Taste**. Start with **Simple**, **Balanced** or **Eve
 | Sensitivity | Easy: wakes even when you say it quietly, sometimes by mistake. Strict: only when it’s clear. |
 | Length | Short: a sentence or two. Detailed: with the reasons and steps. |
 | Keep history | The last 30 questions and answers, between log-ins |
+| Pictures and videos | In “Ready to post or send”: say how you want it, the text of the post, subtitles put right or in Persian. Claude gets one small picture or the words, when you ask. |
+| Replies to customers | Select a message: “Reply” gives three answers from your own prices and rules (Settings › Tools). You choose, and you send. |
 | Buttons in the dock | One click: arrange windows, ask about the screen, voice typing, clipboard, emoji, brief me |
 | Notifications | Click the clock: “Brief me”, and “Sum up” for each app. They are sent to Claude only when you click. |
 | Windows | Tell Claude how to place your windows: the first button of the tools in the dock. |
@@ -262,6 +264,8 @@ Open **Settings › 4lii's Taste**. Start with **Simple**, **Balanced** or **Eve
 | Snippets | A short word becomes a longer text, like “;addr” your address. Make them in Settings › Tools. |
 | Keep awake | In the Control Center: no sleep and no dark screen, for a time or until you turn it off |
 | Clipboard history | The last 30 things you copied, one click to paste. Forgotten when you lock or log out. |
+| Ready to post or send | Right-click pictures, videos or PDFs › Scripts: take the background away, sizes for Instagram, your logo, cutting, subtitles, smaller files. All on this PC. |
+| Screen recorder | A bar that records the screen, a part or a window, with your voice, the PC’s sound and you in a circle; then cut it or add subtitles |
 | Hot corners | Rest the pointer in a corner of the screen for a moment. Not in full-screen apps. |
 | Top left | What it does |
 | Top right | What it does |

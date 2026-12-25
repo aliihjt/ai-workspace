@@ -54,6 +54,12 @@ export class Suggestions {
         on(Main.overview, 'showing', () => this._drop());
         on(mixer, 'stream-added', () => this._later('sound', 3000, () => this._sound()));
         on(mixer, 'stream-changed', (_m, id) => id === mixer.get_default_sink()?.id && this._later('sound', 3000, () => this._sound()));
+        on(Main.screenshotUI, 'screenshot-taken', () => {
+            // several pictures one after another: most likely to show how something is done
+            const now = GLib.get_monotonic_time() / 1e6;
+            this._shots = [...(this._shots ?? []).filter(t => now - t < 120), now];
+            if (this._shots.length >= 3 && this._ext._part_recorder) this._later('record', 9000, () => this._offer('record', 'Showing how something works?', [['Record a video', () => this._ext._part_recorder?.open()]]));
+        });
         this._volumes = Gio.VolumeMonitor.get();
         for (const signal of ['mount-added', 'volume-added']) on(this._volumes, signal, (_m, thing) => this._plugged(thing));
         this._later('disk', 90 * 1000, () => this._disk());
@@ -86,6 +92,10 @@ export class Suggestions {
             const files = text.split('\n').slice(1).filter(u => u.startsWith('file://')).map(u => Gio.File.new_for_uri(u.trim()).get_path()).filter(Boolean);
             if (!files.length || this._ext.conf.filetools !== 'on') return;
             const send = ['Send to a phone or PC', () => run([AIW, 'send', ...files])];
+            const pictures = files.every(p => /\.(jpe?g|png|heic|webp)$/i.test(p)), videos = files.length === 1 && /\.(mp4|mov|mkv|webm)$/i.test(files[0]);
+            if (this._ext.conf.studio === 'on' && (pictures || videos) &&
+                this._offer(pictures ? 'studio' : 'video', pictures ? `You copied ${files.length === 1 ? 'a picture' : `${files.length} pictures`}` : 'You copied a video',
+                    [[pictures ? 'Make ready to post' : 'Cut, subtitles, smaller', () => run([AIW, 'studio', ...files])], send])) return;
             if (files.length >= 3) this._offer('rename', `You copied ${files.length} files`, [['Rename them together', () => run([AIW, 'rename', ...files])], send]);
             else if (files.every(p => MEDIA.test(p))) this._offer('send', files.length === 1 ? 'You copied a picture or video' : 'You copied 2 pictures or videos', [send]);
         });

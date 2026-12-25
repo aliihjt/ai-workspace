@@ -26,12 +26,12 @@ const panel = () => Main.panel.statusArea.quickSettings;
 // the pages at the first start; [control, size]. A control that is new in an update joins its page by itself.
 const START = [
     ['Favourites', 'starred-symbolic', [['ai', 'b'], ['connect', 'l'], ['media', 'l'], ['volume', 'v'], ['brightness', 'v'], ['mode', 'm'], ['dnd', 's'], ['dark', 's'],
-        ['phone', 'm'], ['screenshot', 's'], ['clipboard', 's'], ['night', 's'], ['captions', 's'], ['keyboard', 's'], ['awake', 's'], ['focus', 's']]],
+        ['phone', 'm'], ['screenshot', 's'], ['record', 's'], ['clipboard', 's'], ['night', 's'], ['captions', 's'], ['keyboard', 's'], ['awake', 's'], ['focus', 's']]],
     ['Sound', 'audio-volume-high-symbolic', [['media', 'w'], ['volume', 'v'], ['microphone', 'v'], ['appvolume', 'm'], ['captions', 'm'], ['set:phonesound', 'm'], ['set:osd', 'm']]],
     ['Connections', 'network-wireless-symbolic', [['wifi', 'm'], ['bluetooth', 'm'], ['wired', 'm'], ['vpn', 'm'], ['airplane', 'm'], ['modem', 'm'], ['dns', 'm'], ['lowdata', 'm'], ['netuse', 'm'], ['location', 's'], ['sensors', 's']]],
     ['iPhone', 'phone-symbolic', [['phone', 'w'], ['hotspot', 'm'], ['phonescreen', 'm'], ['phonephotos', 'm'], ['set:phonelock', 'm'], ['set:phonenotify', 's'], ['set:phonecalls', 's'],
         ['set:phonemedia', 's'], ['set:phonesound', 's'], ['set:phonecode', 's'], ['set:phonebattery', 's'], ['set:phonepause', 's']]],
-    ['Tools', 'applications-utilities-symbolic', [['ai', 'b'], ['claude', 'm'], ['missed', 'm'], ['dictate', 's'], ['area', 's'], ['translate', 's'], ['whatserror', 's'], ['keyboard', 's'], ['readaloud', 's'], ['askfolder', 's'], ['seen', 's'], ['emoji', 's'], ['note', 's'], ['arrange', 's'], ['snap', 's'], ['clipboard', 's'],
+    ['Tools', 'applications-utilities-symbolic', [['ai', 'b'], ['claude', 'm'], ['missed', 'm'], ['dictate', 's'], ['area', 's'], ['translate', 's'], ['whatserror', 's'], ['keyboard', 's'], ['readaloud', 's'], ['studio', 's'], ['shop', 's'], ['askfolder', 's'], ['seen', 's'], ['emoji', 's'], ['note', 's'], ['arrange', 's'], ['snap', 's'], ['clipboard', 's'],
         ['screenshot', 's'], ['words', 's'], ['colour', 's'], ['ontop', 's'], ['mini', 's'], ['snippets', 's'], ['photos', 's'], ['tidy', 's'], ['twice', 's'], ['sets', 'm'], ['awake', 'm'], ['focus', 'm'], ['standby', 's'], ['screentime', 's'], ['stage', 'm'], ['sysmon', 'm'], ['game', 'm'], ['power', 'm'], ['set:widgets', 's'], ['set:floating', 's'], ['set:corners', 's'], ['set:suggest', 's']]],
 ];
 
@@ -50,6 +50,10 @@ const FACES = {
     sysmon: ['computer'], phone: ['phone', 'iPhone'], phonenotify: ['preferences-system-notifications', 'Phone news'], phonecalls: ['call-start', 'Phone calls'], phonemedia: ['emblem-music', 'Phone music'],
     phonesound: ['audio-speakers', 'Phone sound here'], phonecode: ['edit-copy', 'Copy codes'], phonelock: ['system-lock-screen', 'Auto-lock'],
     screenkeys: ['input-keyboard', 'Screen keyboard'], aikeys: ['starred', 'Keyboard help'],
+    recorder: ['media-record', 'Recorder'],
+    studio: ['image-x-generic', 'Ready to post'],
+    aireply: ['mail-reply-sender', 'Ready replies'],
+    aistudio: ['starred', 'Posts with Claude'],
     readaloud: ['audio-speakers', 'Read aloud button'], aitranslate: ['preferences-desktop-locale', 'Translate screen'], aierror: ['dialog-warning', 'Explain errors'], aifolder: ['folder-open', 'Ask folders'], recall: ['document-open-recent', 'Screen memory'],
     dns: ['network-server', 'DNS button'], lowdata: ['network-cellular-signal-weak', 'Low data'], netuse: ['network-transmit-receive', 'Count internet'], sensors: ['camera-web', 'Camera watch'], photosearch: ['image-x-generic', 'Photos in search'], tidy: ['folder-download', 'Tidy reminder'],
     island: ['view-more-horizontal', 'Live capsule'], standby: ['preferences-desktop-screensaver', 'Big clock'], sounds: ['weather-showers', 'Sounds'], focus: ['preferences-system-time', 'Focus timer'], eyebreaks: ['view-reveal', 'Eye breaks'], screentime: ['x-office-calendar', 'Screen time'], persiancal: ['x-office-calendar', 'Persian calendar'],
@@ -135,9 +139,13 @@ export class Controls {
         act('translate', 'Translate an area', 'preferences-desktop-locale-symbolic', 'Claude', 'translate', 'aitranslate');
         act('whatserror', 'What does it mean?', 'dialog-warning-symbolic', 'Claude', 'whatserror', 'aierror');
         act('askfolder', 'Ask a folder', 'folder-open-symbolic', 'Claude', 'askfolder', 'aifolder');
+        act('studio', 'Ready to post', 'image-x-generic-symbolic', 'Tools', 'studio', 'studio');
+        act('shop', 'Shop notes', 'mail-reply-sender-symbolic', 'Claude', 'shop', 'aireply');
         act('seen', 'Seen before', 'document-open-recent-symbolic', 'Tools', 'seen');
         this.add('readaloud', {title: 'Read aloud', about: 'The text you selected', icon: 'audio-speakers-symbolic', group: 'Tools', closes: true, there: () => !!ext._part_readaloud,
             get: () => ({on: ext._part_readaloud.reading}), press: () => ext._part_readaloud.toggle()});
+        this.add('record', {title: 'Record the screen', about: 'The screen, a part or a window; again to stop', icon: 'media-record-symbolic', group: 'Tools', closes: true, there: () => !!ext._part_recorder,
+            get: () => ({on: ext._part_recorder.on}), press: () => ext._part_recorder.toggle()});
         act('arrange', 'Claude places windows', 'view-grid-symbolic', 'Claude', 'arrange', 'aiwindows');
         act('dictate', 'Voice typing', 'audio-input-microphone-symbolic', 'Tools', 'dictate', 'dictation');
         act('clipboard', 'Things you copied', 'edit-paste-symbolic', 'Tools', 'clipboard', 'clipboard');

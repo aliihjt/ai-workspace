@@ -19,6 +19,11 @@ const ZOOM = 0.55;        // how much bigger the icon under the pointer gets
 const REACH = 2.4;        // how many icons around the pointer grow too
 const GAP = 8;            // between the dock and the screen edge
 
+// One Settings: the few pages that only GNOME's own window has belong to our icon, never to a second one
+const OURS = 'aiworkspace-home.desktop', THEIRS = 'org.gnome.Settings.desktop';
+const theirs = app => (app.get_id() === OURS ? Shell.AppSystem.get_default().lookup_app(THEIRS) : null);
+const windowsOf = app => [...app.get_windows(), ...theirs(app)?.get_windows() ?? []];
+
 export class MacDock {
     constructor(ext) {
         this._ext = ext;
@@ -126,7 +131,8 @@ export class MacDock {
         this._box.destroy_all_children();
         const favorites = AppFavorites.getAppFavorites().getFavorites();
         const running = Shell.AppSystem.get_default().get_running()
-            .filter(app => !favorites.some(f => f.get_id() === app.get_id()));
+            .map(app => (app.get_id() === THEIRS ? Shell.AppSystem.get_default().lookup_app(OURS) ?? app : app))
+            .filter((app, i, all) => all.indexOf(app) === i && !favorites.some(f => f.get_id() === app.get_id()));
 
         this._add(this._special('Apps', new Gio.ThemedIcon({name: 'view-app-grid-symbolic'}),
             () => this._ext.openAppsMenu(), 'aiw-dock-apps'));
@@ -206,14 +212,16 @@ export class MacDock {
                 this._openMenu(item);
                 return;
             }
-            const windows = app.get_windows();
+            const windows = windowsOf(app), focus = Shell.WindowTracker.get_default().focus_app;
             if (!windows.length) {
                 this._bounce(item);
                 app.open_new_window(-1);
-            } else if (Shell.WindowTracker.get_default().focus_app === app) {
+            } else if (focus === app || focus && focus === theirs(app)) {
                 windows.forEach(w => w.minimize());  // like clicking the app again on a Mac with "minimise"
-            } else {
+            } else if (app.get_windows().length) {
                 app.activate();
+            } else {
+                theirs(app).activate();
             }
         });
         return item;
@@ -238,9 +246,9 @@ export class MacDock {
             menu.addAction('Remove from Dock', () => favorites.removeFavorite(app.get_id()));
         else
             menu.addAction('Keep in Dock', () => favorites.addFavorite(app.get_id()));
-        if (app.get_windows().length) {
+        if (windowsOf(app).length) {
             menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
-            menu.addAction('Quit', () => app.request_quit());
+            menu.addAction('Quit', () => [app, theirs(app)].forEach(a => a?.get_windows().length && a.request_quit()));
         }
         menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
         menu.addAction('Dock Settings…', () => this._ext.openTaste('desktop'));
@@ -259,9 +267,9 @@ export class MacDock {
         const focus = Shell.WindowTracker.get_default().focus_app;
         for (const item of this._items) {
             if (!item.app) continue;
-            const running = item.app.state === Shell.AppState.RUNNING;
+            const running = item.app.state === Shell.AppState.RUNNING || !!theirs(item.app)?.get_windows().length;
             item.dot.opacity = running ? 255 : 0;
-            if (item.app === focus) item.dot.add_style_class_name('aiw-dock-dot-focus');
+            if (item.app === focus || focus && theirs(item.app) === focus) item.dot.add_style_class_name('aiw-dock-dot-focus');
             else item.dot.remove_style_class_name('aiw-dock-dot-focus');
         }
     }

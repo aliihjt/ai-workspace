@@ -1,0 +1,4 @@
+#!/bin/bash
+# Files › right-click › Scripts › Ready to post or send: backgrounds, sizes, your logo, cutting, subtitles, smaller files.
+mapfile -t paths <<<"${NAUTILUS_SCRIPT_SELECTED_FILE_PATHS%$'\n'}"
+exec "$HOME/.local/bin/aiw" studio "${paths[@]}"
