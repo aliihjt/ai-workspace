@@ -9,6 +9,8 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {hint} from './hint.js';
+import {readPlans} from './planfile.js';
+import {onDay} from './planlist.js';
 import {MONTHS, WEEK, coming, isOff, monthOf, moon, noon, occasions, persian} from './persian.js';
 
 const VIEW = GLib.build_filenamev([GLib.get_user_data_dir(), 'aiworkspace', 'calendar-view']);
@@ -17,7 +19,8 @@ const same = (a, b) => a.toDateString() === b.toDateString();
 const short = date => date.toLocaleDateString('en-GB', {day: 'numeric', month: 'short'});
 
 export class PersianMonth {
-    constructor() {
+    constructor(ext) {
+        this._ext = ext;
         this._dm = Main.panel.statusArea.dateMenu;
         this._calendar = this._dm?._calendar;
         const column = this._calendar?.get_parent();
@@ -70,6 +73,11 @@ export class PersianMonth {
         if (!this._other) this._fill();
     }
 
+    // the plans changed (plans.js)
+    refresh() {
+        if (this.actor && !this._other) this._fill();
+    }
+
     _turn(by) {
         this._shown = monthOf(this._shown, by).days[0];
         this._fill();
@@ -86,17 +94,19 @@ export class PersianMonth {
         this._title.label = `${MONTHS[month - 1]} ${year}`;
         this._grid.destroy_all_children();
         WEEK.forEach((name, i) => layout.attach(new St.Label({text: name, style_class: 'aiw-month-week', x_align: Clutter.ActorAlign.CENTER}), i, 0, 1, 1));
+        const plans = this._ext.conf.plans === 'on' ? readPlans() : [];
         const start = (days[0].getDay() + 1) % 7;  // Saturday first
         days.forEach((day, i) => {
-            const found = occasions(day), off = isOff(day);
+            const found = occasions(day), off = isOff(day), planned = onDay(plans, day).filter(p => p.repeat !== 'day');
             const b = new St.Button({style_class: `aiw-month-day${off ? ' aiw-month-off' : ''}${same(day, this._day) ? ' aiw-month-chosen' : ''}${same(day, today) ? ' aiw-accent' : ''}`, can_focus: true, x_expand: true,
                 accessible_name: `${i + 1} ${MONTHS[month - 1]}, ${short(day)}${found.map(o => `, ${o.name}`).join('')}`});
             const box = new St.BoxLayout({vertical: true, x_align: Clutter.ActorAlign.CENTER});
             box.add_child(new St.Label({text: `${i + 1}`, x_align: Clutter.ActorAlign.CENTER}));
             box.add_child(new St.Label({text: `${day.getDate()}`, style_class: 'aiw-month-small', x_align: Clutter.ActorAlign.CENTER}));
+            if (planned.length) box.add_child(new St.Widget({style_class: 'aiw-month-dot', x_align: Clutter.ActorAlign.CENTER}));
             b.set_child(box);
             b.connect('clicked', () => this._choose(day));
-            if (found.length) hint(b, found.map(o => o.name).join(', '));
+            if (found.length || planned.length) hint(b, [...found.map(o => o.name), ...planned.slice(0, 3).map(p => p.text)].join(', '));
             layout.attach(b, (start + i) % 7, 1 + Math.floor((start + i) / 7), 1, 1);
         });
         const [, m, d] = persian(this._day), [my, mm, md] = moon(this._day), found = occasions(this._day);

@@ -43,6 +43,7 @@ export class Shots {
                 ['format-text-rich-symbolic', 'Take the words out of it, to copy or translate', () => this._ext.openWriter({words: path})],
             ] : [],
             ...this._ext._part_screentools ? [['edit-select-all-symbolic', 'Copy the words in it, read on this PC', () => this._ext._part_screentools?.read(path)]] : [],
+            ...this._ext.conf.studio === 'on' ? [['image-x-generic-symbolic', 'Ready to post: background, size, your logo', () => this._ext.runAiw(['studio', path])]] : [],
             ['document-edit-symbolic', 'Draw on it, hide a part or cut it', () => this._edit()],
             ['folder-open-symbolic', 'Show the file', () => this._folder()],
             ['user-trash-symbolic', 'Delete it (goes to the Trash)', () => this._delete()],

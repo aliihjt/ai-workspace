@@ -115,6 +115,7 @@ export class FloatingButtons {
 
     _typingButtons(r) {
         const ext = this._ext;
+        if (ext._part_aireply?.ready) return [[true, ext.claudeIcon(), 'Put the answer here', () => ext._part_aireply?.put(), 'Put the answer here']];
         return [
             [ext._part_emoji, 'face-smile-symbolic', 'Emoji', () => ext._part_emoji?.toggle({x: r.x, top: r.y, bottom: r.y + r.height})],
             [ext._part_screenkeys && !ext._part_screenkeys.visible && Clutter.get_default_backend().get_default_seat().get_touch_mode(), 'input-keyboard-symbolic', 'Keyboard on the screen', () => ext._part_screenkeys?.show()],
@@ -159,8 +160,10 @@ export class FloatingButtons {
             [true, 'edit-copy-symbolic', 'Copy', () => St.Clipboard.get_default().set_text(St.ClipboardType.CLIPBOARD, text)],
             [write && editable, null, 'Fix it', open('fix'), 'Fix'],
             [write, null, 'Translate it', open('translate'), 'Translate'],
+            [this._ext._part_aireply && this._ext.canAI('aireply') && !editable && text.length > 5 && !isError(text), null, 'Three answers to this message', () => this._ext._part_aireply?.open(text, at), 'Reply'],
             [write && !editable && !isError(text), null, 'Explain it', open('explain'), 'Explain'],
             [this._ext._part_aierror && this._ext.canAI('aierror') && isError(text), null, 'What does it mean?', () => this._ext._part_aierror?.about({text}), 'What does it mean?'],
+            [this._ext._part_plans && !isError(text), null, 'Put it in your plans', () => this._ext._part_plans?.fromText(text, at), 'To-do'],
             [this._ext._part_readaloud, 'audio-speakers-symbolic', 'Read it aloud', () => this._ext._part_readaloud?.read(text)],
             [this._ext.conf.enabled === 'on', null, 'Ask Claude about it', () => this._ext.askAbout('clip', text), 'Ask Claude'],
         ];

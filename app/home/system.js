@@ -1,5 +1,5 @@
 // The computer's own settings, as pages of the one Settings app (home.js): what people change most is right here; the
-// rest of each subject opens in GNOME's own window ("All … settings"), which knows the hardware. Everything here is a
+// lists (networks, devices, screens…) are in panels.js. Only a few rare things still open GNOME's own page. Everything here is a
 // normal GNOME setting (gsettings) or a switch of NetworkManager / GNOME's own radio switches: no password is needed.
 // A setting this computer does not have is left out.
 
@@ -7,6 +7,8 @@ import Adw from 'gi://Adw?version=1';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Gtk from 'gi://Gtk?version=4.0';
+
+import {PANELS, addPanels, openGnome} from './panels.js';
 
 const UI = 'org.gnome.desktop.interface', A11Y = 'org.gnome.desktop.a11y', NOTE = 'org.gnome.desktop.notifications';
 const MOUSE = 'org.gnome.desktop.peripherals.mouse', PAD = 'org.gnome.desktop.peripherals.touchpad';
@@ -23,24 +25,25 @@ export const SYSTEM = [
         ['radio', NM, 'WirelessEnabled', 'Wi-Fi', 'Off: no wireless internet'],
         ['radio', RADIO, 'BluetoothAirplaneMode', 'Bluetooth', 'Headphones, keyboards, phones', true],
         ['radio', RADIO, 'AirplaneMode', 'Airplane mode', 'Turns all of them off at once'],
-    ], open: [['wifi', 'Choose a Wi-Fi network', 'Networks, passwords, hotspot'], ['bluetooth', 'Bluetooth devices', 'Connect or remove a device'],
-        ['network', 'Cable, VPN and proxy', 'Wired internet, VPN, proxy']]},
+    ], open: []},
     {id: 'display', title: 'Display', icon: 'video-display-symbolic', about: 'Text size, night light, screens', rows: [
         ['slide', UI, 'text-scaling-factor', 'Text size', '1 is the normal size', [0.8, 1.6, 0.05, 2]],
         ['on', COLOR, 'night-light-enabled', 'Night light', 'Warmer colours, easier on the eyes'],
-        ['on', COLOR, 'night-light-schedule-automatic', 'From sunset to sunrise', 'Off: the hours you choose in all display settings'],
+        ['on', COLOR, 'night-light-schedule-automatic', 'From sunset to sunrise', 'Off: the hours below'],
+        ['slide', COLOR, 'night-light-schedule-from', 'Night light from', 'Hour', [0, 23.75, 0.25, 2]],
+        ['slide', COLOR, 'night-light-schedule-to', 'Night light until', 'Hour', [0, 23.75, 0.25, 2]],
         ['slide', COLOR, 'night-light-temperature', 'How warm', 'Lower is warmer', [1700, 4700, 100, 0]],
         ['on', UI, 'enable-animations', 'Animations', 'Off: windows and menus appear at once'],
-    ], open: [['display', 'Screens and resolution', 'Resolution, scale, more than one screen, refresh rate']]},
+    ], open: [['color', 'Colour profiles of the screens', 'For photographers and printers']]},
     {id: 'sound', title: 'Sound', icon: 'audio-volume-high-symbolic', about: 'Speakers, microphone, sounds', rows: [
         ['on', SOUND, 'event-sounds', 'System sounds', 'A sound for alerts'],
         ['on', SOUND, 'input-feedback-sounds', 'Sounds while clicking and typing', ''],
         ['on', SOUND, 'allow-volume-above-100-percent', 'Louder than 100%', 'For quiet videos; it may sound rough'],
-    ], open: [['sound', 'Speakers and microphone', 'Choose and test them, balance, alert sound']]},
+    ], open: []},
     {id: 'notify', title: 'Notifications', icon: 'preferences-system-notifications-symbolic', about: 'What may pop up', rows: [
         ['off', NOTE, 'show-banners', 'Do not disturb', 'They wait quietly in the clock menu'],
         ['on', NOTE, 'show-in-lock-screen', 'On the lock screen', 'Off: nobody reads them while the PC is locked'],
-    ], open: [['notifications', 'Notifications of each app', 'Which apps may show them']]},
+    ], open: []},
     {id: 'power', title: 'Power and battery', icon: 'battery-good-symbolic', about: 'Sleep, screen off, battery', rows: [
         ['pick', 'org.gnome.desktop.session', 'idle-delay', 'Turn the screen off after', '', minutes([1, 2, 3, 5, 10, 15, 30, 0])],
         ['on', POWER, 'idle-dim', 'Dim the screen first', ''],
@@ -49,7 +52,7 @@ export const SYSTEM = [
         ['pick', POWER, 'power-button-action', 'The power button', '', [['suspend', 'Sleep'], ['interactive', 'Asks to turn off'], ['hibernate', 'Hibernate'], ['nothing', 'Nothing']]],
         ['on', UI, 'show-battery-percentage', 'Battery percentage in the top bar', ''],
         ['on', POWER, 'power-saver-profile-on-low-battery', 'Save power when the battery is low', ''],
-    ], open: [['power', 'All power settings', 'Power profile, battery health']]},
+    ], open: []},
     {id: 'mouse', title: 'Mouse and touchpad', icon: 'input-mouse-symbolic', about: 'Speed, tap, scrolling', rows: [
         ['slide', MOUSE, 'speed', 'Mouse speed', '', [-1, 1, 0.1, 1]],
         ['on', MOUSE, 'natural-scroll', 'Mouse: scrolling moves the page', 'Like on a phone'],
@@ -58,18 +61,18 @@ export const SYSTEM = [
         ['on', PAD, 'natural-scroll', 'Touchpad: scrolling moves the page', 'Like on a phone'],
         ['on', PAD, 'disable-while-typing', 'Touchpad off while you type', ''],
         ['on', UI, 'locate-pointer', 'Show the pointer with the Ctrl key', ''],
-    ], open: [['mouse', 'All mouse and touchpad settings', 'Left-handed, two fingers, a place to test']]},
+    ], open: [['wacom', 'Drawing tablet', 'A pen tablet, like Wacom']]},
     {id: 'keyboard', title: 'Keyboard and language', icon: 'input-keyboard-symbolic', about: 'Languages, typing', rows: [
         ['on', KEYS, 'repeat', 'Holding a key repeats it', ''],
         ['on', 'org.gnome.desktop.input-sources', 'per-window', 'Each window keeps its own keyboard language', ''],
-    ], open: [['keyboard', 'Keyboard languages', 'Add or remove a keyboard, special characters'], ['system region', 'Language and region', 'Words, dates and numbers of the system']]},
+    ], open: [['keyboard', 'Every keyboard shortcut', 'Look at them or change them']]},
     {id: 'time', title: 'Date and time', icon: 'preferences-system-time-symbolic', about: 'Clock, time zone', rows: [
         ['pick', UI, 'clock-format', 'Clock', '', [['24h', '24 hours'], ['12h', 'AM / PM']]],
         ['on', UI, 'clock-show-weekday', 'Day of the week in the top bar', ''],
         ['on', UI, 'clock-show-date', 'Date in the top bar', ''],
         ['on', UI, 'clock-show-seconds', 'Seconds in the top bar', ''],
         ['on', 'org.gnome.desktop.calendar', 'show-weekdate', 'Week numbers in the calendar', ''],
-    ], open: [['system datetime', 'Set the time and the time zone', '']]},
+    ], open: []},
     {id: 'access', title: 'Accessibility', icon: 'preferences-desktop-accessibility-symbolic', about: 'Easier to see, hear and type', rows: [
         ['on', `${A11Y}.interface`, 'high-contrast', 'High contrast', ''],
         ['pick', UI, 'cursor-size', 'Pointer size', '', [[24, 'Normal'], [32, 'Medium'], [48, 'Large'], [64, 'Larger'], [96, 'Largest']]],
@@ -89,10 +92,8 @@ export const SYSTEM = [
         ['on', PRIVACY, 'remove-old-temp-files', 'Delete old temporary files', ''],
     ], open: [['privacy', 'All privacy settings', '']]},
     {id: 'more', title: 'Apps, printers, accounts', icon: 'view-more-symbolic', about: 'Everything else of the system', rows: [],
-        open: [['applications', 'Apps', 'What each app may do, and which one opens your files'], ['printers', 'Printers', ''],
-            ['online-accounts', 'Online accounts', 'Mail, calendar and files in the cloud'], ['sharing', 'Sharing', 'Files and media with other devices'],
-            ['system users', 'Your account and password', 'Picture, password, other people on this PC'], ['multitasking', 'Windows and workspaces', ''],
-            ['search', 'Search', 'What the search looks in'], ['color', 'Screen colour profiles', '']]},
+        open: [['applications', 'What each app may do', 'Permissions and storage of an app'], ['online-accounts', 'Online accounts', 'Mail, calendar and files in the cloud'], ['sharing', 'Sharing', 'Files and media with other devices'],
+            ['system users', 'Password and other people', 'Change your password, add someone'], ['multitasking', 'Workspaces', 'How many, and on which screens'], ['search', 'Search', 'What GNOME’s own search looks in'], ['=zorin-appearance', 'Zorin’s look and layouts', 'Its taskbar and menu, while 4lii’s dock is off']]},
 ];
 
 const schemas = {};
@@ -101,12 +102,8 @@ function settings(id, key) {
     return schemas[id]?.settings_schema.has_key(key) ? schemas[id] : null;
 }
 
-function openPanel(row, panel) {
-    try {
-        Gio.Subprocess.new(['gnome-control-center', ...panel.split(' ')], Gio.SubprocessFlags.STDERR_SILENCE);
-    } catch {
-        row.subtitle = 'GNOME’s settings are not installed on this PC.';
-    }
+async function openPanel(row, panel) {
+    if ((await openGnome(panel)).missing) row.subtitle = 'This page is not on this PC.';
 }
 
 // a switch that lives in a system service, not in a settings file; hidden while the service is not there
@@ -217,7 +214,9 @@ export function systemPage(page, extra = null) {
         rows.forEach(row => group.add(row));
         widget.add(group);
     }
-    const more = new Adw.PreferencesGroup({title: rows.length ? 'More' : ''});
+    addPanels(widget, PANELS[page.id]?.[0]() ?? []);
+    page.open = page.open.filter(([panel]) => !panel.startsWith('=') || GLib.find_program_in_path(panel.slice(1)));
+    const more = new Adw.PreferencesGroup({title: 'More', visible: page.open.length > 0});
     for (const [panel, title, subtitle] of page.open) {
         const row = new Adw.ActionRow({title, subtitle, activatable: true});
         row.add_suffix(new Gtk.Image({icon_name: 'go-next-symbolic', css_classes: ['dim-label']}));
@@ -230,4 +229,4 @@ export function systemPage(page, extra = null) {
 }
 
 // the words the search in the sidebar looks through
-export const wordsOf = page => [page.title, page.about, ...page.rows.flatMap(r => [r[3], r[4]]), ...page.open.flat()].join(' ').toLowerCase();
+export const wordsOf = page => [page.title, page.about, ...page.rows.flatMap(r => [r[3], r[4]]), ...page.open.flat(), PANELS[page.id]?.[1] ?? ''].join(' ').toLowerCase();

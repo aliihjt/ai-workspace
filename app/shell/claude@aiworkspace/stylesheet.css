@@ -654,3 +654,23 @@
 .aiw-month-small { font-size: 7pt; }
 .aiw-month-about { font-size: 9.5pt; padding: 4px 8px; }
 .aiw-month-switch { margin: 2px 8px 6px 8px; }
+/* the recorder's bar and card, Claude's answers to choose from */
+.aiw-recorder { padding: 8px 12px; border-radius: 26px; }
+.aiw-recorder-gap { width: 10px; }
+.aiw-recorder-word { padding: 0 8px; color: #f3f3f5; }
+.aiw-shot.aiw-light .aiw-recorder-word { color: rgba(0, 0, 0, 0.82); }
+.aiw-recorder-main { width: auto; padding: 0 12px; }
+.aiw-reply { padding: 10px 12px; margin-top: 6px; border-radius: 14px; background-color: rgba(128, 128, 128, 0.16); }
+.aiw-reply:hover, .aiw-reply:focus { background-color: rgba(128, 128, 128, 0.32); }
+/* plans in the clock menu, the desktop and the card */
+.aiw-plans { padding: 8px 10px 4px; spacing: 6px; }
+.aiw-plan { spacing: 8px; padding: 3px 0; }
+.aiw-plan-tick { width: 16px; height: 16px; border-radius: 99px; border: 2px solid rgba(128, 128, 128, 0.7); }
+.aiw-plan-tick:hover, .aiw-plan-tick:focus { background-color: rgba(128, 128, 128, 0.35); }
+.aiw-plans-entry { border-radius: 14px; padding: 6px 12px; }
+.aiw-plan-when { padding: 0 4px; }
+.aiw-month-dot { width: 4px; height: 4px; border-radius: 9px; background-color: rgba(150, 150, 150, 0.95); }
+.aiw-plans-entry { background-color: rgba(128, 128, 128, 0.16); }
+/* show me how */
+.aiw-guide-ring { border-radius: 12px; border: 3px solid rgba(120, 140, 255, 1); }
+.aiw-guide { padding: 14px; spacing: 10px; border-radius: 20px; }

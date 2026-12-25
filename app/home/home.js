@@ -24,6 +24,8 @@ import {PhonePage} from './phone.js';
 import {FilesPage, sensorsGroup} from './files.js';
 import {InternetPage} from './internet.js';
 import {ScreenTimePage} from './screentime.js';
+import {PlansPage} from './plans.js';
+import {shopGroup} from './shop.js';
 import {snippetsGroup} from './snippets.js';
 import {SafetyPage} from './safety.js';
 import {UpdatesPage} from './updates.js';
@@ -56,6 +58,7 @@ const CSS = `
 .aiw-theme { padding: 10px; border-radius: 20px; }
 .aiw-theme picture { border-radius: 12px; }
 .aiw-theme.chosen { box-shadow: inset 0 0 0 3px @accent_bg_color; }
+.aiw-notes { background: none; }
 .aiw-photo { border-radius: 10px; }
 .aiw-photo-button { padding: 4px; }
 .aiw-bar { background: alpha(@accent_bg_color, 0.55); border-radius: 7px; }
@@ -232,13 +235,14 @@ class HomeWindow {
             ['games', 'Games', 'applications-games-symbolic', 'Steam, frame rate, graphics driver',
                 () => (this._games = new GamesPage(run, this.taste, name => () => call('Action', new GLib.Variant('(s)', [name])))).widget],
             ['phone', 'Phone', 'phone-symbolic', 'iPhone: notifications, calls, what it plays', () => (this._phone = new PhonePage(run, this.taste)).widget],
+            ['plans', 'Plans', 'x-office-calendar-symbolic', 'Calendar, tasks, reminders and your week', () => (this._plans = new PlansPage()).widget],
             ['files', 'Files', 'folder-symbolic', 'Ask your documents, find a photo, what was on the screen, tidy Downloads', () => (this._files = new FilesPage(run, this.taste)).widget],
             ['internet', 'Internet use', 'network-transmit-receive-symbolic', 'Each day, your package, DNS, low data', () => (this._internet = new InternetPage(run, this.taste)).widget],
             ['health', 'This PC', 'computer-symbolic', 'Health, storage, startup apps', () => this._pcPage()],
             ['account', 'Claude account', 'avatar-default-symbolic', 'Sign-in and the Claude app', () => this._accountPage()],
             ['taste', "4lii's Taste", 'emblem-system-symbolic', 'Dock, menus, voice, privacy, look', () => this._tastePage()],
         ];
-        const desktop = ['phone', 'themes', 'taste', 'games', 'files', 'internet', 'health'];
+        const desktop = ['plans', 'phone', 'themes', 'taste', 'games', 'files', 'internet', 'health'];
         const order = [...pages.filter(([id]) => !desktop.includes(id)).map(p => ['Claude', ...p]),
             ...desktop.map(id => ['This desktop', ...pages.find(p => p[0] === id)]),
             ...SYSTEM.map(p => ['System', p.id, p.title, p.icon, p.about, null]),
@@ -325,13 +329,22 @@ class HomeWindow {
         }
         this.stack.visible_child_name = id;
         this._list.select_row(this._rows[id]);
+        GLib.idle_add(GLib.PRIORITY_LOW, () => {  // the chosen page is seen in the list too
+            const [ok, box] = this._rows[id].compute_bounds(this._list), view = this._list.get_ancestor(Gtk.ScrolledWindow)?.vadjustment;
+            if (ok && view) view.clamp_page(box.get_y() - 40, box.get_y() + box.get_height() + 40);
+            return GLib.SOURCE_REMOVE;
+        });
         this._contentPage.title = this._titles[id];
         this.window.title = `${this._titles[id]} · Settings`;
         if (id === 'taste') this.taste.open(tab);
         if (id === 'health') this._openPc(tab);
         if (id === 'updates') this._updates.open();
         ({phone: this._phone, games: this._games, cloud: this._cloud, safety: this._safety, internet: this._internet})[id]?.open();
+        if (id === 'plans') this._plans.open(tab);
         if (id === 'files') this._files.open(tab);
+        if (id === 'tools' && tab === 'shop') {
+            GLib.timeout_add(GLib.PRIORITY_DEFAULT, 250, () => this._shop.view.grab_focus() && GLib.SOURCE_REMOVE);
+        }
         if (id === 'chats') this._fillChats();
         if (id === 'memory') this._fillMemory();
     }
@@ -712,6 +725,12 @@ class HomeWindow {
             ['Copy words from the screen', 'Draw a box around a picture or a video: the words in it are copied, read on this PC', 'format-text-rich-symbolic', action('words', true)],
             ['Translate a part of the screen', 'Draw a box around it: other languages come in Persian, Persian comes in English', 'preferences-desktop-locale-symbolic', action('translate', true)],
             ['What does this error mean?', 'Draw a box around the message: what it is, and what to do', 'dialog-warning-symbolic', action('whatserror', true)],
+            ['Record the screen', 'With your voice, the PC’s sound and you in a circle; click again to stop', 'media-record-symbolic', action('record', true)],
+            ['Make pictures ready to post', 'Background, Instagram sizes, your logo, subtitles, smaller files', 'image-x-generic-symbolic', action('studio')],
+            ['Your plans', 'Calendar and tasks, with reminders', 'x-office-calendar-symbolic', action('plans')],
+            ['Your week', 'What got done, screen time, what comes next', 'document-open-recent-symbolic', action('week')],
+            ['Show me how', 'Claude points at the button to press, step by step', 'find-location-symbolic', action('guide', true)],
+            ['English practice', 'Speak with Claude and be corrected gently', 'audio-input-microphone-symbolic', action('practice', true)],
             ['Read aloud', 'The text you selected, in a voice of this PC; again to stop', 'audio-speakers-symbolic', action('readaloud')],
             ['Pick a colour', 'Click anywhere on the screen', 'color-select-symbolic', action('colour', true)],
             ['Clipboard history', 'The last things you copied; pick one to paste it', 'edit-paste-symbolic',
@@ -759,6 +778,7 @@ class HomeWindow {
         }
         page.add(modes);
         page.add(this._madeModes(action));
+        page.add(this._shop = shopGroup());
         page.add(snippetsGroup());
         page.add(this._webApps());
         return page;

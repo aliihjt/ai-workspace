@@ -164,12 +164,15 @@ PC_HELP = (
     "from them or from `recent`; `aiw phone internet on|off` (its internet over Bluetooth), `aiw do phonescreen` (its screen in a window), "
     "`aiw do phonephotos` (its new photos over the cable); it can't send messages or answer them. Not connected yet: `aiw home phone`. "
     "`aiw do words` (copy words from the screen), `colour`, `ontop`, `mini` (a small live copy of a window), `awake`, `snippets`, `saveset`, `set-NAME` (open an app set), `standby` (big clock), `photos` (find a photo by what is in it), `tidy` (sort Downloads), `twice` (duplicate files), `netuse` (internet used, the package), `lowdata` (updates and cloud wait; again = off), `dns-shecan` (or -electro, -radar, -cloudflare, -quad9, -adguard, -auto), `sensors` (who used the camera and microphone), `readaloud` (reads the selected text; again = stop), `translate` (they draw a box, it is translated), `whatserror` (the same for an error message), `askfolder` (questions about their PDFs and documents), `seen` (find what was on the screen before, when the screen memory is on), `sound-rain` (or -sea, -wind, -fire, -cafe; `sound` stops it), `focus` (25 minutes of work, then a break), `screentime`. "
+    "`aiw studio FILES` (pictures, videos, PDFs ready to post or send: background away, Instagram sizes, their logo, cutting, subtitles, smaller; a window with a preview), `aiw do record` (record the screen with voice and camera; again = stop). ~/AI/shop.md has their prices and rules for customers. "
+    "Their calendar and tasks: `aiw plan \"Dentist 2026-12-28 16:30\"` adds one (day as YYYY-MM-DD, time HH:MM; it reminds them by itself, also `every week`, `every month`), `aiw plan list 14`, `aiw plan done ID`, `aiw plan remove ID`; use it for appointments, tasks and anything on a day (aiw remind only for a short timer). `aiw home plans week` is their week. "
+    "Show me how (`aiw do guide`, or `aiw guide \"what they want\"`): a frame around the button to press, one step at a time, in the window in front; offer it when someone can't find something in an app. English practice (`aiw do practice`): a spoken conversation in English."
     "`aiw home PAGE` opens Settings: phone, games, cloud (OneDrive, Dropbox, …), safety (fingerprint, face, snapshots), health, updates, tools."
 )
 # "Claude's freedom: Smart" in 4lii's Taste: everyday things that are easy to undo, without asking
 QUICK_ACTIONS = [
     "Bash(aiw level:*)", "Bash(aiw arrange:*)", "Bash(aiw theme make:*)", "Bash(aiw theme list:*)", "Bash(aiw set theme:*)",
-    "Bash(aiw mode:*)", "Bash(aiw set autodark:*)", "Bash(aiw do:*)", "Bash(aiw home:*)", "Bash(aiw rename:*)", "Bash(aiw set fpslimit:*)",
+    "Bash(aiw mode:*)", "Bash(aiw set autodark:*)", "Bash(aiw do:*)", "Bash(aiw plan:*)", "Bash(aiw guide:*)", "Bash(aiw home:*)", "Bash(aiw rename:*)", "Bash(aiw set fpslimit:*)",
     "Bash(aiw phone answer)", "Bash(aiw phone hangup)", "Bash(aiw phone play)", "Bash(aiw phone pause)", "Bash(aiw phone next)", "Bash(aiw phone previous)",
     "Bash(xdg-open:*)", "Bash(gtk-launch:*)", "Bash(gnome-control-center:*)", "Bash(zorin-appearance:*)",
     "Bash(wpctl set-volume:*)", "Bash(wpctl set-mute:*)", "Bash(wpctl get-volume:*)",
@@ -190,6 +193,13 @@ SMART = [
 LOOK_AT_SETTINGS = ["Bash(gsettings get:*)", "Bash(gsettings list-keys:*)", "Bash(gsettings list-recursively:*)",
                     "Bash(gsettings list-schemas:*)", "Bash(gsettings range:*)", "Bash(gsettings describe:*)",
                     "Bash(aiw tweak list:*)"]
+PRACTICE = (
+    "they are practising to speak English with you, out loud; what they say is written down by a computer, so it can be misheard. You are a friendly speaking "
+    "partner: talk about everyday things or what they choose, at their level, in at most three short, simple spoken sentences, and end with one easy question. "
+    "When they made a real mistake, first say their sentence the right way in a natural way («Ah, you went to the market!»), then go on; at most one correction "
+    "a turn, never a lecture, never about spelling. If they say something in Persian, tell them how to say it in English and let them try. When they stop, "
+    "or say goodbye, name two things they did well and one to practise. No lists, no markdown, no tools"
+)
 CUSTOMIZE = (
     "they asked from “Customize your OS how you want” (Settings): change their computer (Zorin OS, GNOME) the "
     "way they describe. Make every settings change with  aiw tweak set SCHEMA KEY VALUE \"what it does, in a few "
@@ -373,6 +383,7 @@ class Claude:
         self.bridge = True     # AI Bridge, the shared memory of the person's AIs
         self.mode = "smart"
         self.conf = {}
+        self.practising = False   # this conversation is to practise speaking English
         self.customizing = False  # this conversation came from "Customize your OS how you want"
         self.started_as = None    # (tools, mode) the running Claude was started with
         self.selection = None  # text selected when Claude was called
@@ -453,7 +464,7 @@ class Claude:
         with self.lock:
             if self.alive() and not self.busy and time.time() - self.last_used > IDLE_SECONDS:
                 self.stop()
-                self.customizing = False
+                self.customizing = self.practising = False
             if self.alive() and not self.busy and self.started_as != (self._core_tools(), self._mode()):
                 self.stop()  # customizing began or ended, or the settings changed
             if not self.alive():
@@ -487,6 +498,8 @@ class Claude:
                 context.append(before)
             if self.customizing:
                 context.append(CUSTOMIZE)
+            if self.practising:
+                context.append(PRACTICE)
             self.selection = self.files = self.clip = self.area = None  # these belong to this one question
             if context:
                 text = ("(Context from AI Workspace, not from the person:\n- " + "\n- ".join(context) + ")\n\n" + text)
@@ -705,6 +718,7 @@ class Listener:
         self.conf = conf if conf is not None else {}
         self.stopping = threading.Event()
         self.discard = False
+        self.practice = False  # English practice: heard as English, and more time to think
         self.mode = "ask"  # "ask" Claude, "hold" (push to talk), "test" (the tour's microphone test), "dictate" (voice typing)
         self.thread = None
 
@@ -752,6 +766,8 @@ class Listener:
 
     def _run(self, cmd):
         quiet_end, longest, first_word = self.LIMITS[self.mode]
+        if self.practice and self.mode in ("ask", "follow"):  # someone who is looking for the next word
+            quiet_end, longest, first_word = 2.2, 30, 15
         self._out("state", state="listening")
         proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
         audio = bytearray()
@@ -814,7 +830,7 @@ class Listener:
                 w.setsampwidth(2)
                 w.setframerate(16000)
                 w.writeframes(bytes(audio))
-            text = clean_heard(transcribe(path, self.conf.get("hearing", "accurate"), self.conf.get("hearlang", "auto")))
+            text = clean_heard(transcribe(path, self.conf.get("hearing", "accurate"), "en" if self.practice and self.mode != "dictate" else self.conf.get("hearlang", "auto")))
         except (OSError, subprocess.SubprocessError) as e:
             log("transcribe failed:", e)
             text = ""
@@ -1282,7 +1298,7 @@ def main():
         if kind == "ask" and (msg.get("text") or "").strip():
             listener.cancel()
             speaker.stop()
-            threading.Thread(target=claude.ask, args=(msg["text"].strip(),), daemon=True).start()
+            threading.Thread(target=claude.ask, args=(msg["text"].strip(), bool(msg.get("spoken"))), daemon=True).start()
         elif kind == "approve":
             claude.answer(msg.get("id"), bool(msg.get("allow")))
         elif kind == "listen":
@@ -1330,7 +1346,11 @@ def main():
             claude.stop()
         elif kind == "reset":
             claude.stop()
-            claude.customizing = False
+            claude.customizing = claude.practising = listener.practice = False
+        elif kind == "practice":  # a new conversation in English, by voice
+            claude.stop()
+            claude.customizing, claude.practising = False, True
+            listener.practice = True
         elif kind == "customize":  # 4lii's Taste › "Customize your OS how you want"
             claude.customize()
         elif kind == "settings":

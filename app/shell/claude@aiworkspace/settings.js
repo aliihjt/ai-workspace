@@ -255,7 +255,7 @@ export class TasteSettings {
         const own = ['enabled', 'maclook', 'macdock', 'theme', 'rainbowapps', 'appicons', 'center', 'snap', 'switcher', 'preview', 'osd', 'lock',
             'widgets', 'floating', 'emoji', 'langpill', 'modes', 'appvolume', 'sysmon', 'restore', 'shots', 'clipboard',
             'autodark', 'splash', 'iconshape', 'corners', 'cornertl', 'cornertr', 'cornerbl', 'cornerbr', 'stage', 'captions', 'filetools', 'suggest', 'gametile', 'fpsshow', 'fpslimit',
-            'phone', 'phonenotify', 'phonecalls', 'phonemedia', 'phonesound', 'screenkeys', 'aikeys', 'readaloud', 'recall', 'aitranslate', 'aierror', 'aifolder', 'dns', 'lowdata', 'netuse', 'sensors', 'photosearch', 'tidy', 'island', 'standby', 'sounds', 'focus', 'eyebreaks', 'screentime', 'persiancal', 'screentools', 'windowtools', 'awake', 'sets', 'snippets', 'phonecode', 'phonelock', 'phonebattery', 'phonepause'];
+            'phone', 'phonenotify', 'phonecalls', 'phonemedia', 'phonesound', 'screenkeys', 'aikeys', 'readaloud', 'recorder', 'studio', 'plans', 'recall', 'aitranslate', 'aierror', 'aifolder', 'dns', 'lowdata', 'netuse', 'sensors', 'photosearch', 'tidy', 'island', 'standby', 'sounds', 'focus', 'eyebreaks', 'screentime', 'persiancal', 'screentools', 'windowtools', 'awake', 'sets', 'snippets', 'phonecode', 'phonelock', 'phonebattery', 'phonepause'];
         for (const [key, rows] of Object.entries(this._rows)) {
             for (const row of rows) {
                 if (key === 'theme' && row.model.get_n_items() !== CHOICES.theme.length)  // Claude made one, or one is gone

@@ -263,6 +263,49 @@ EOF
     chmod +x "$1"
 }
 
+# One Settings app: every way into GNOME's own (its pages in the top-right menu, a right-click on the desktop, Zorin's look
+# window) opens ours. Copies in the person's own folder only; `one_settings undo` takes them away.
+SETTINGS_PAGES='wifi=network bluetooth=network network=network wwan=network display=display color=display sound=sound notifications=notify power=power
+mouse=mouse keyboard=keyboard region=keyboard datetime=time universal-access=access privacy=privacy background=themes ubuntu=taste
+system=more users=more applications=more printers=more online-accounts=more sharing=more multitasking=more search=more about=about info-overview=about'
+one_settings() {  # [undo]
+    local pair from own off
+    for pair in $SETTINGS_PAGES; do
+        own="$APPS/gnome-${pair%%=*}-panel.desktop"
+        if [ "${1:-}" = undo ]; then
+            [ -f "$own" ] && grep -q "$LOCALBIN/aiw" "$own" && rm -f "$own"
+            continue
+        fi
+        from="/usr/share/applications/${own##*/}"
+        [ -f "$from" ] || continue
+        [ -e "$own" ] && ! grep -q "$LOCALBIN/aiw" "$own" && continue  # the person's own
+        sed -e "s|^Exec=.*|Exec=$LOCALBIN/aiw home ${pair#*=}|" -e '/^DBusActivatable/d' "$from" >"$own"
+    done
+    own="$APPS/zorin-appearance.desktop"
+    if [ "${1:-}" = undo ]; then
+        [ -f "$own" ] && grep -q '^X-4lii=' "$own" && rm -f "$own"
+    elif [ -f /usr/share/applications/zorin-appearance.desktop ] && [ ! -e "$own" ]; then
+        sed -e '/^NoDisplay=/d' -e '0,/^\[Desktop Entry\]/s//[Desktop Entry]\nNoDisplay=true\nX-4lii=hidden/' /usr/share/applications/zorin-appearance.desktop >"$own"
+    fi
+    # its results in GNOME's search lead to the other window too
+    off=$(gsettings get org.gnome.desktop.search-providers disabled 2>/dev/null) || return 0
+    if [ "${1:-}" = undo ]; then
+        [ -e "$DATA/settings-search-off" ] || return 0
+        rm -f "$DATA/settings-search-off"
+        off=${off//", 'org.gnome.Settings.desktop'"/}
+        off=${off//"'org.gnome.Settings.desktop', "/}
+        off=${off//"'org.gnome.Settings.desktop'"/}
+        [[ $off == '[]' ]] && off='@as []'
+    elif [[ $off == *org.gnome.Settings.desktop* ]]; then
+        return 0
+    else
+        : >"$DATA/settings-search-off"
+        if [[ $off == *'[]'* ]]; then off="['org.gnome.Settings.desktop']"; else off="${off%]}, 'org.gnome.Settings.desktop']"; fi
+    fi
+    gsettings set org.gnome.desktop.search-providers disabled "$off" 2>/dev/null
+    return 0
+}
+
 # Ctrl+Alt+A: a GNOME custom shortcut (Zorin's desktop is GNOME)
 set_hotkey() {
     local list k="$KEYS.custom-keybinding:$KEY_PATH"

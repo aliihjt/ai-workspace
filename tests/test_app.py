@@ -466,7 +466,7 @@ class DesktopTest(unittest.TestCase):
                                  "aibuttons", "aicenter", "aiwindows", "aipreview", "ailock",
                                  "aiwriting", "aishots", "aisystem", "aimodes", "aicontrol", "ainote", "airestore", "aifind", "ainames", "aicaptions", "aigames",
                                  "phone", "phonenotify", "phonecalls", "phonemedia", "phonesound", "phonecode", "phonelock",
-                                 "screenkeys", "aikeys", "readaloud", "aitranslate", "aierror", "aifolder", "recall", "dns", "lowdata", "netuse", "sensors", "photosearch", "tidy", "island", "standby", "sounds", "focus", "eyebreaks", "screentime", "persiancal", "screentools", "windowtools", "awake", "sets", "snippets",
+                                 "screenkeys", "recorder", "studio", "aireply", "aistudio", "plans", "aiplans", "aiguide", "aipractice", "aikeys", "readaloud", "aitranslate", "aierror", "aifolder", "recall", "dns", "lowdata", "netuse", "sensors", "photosearch", "tidy", "island", "standby", "sounds", "focus", "eyebreaks", "screentime", "persiancal", "screentools", "windowtools", "awake", "sets", "snippets",
                                  "phonebattery", "phonepause", "aiphone"})
         for name in names:
             self.assertIn(name, aiw)
@@ -495,7 +495,7 @@ class DesktopTest(unittest.TestCase):
         self.assertIn("this._emitEvent(msg)", ext)
         # only GTK, libadwaita, GLib and the extension's own shared files: nothing to install
         for module in re.findall(r"^import .* from '([^']+)';", home, re.M):
-            self.assertTrue(module.startswith(("gi://", "../shell/claude@aiworkspace/")) or module in ("./about.js", "./updates.js", "./pc.js", "./system.js", "./games.js", "./phone.js", "./snippets.js", "./files.js", "./ask.js", "./recall.js", "./internet.js", "./screentime.js", "./cloud.js", "./safety.js", "cairo", "system"),
+            self.assertTrue(module.startswith(("gi://", "../shell/claude@aiworkspace/")) or module in ("./about.js", "./updates.js", "./pc.js", "./system.js", "./games.js", "./phone.js", "./snippets.js", "./shop.js", "./plans.js", "./panels.js", "./files.js", "./ask.js", "./recall.js", "./internet.js", "./screentime.js", "./cloud.js", "./safety.js", "cairo", "system"),
                             module)
         self.assertNotIn("resource:///org/gnome/shell", read("app", "shell", "claude@aiworkspace", "customize.js"))
         setup = read("app", "setup.sh")
@@ -645,7 +645,7 @@ class DesktopTest(unittest.TestCase):
         """One app in the app menu (Settings); the other entries are hidden, those of older versions are removed."""
         setup = read("app", "setup.sh")
         entries = re.findall(r'write_desktop "\$APPS/aiworkspace-(\w+)\.desktop"((?:\\\n|[^\n])*)', setup)
-        self.assertEqual({name for name, _ in entries}, {"home", "ask", "claude", "undo", "shots", "rename"})
+        self.assertEqual({name for name, _ in entries}, {"home", "ask", "claude", "undo", "shots", "rename", "studio"})
         self.assertEqual([name for name, rest in entries if "$hidden" not in rest], ["home"])
         for old in ("taste", "health", "update"):
             self.assertIn(f'"$APPS/aiworkspace-{old}.desktop"', setup[setup.index("rm -f"):])
@@ -862,6 +862,26 @@ console.log(JSON.stringify({ashura: [day(2026, 6, 25), day(2025, 7, 6), day(2024
                 self.assertFalse({"2", "7", "9"} & set(out["off"]))
                 self.assertEqual(out["lengths"], [[1405, 10, 30], [1405, 11, 30], [1405, 12, 29], [1406, 1, 31], [1405, 1, 31]])
                 self.assertEqual((out["friday"], out["monday"]), (True, False))
+
+    def test_plans_from_words(self):
+        code = """import {read, isOn, tick} from './planlist.mjs';
+const now = new Date(2026, 11, 25, 20, 0), r = w => {
+    const p = read(w, now);
+    return [p.text, p.day, p.time, p.repeat];
+};
+const rent = {text: 'Rent', day: '2026-12-22', repeat: 'month'};
+console.log(JSON.stringify({all: ['Dentist tomorrow 16:30', 'milk', 'Gym every monday 19:00', 'ارسال سفارش شنبه', 'جلسه فردا ساعت ۱۰:۳۰'].map(r),
+    month: [new Date(2027, 0, 21, 12), new Date(2027, 0, 22, 12)].map(d => isOn(rent, d))}));"""
+        with tempfile.TemporaryDirectory() as d:
+            for name in ("planlist", "persian"):
+                with open(os.path.join(EXT, f"{name}.js"), encoding="utf-8") as f, open(os.path.join(d, f"{name}.mjs"), "w", encoding="utf-8") as g:
+                    g.write(f.read().replace("./persian.js", "./persian.mjs"))
+            with open(os.path.join(d, "t.mjs"), "w", encoding="utf-8") as f:
+                f.write(code)
+            out = json.loads(subprocess.run(["node", os.path.join(d, "t.mjs")], capture_output=True, text=True, check=True, env=dict(os.environ, TZ="Asia/Tehran")).stdout)
+        self.assertEqual(out["all"], [["Dentist", "2026-12-26", "16:30", ""], ["milk", "", "", ""], ["Gym", "2026-12-28", "19:00", "week"],
+                                      ["ارسال سفارش", "2026-12-26", "", ""], ["جلسه", "2026-12-26", "10:30", ""]])
+        self.assertEqual(out["month"], [True, False])  # the first of the Persian month: 1 Dey, then 1 Bahman
 
     def test_background_sounds(self):
         sys.path.insert(0, os.path.join(APP, "system"))

@@ -32,6 +32,7 @@ export class Popup {
         this.backdrop = new St.Widget({reactive: true, style_class: 'aiw-popup-backdrop',
             x: 0, y: 0, width: global.stage.width, height: global.stage.height});
         this.card = new St.BoxLayout({vertical: true, style_class: `aiw-popup ${styleClass}`, reactive: true});
+        this.card.request_mode = Clutter.RequestMode.HEIGHT_FOR_WIDTH;  // or wrapped lines are not counted
         this.backdrop.add_child(this.card);
         Main.layoutManager.addTopChrome(this.backdrop);
         this.backdrop.connect('button-press-event', (_a, event) => {
@@ -422,7 +423,19 @@ export class AreaPicker {
         right.set_size(Math.max(0, W - x - w), h);
     }
 
+    // only where, without a picture: done(rectangle), or done(null)
+    box(done) {
+        this._done = () => done(this._chosen ?? null);
+        this._only = true;
+        this.open();
+    }
+
     _finish(r) {
+        if (this._only) {
+            this._chosen = r;
+            this._close(null);
+            return;
+        }
         this._overlay.hide();  // take the picture without the box on it
         GLib.timeout_add(GLib.PRIORITY_DEFAULT, 120, () => {
             pictureOf(r, path => this._close(path));
