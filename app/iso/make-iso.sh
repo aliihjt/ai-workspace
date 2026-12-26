@@ -74,7 +74,7 @@ done
     unset XDG_DATA_HOME XDG_CONFIG_HOME
     # shellcheck source=app/common.sh
     . "$SRC/common.sh"
-    install_claude_code && install_sound_tools always && install_voice && install_mac_look && install_vazirmatn
+    install_claude_code && SOUND_TOOLS=always install_sound_tools && install_voice && install_mac_look && install_vazirmatn
 ) || stop 'Some files could not be downloaded. Check the internet and start this again.'
 # our Browser's Chromium, put into Zorin's own Flatpak folder. Without it Zorin's browser stays, so that there is always one.
 export FLATPAK_USER_DIR="$WORK/flatpak"

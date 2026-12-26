@@ -655,9 +655,9 @@ fetch_sherpa() {  # path-in-releases folder
 }
 
 # pactl, paplay and parecord, at the end of PATH (the system's own come first)
-install_sound_tools() {  # [always]: also when this PC has them (for the ISO)
+install_sound_tools() {  # SOUND_TOOLS=always: also when this PC has them (for the ISO)
     local to="$DATA/sound/bin"
-    if [ -x "$to/paplay" ] || { [ "${1:-}" != always ] && command -v pactl >/dev/null && command -v parecord >/dev/null; }; then ok 'Sound tools'; return 0; fi
+    if [ -x "$to/paplay" ] || { [ "${SOUND_TOOLS:-}" != always ] && command -v pactl >/dev/null && command -v parecord >/dev/null; }; then ok 'Sound tools'; return 0; fi
     if python3 "$(dirname "${BASH_SOURCE[0]}")/system/soundtools.py" "$to"; then ok 'Sound tools'; return 0; fi
     warn 'The sound tools could not be downloaded (Settings › Sound needs them). Update the system once and start this again.'
     return 1
