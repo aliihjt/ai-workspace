@@ -495,7 +495,7 @@ class DesktopTest(unittest.TestCase):
         self.assertIn("this._emitEvent(msg)", ext)
         # only GTK, libadwaita, GLib and the extension's own shared files: nothing to install
         for module in re.findall(r"^import .* from '([^']+)';", home, re.M):
-            self.assertTrue(module.startswith(("gi://", "../shell/claude@aiworkspace/")) or module in ("./about.js", "./updates.js", "./pc.js", "./system.js", "./games.js", "./phone.js", "./snippets.js", "./shop.js", "./plans.js", "./panels.js", "./files.js", "./ask.js", "./recall.js", "./internet.js", "./screentime.js", "./cloud.js", "./safety.js", "./vault.js", "cairo", "system"),
+            self.assertTrue(module.startswith(("gi://", "../shell/claude@aiworkspace/")) or module in ("./about.js", "./updates.js", "./pc.js", "./system.js", "./games.js", "./phone.js", "./snippets.js", "./shop.js", "./apps.js", "./plans.js", "./panels.js", "./files.js", "./ask.js", "./recall.js", "./internet.js", "./screentime.js", "./cloud.js", "./safety.js", "./vault.js", "cairo", "system"),
                             module)
         self.assertNotIn("resource:///org/gnome/shell", read("app", "shell", "claude@aiworkspace", "customize.js"))
         setup = read("app", "setup.sh")
@@ -608,6 +608,27 @@ class DesktopTest(unittest.TestCase):
         self.assertNotIn("path: test.iso", build)  # the ISO itself is not shared
         self.assertNotRegex(build, r"upload[^\n]*\.iso")
 
+    def test_stock_apps(self):
+        """Settings › Tools › Stock apps: only from Flathub or the app's own site, for this user, and never by itself."""
+        text = read("app", "system", "stockapps.py")
+        self.assertEqual(set(re.findall(r"https://[\w./-]+", text)), {"https://dl.flathub.org/repo/flathub.flatpakrepo", "https://www.photopea.com/"})
+        self.assertIn('"install", "--user"', text)
+        for script in ("setup.sh", "common.sh"):
+            self.assertNotIn("stockapps", read("app", script))
+        with tempfile.TemporaryDirectory() as home:
+            env = dict(os.environ, HOME=home, XDG_DATA_HOME=os.path.join(home, "data"), XDG_DATA_DIRS=os.path.join(home, "sys"))
+
+            def call(*args):
+                done = subprocess.run([sys.executable, "-I", os.path.join(ROOT, "app", "system", "stockapps.py"), *args], env=env, capture_output=True, text=True)
+                return done.returncode, json.loads(done.stdout) if done.stdout else None
+            self.assertEqual([a["id"] for a in call("list")[1] if a["here"]], [])
+            self.assertIn("error", call("open", "telegram")[1])
+            os.makedirs(os.path.join(home, "sys", "applications"))
+            open(os.path.join(home, "sys", "applications", "code.desktop"), "w").close()
+            self.assertEqual([a["id"] for a in call("list")[1] if a["here"]], ["code"])
+            self.assertEqual(call("get", "code")[1]["here"], True)  # it is there: nothing is loaded
+            self.assertNotEqual(call("get", "../x")[0], 0)
+
     def test_updates(self):
         """Settings › Updates: the published latest.txt is the version and then the news, and "off" stays off after an update."""
         news = read("app", "news.txt")
@@ -615,6 +636,11 @@ class DesktopTest(unittest.TestCase):
         for line in news.strip().splitlines():
             self.assertRegex(line, r"^(\d{4}-\d\d-\d\d|- .+)$")
         self.assertIn("cat app/version.txt app/news.txt; } > latest.txt", read(".github", "workflows", "build.yml"))
+        # a plain number in app/VERSION is a release of its own, once, and it needs its notes
+        version = read("app", "VERSION").strip()
+        self.assertRegex(version, r"^\d+(\.\d+)+( RC\d+)?$")
+        if "RC" not in version:
+            self.assertTrue(os.path.isfile(os.path.join(ROOT, "releases", f"{version}.md")))
         timer = read("app", "common.sh").split("install_timer() {")[1].split("\n}\n")[0]
         self.assertLess(timer.index('[ -e "$AUTO_OFF" ] && return 0'), timer.index("systemctl --user enable"))
 

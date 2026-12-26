@@ -433,6 +433,13 @@ json.dump(modes, open(sys.argv[1], "w"), ensure_ascii=False)' "$DATA/modes.json"
     games)
         exec python3 -I "$APP/system/games.py" "$@"
         ;;
+    apps)
+        # the stock apps Zorin does not have yet: aiw apps list | get ID | open ID
+        python3 -I "$APP/system/stockapps.py" "$@"
+        result=$?
+        [ "${1:-}" = get ] && update-desktop-database "$APPS" >/dev/null 2>&1
+        exit $result
+        ;;
     prices)
         # aiw prices: dollar, euro, gold and coin in Iran's free market, from tgju.org
         python3 "$HERE/system/prices.py" "$@"
@@ -667,6 +674,7 @@ aiw missed      "What did I miss?": Claude sums up the notifications waiting for
 aiw locked [lock|put FILE…]   the folder with its own password
 aiw webapp add ADDRESS   a website as an app (list, remove ID)      aiw send FILE   to a phone or PC on your Wi-Fi
 aiw do captions|record|studio|shop|plans|week|guide|practice|shelf|locked|guest|note|stage|snap|clipboard|dictate|emoji|keyboard|screenshot|controls|words|colour|ontop|mini|snippets|saveset|awake|standby|sound|focus|screentime|photos|tidy|twice|netuse|lowdata|sensors|readaloud|translate|whatserror|askfolder|seen|phonescreen|phonephotos|set-NAME|sound-rain|dns-shecan   start a tool of the desktop
+aiw apps        the stock apps (telegram, code, photopea): list, get ID, open ID
 aiw games       Steam and games: status, install, open, pause PID, continue
 aiw phone       your iPhone over Bluetooth: status, recent, notifications, call NUMBER, answer, hangup, play, pause
 aiw rename FILES   many names at once, with a preview
