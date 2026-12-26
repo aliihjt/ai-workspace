@@ -928,7 +928,8 @@ console.log(JSON.stringify([s, wordsAt(s, 2.5), wordsAt(s, 70), w, parseSubs('WE
                 with open(os.path.join(where, name + ".desktop"), "w", encoding="utf-8") as f:
                     f.write(f"[Desktop Entry]\nType=Application\nName={name}\nExec=true\n{more}")
             before = sorted(os.listdir(mine))
-            env = {**os.environ, "HOME": tmp, "XDG_DATA_HOME": os.path.join(tmp, "me"), "XDG_DATA_DIRS": os.path.join(tmp, "sys"), "XDG_CONFIG_HOME": os.path.join(tmp, "conf"), "GSETTINGS_BACKEND": "memory"}
+            env = {**os.environ, "HOME": tmp, "XDG_DATA_HOME": os.path.join(tmp, "me"), "XDG_DATA_DIRS": os.path.join(tmp, "sys"), "XDG_CONFIG_HOME": os.path.join(tmp, "conf"), "GSETTINGS_BACKEND": "memory",
+                   "PATH": tmp}  # also on a PC without xdg-mime and update-desktop-database
 
             def run(what):
                 return subprocess.run([sys.executable, "-I", os.path.join(ROOT, "app", "system", "ownapps.py"), what], env=env, capture_output=True, text=True, check=True).stdout

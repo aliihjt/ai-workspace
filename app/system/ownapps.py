@@ -154,7 +154,10 @@ def main():
     what = sys.argv[1] if len(sys.argv) == 2 else ""
     if what in ("on", "off"):
         {"on": on, "off": off}[what]()
-        subprocess.run(["update-desktop-database", APPS], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+        try:
+            subprocess.run(["update-desktop-database", APPS], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=60, check=False)
+        except (OSError, subprocess.TimeoutExpired):
+            pass  # only a list that makes looking up faster
     elif what == "state":
         print(json.dumps({"on": os.path.exists(KEPT), "hidden": [i for ids in OURS.values() for i in ids if MARK in read(os.path.join(APPS, f"{i}.desktop"))]}))
     else:
