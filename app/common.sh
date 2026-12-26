@@ -2,6 +2,7 @@
 # shellcheck shell=bash disable=SC2034  # the variables are used by the scripts that source it
 
 DATA="${XDG_DATA_HOME:-$HOME/.local/share}/aiworkspace"
+PATH="$PATH:$DATA/sound/bin"  # install_sound_tools
 AUTO_OFF="$DATA/auto-update-off"
 APP="$DATA/app"
 BIN="$DATA/bin"
@@ -80,7 +81,7 @@ latest_tag() {  # owner/repo
 install_app_from() {  # folder that holds the new app/
     rm -rf "$APP.new" "$APP.old"
     cp -a "$1" "$APP.new" || return 1
-    chmod +x "$APP.new/aiw" "$APP.new/setup.sh"
+    chmod +x "$APP.new/aiw" "$APP.new/setup.sh" "$APP.new/browser/chromium.sh"
     if [ -d "$APP" ]; then mv "$APP" "$APP.old"; fi
     mv "$APP.new" "$APP"
     rm -rf "$APP.old"
@@ -161,9 +162,12 @@ init_ai_folder() {
 # A browser that can open Claude as its own app window (Chromium family), if there is one
 app_browser() {
     local b
-    for b in chromium chromium-browser brave-browser microsoft-edge vivaldi google-chrome; do
+    for b in chromium chromium-browser brave-browser brave-origin-stable microsoft-edge vivaldi google-chrome; do
         if command -v "$b" >/dev/null; then printf '%s\n' "$b"; return 0; fi
     done
+    # our own Browser's Chromium
+    b=io.github.ungoogled_software.ungoogled_chromium
+    if [ -d "$HOME/.local/share/flatpak/app/$b" ] || [ -d "/var/lib/flatpak/app/$b" ]; then printf '%s\n' "$APP/browser/chromium.sh"; return 0; fi
     return 1
 }
 
@@ -648,6 +652,15 @@ fetch_sherpa() {  # path-in-releases folder
     local rc=$?
     rm -f "$tmp"
     return $rc
+}
+
+# pactl, paplay and parecord, at the end of PATH (the system's own come first)
+install_sound_tools() {  # SOUND_TOOLS=always: also when this PC has them (for the ISO)
+    local to="$DATA/sound/bin"
+    if [ -x "$to/paplay" ] || { [ "${SOUND_TOOLS:-}" != always ] && command -v pactl >/dev/null && command -v parecord >/dev/null; }; then ok 'Sound tools'; return 0; fi
+    if python3 "$(dirname "${BASH_SOURCE[0]}")/system/soundtools.py" "$to"; then ok 'Sound tools'; return 0; fi
+    warn 'The sound tools could not be downloaded (Settings › Sound needs them). Update the system once and start this again.'
+    return 1
 }
 
 # Voice, all on this PC (no Google, works offline), from sherpa-onnx's GitHub releases:

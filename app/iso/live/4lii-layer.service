@@ -1,0 +1,11 @@
+# Only in the live system of our ISO: the installer copies what is in /rofs, so our layer goes on top of Zorin's there
+[Unit]
+Description=4lii OS: the system to install
+ConditionPathExists=/cdrom/casper/zz-4lii.squashfs
+After=local-fs.target
+Before=ubiquity.service display-manager.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/lib/4lii-os/layer.sh

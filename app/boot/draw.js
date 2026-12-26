@@ -1,5 +1,6 @@
 // The pictures of the boot screen in the theme's colour, for Plymouth's own "two-step" look (boot.sh installs them).
 // gjs -m draw.js FOLDER #colour   → sign, spinner, the password field for encrypted disks, and 4lii.plymouth
+// gjs -m draw.js FOLDER #colour menu   → only the sign as 4lii.png, small, for the start menu of the ISO (make-iso.sh)
 
 import Cairo from 'cairo';
 import System from 'system';
@@ -10,7 +11,7 @@ import GLib from 'gi://GLib';
 
 import {logo, mix} from '../shell/claude@aiworkspace/colours.js';
 
-const [OUT, COLOUR] = System.programArgs;
+const [OUT, COLOUR, ONLY] = System.programArgs;
 const APP = GLib.path_get_dirname(GLib.path_get_dirname(GLib.filename_from_uri(import.meta.url)[0]));
 const asset = name => GLib.build_filenamev([APP, 'assets', name]);
 const FRAMES = 30;
@@ -43,6 +44,11 @@ function box(cr, x, y, w, h, r) {
 GLib.mkdir_with_parents(OUT, 0o755);
 const sign = GLib.build_filenamev([OUT, 'sign.svg']);
 GLib.file_set_contents(sign, logo(new TextDecoder().decode(GLib.file_get_contents(asset('4lii.svg'))[1]), COLOUR, 'rounded'));
+if (ONLY === 'menu') {
+    picture('4lii', 32, 32, cr => place(cr, sign, 16, 0, 32));
+    GLib.unlink(sign);
+    System.exit(0);
+}
 picture('watermark', 200, 202, cr => {
     place(cr, sign, 100, 0, 128);
     place(cr, asset('4lii-name.svg'), 100, 148);

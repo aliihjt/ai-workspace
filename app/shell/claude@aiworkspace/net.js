@@ -233,7 +233,7 @@ export class NetUse {
 
 // ------------------------------------------------------------------ the camera and the microphone
 const LOG = 400, DAYS = 30;
-const QUIET = /^(parecord|parec|arecord|pw-record|pw-cat)$/i;  // our own listening and captions (and other tools of the system's sound)
+const QUIET = /^(parecord|parec|arecord|pw-record|pw-cat|PipeWire ALSA \[(aplay|arecord)\])$/i;  // our own listening and captions (and other tools of the system's sound)
 const MIXERS = ['org.gnome.VolumeControl', 'org.PulseAudio.pavucontrol'];
 const pretty = name => {
     const app = Gio.AppInfo.get_all().find(a => {

@@ -38,13 +38,14 @@ else
     warn 'Could not add Claude to the desktop (no GNOME Shell settings found).'
 fi
 if b=$(app_browser); then
-    ok "Claude chat window ($b)"
+    ok "Claude chat window ($(basename "$b" .sh))"
 elif command -v firefox >/dev/null; then
     firefox_profile >/dev/null
     ok 'Claude chat window (Firefox)'
 fi
 
 step '4/8  Voice: Claude hears you, talks back, and answers to "Hey Claude"'
+install_sound_tools || problems+=('sound tools')
 install_voice || problems+=('voice')
 
 step '5/8  App menu and the Ctrl+Alt+A shortcut'

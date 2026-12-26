@@ -30,7 +30,7 @@ OURS = {  # ours: Zorin's
     "player": ["org.gnome.Rhythmbox3", "rhythmbox", "org.gnome.Totem"],
     "mail": ["org.gnome.Evolution", "org.gnome.Contacts"],
     "settings": ["org.gnome.Calendar", "org.gnome.Weather", "org.gnome.Characters", "org.gnome.baobab", "org.gnome.SystemMonitor", "gnome-system-monitor", "webapp-manager"],
-    "browser": ["brave-browser", "com.brave.Browser", "firefox", "firefox_firefox", "org.mozilla.firefox"],
+    "browser": ["brave-origin", "com.brave.Origin", "brave-browser", "com.brave.Browser", "firefox", "firefox_firefox", "org.mozilla.firefox"],
 }
 ENTRY = {"browser": CHROMIUM, "settings": "aiworkspace-home"}
 
@@ -108,7 +108,7 @@ def load():
 
 
 def on():
-    kept, swap = load(), {}
+    kept, swap, gone = load(), {}, {}
     for name, theirs in OURS.items():
         if not ours(name):
             continue
@@ -116,6 +116,8 @@ def on():
         for id_ in theirs:
             if hide(id_) and name != "settings":
                 swap[f"{id_}.desktop"] = entry
+            elif name != "settings" and not os.path.lexists(os.path.join(APPS, f"{id_}.desktop")) and not any(os.path.exists(os.path.join(d, f"{id_}.desktop")) for d in folders()):
+                gone[f"{id_}.desktop"] = entry  # not installed (our ISO leaves them out), but the dock of a new person still names it
         for kind in kinds(name):
             if kind in kept["opened"]:
                 continue  # done once: what the person chooses later stays
@@ -123,7 +125,7 @@ def on():
             kept["opened"][kind] = before
             if before != entry:
                 mime("default", entry, kind)
-    favourites(swap)
+    favourites({**gone, **swap})
     kept["dock"].update({new: old for old, new in swap.items()})
     os.makedirs(DATA, exist_ok=True)
     with open(KEPT, "w", encoding="utf-8") as f:

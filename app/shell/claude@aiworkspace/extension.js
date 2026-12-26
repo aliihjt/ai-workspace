@@ -1188,6 +1188,9 @@ export default class ClaudeExtension extends Extension {
     // shortcuts, nothing on D-Bus), and starts again after unlocking.
     enable() {
         putBack();  // guest mode was on when the session ended
+        const tools = GLib.build_filenamev([DATA, 'sound', 'bin']);  // install_sound_tools in common.sh: also for what we start
+        const paths = GLib.getenv('PATH') ?? '';
+        if (!paths.split(':').includes(tools)) GLib.setenv('PATH', `${paths}:${tools}`, true);
         this._modeId = Main.sessionMode.connect('updated', () => this._syncMode());
         this._syncMode();
     }

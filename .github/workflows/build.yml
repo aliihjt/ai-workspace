@@ -37,7 +37,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: ShellCheck
-        run: shellcheck -x Setup.sh app/setup.sh app/aiw app/common.sh app/boot/boot.sh app/face/face.sh app/iso/make-iso.sh app/iso/first-login.sh tools/desktop-test.sh
+        run: shellcheck -x Setup.sh app/setup.sh app/aiw app/common.sh app/boot/boot.sh app/face/face.sh app/iso/make-iso.sh app/iso/first-login.sh app/iso/live/layer.sh app/iso/live/60-4lii app/browser/chromium.sh tools/desktop-test.sh
       - name: The JavaScript of the desktop and its apps parses
         run: |
           for f in app/shell/claude@aiworkspace/*.js app/home/*.js app/files/*.js app/theme/*.js app/preview/*.js app/shots/*.js app/boot/*.js; do
@@ -214,8 +214,8 @@ jobs:
         run: |
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup
           sudo apt-get update -q
-          sudo apt-get install -y -q xorriso squashfs-tools cpio gjs gir1.2-gtk-4.0 libglib2.0-bin fontconfig \
-            qemu-system-x86 qemu-utils ovmf cloud-image-utils imagemagick
+          sudo apt-get install -y -q xorriso squashfs-tools cpio gjs gir1.2-gtk-4.0 libglib2.0-bin fontconfig flatpak \
+            qemu-system-x86 qemu-utils ovmf imagemagick
           sudo chmod 666 /dev/kvm
           df -h /
       - name: Make the ISO
@@ -227,7 +227,7 @@ jobs:
         run: python3 tools/iso-test.py $HOME/test.iso iso-shots
       - name: Pictures only, the ISO itself is not shared
         if: always()
-        run: cd iso-shots && mogrify -format jpg -quality 80 *.ppm && rm -f *.ppm *.mon *.fd *.qcow2 seed.img user-data && ls
+        run: cd iso-shots && mogrify -format jpg -quality 80 *.ppm && rm -rf *.ppm *.mon* *.fd *.qcow2 vmlinuz initrd extra && ls
       - uses: actions/upload-artifact@v4
         if: always()
         with:

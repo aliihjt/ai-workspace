@@ -19,7 +19,8 @@ APPS = os.path.join(DATA, "applications")
 ICONS = os.path.join(DATA, "icons", "hicolor", "256x256", "apps")
 AIW = os.path.expanduser("~/.local/bin/aiw")
 AGENT = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0"}
-CHROMES = ("chromium", "chromium-browser", "brave-browser", "microsoft-edge", "vivaldi", "google-chrome")
+CHROMES = ("chromium", "chromium-browser", "brave-browser", "brave-origin-stable", "microsoft-edge", "vivaldi", "google-chrome")
+OURS = "io.github.ungoogled_software.ungoogled_chromium"  # our own Browser's Chromium
 
 
 class Head(html.parser.HTMLParser):
@@ -138,9 +139,9 @@ def add(text, name=""):
     icons = [urllib.parse.urljoin(base, href) for _, href in sorted(head.icons, key=lambda i: -min(i[0], 512))]
     icons += [urllib.parse.urljoin(base, p) for p in ("/apple-touch-icon.png", "/favicon.ico")]
     found = save_icon(icons, os.path.join(ICONS, icon + ".png"))
-    chrome = next((b for b in CHROMES if shutil.which(b)), None)
+    chrome = next((b for b in CHROMES if shutil.which(b)), None) or next((OURS for d in (os.path.join(DATA, "flatpak"), "/var/lib/flatpak") if os.path.isdir(os.path.join(d, "app", OURS))), None)
     u = urllib.parse.urlsplit(url)
-    window = f"{'brave' if chrome == 'brave-browser' else 'msedge' if chrome == 'microsoft-edge' else 'chrome'}-{u.hostname}_{u.path.replace('/', '_')}-Default" if chrome else icon
+    window = f"{'brave' if chrome.startswith('brave') else 'msedge' if chrome == 'microsoft-edge' else 'chrome'}-{u.hostname}_{u.path.replace('/', '_')}-Default" if chrome else icon
     escaped = name.replace("\\", "\\\\")
     os.makedirs(APPS, exist_ok=True)
     with open(entry(ident), "w", encoding="utf-8") as f:
