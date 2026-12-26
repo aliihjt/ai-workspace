@@ -283,6 +283,9 @@
 - Browser: app/browser (`aiw browse`): browser.py gets ungoogled Chromium (Flathub --user) and uBlock Origin Lite (pinned + sha256), starts it with --load-extension=extension/ (copied to $DATA/browser/app
   with the theme's colour; its "key" fixes the ID) and writes colour and search engine into the profile only while it is closed. The panel's question goes out of the sandbox by host.py (native messaging) › the socket
   aiworkspace-browser/claude.sock › quick.py page (`aibrowser`, no tools): never let anything else through it. The desktop entry has Chromium's own file name, so there is one icon.
+- Mail: app/mail (`aiw mail`): mail.js (GTK) › mail.py, one process per account, JSON lines (imaplib, smtplib; TLS always checked) + keyring.js (org.freedesktop.secrets; the password only through the pipe) +
+  letters.js (no screen, Node-tested). HTML messages: WebKitGTK when it is there, closed by CSP, no scripts, nothing fetched. `aimail` = quick.py mail; Claude never sends. Try it with Dovecot and SSL_CERT_FILE, not
+  with switches in the code. In a gjs app never use top-level `await`: app.run() would then block every promise.
 - Player: app/player (`aiw play`): library.py (tags read without other programs), player.js (Gtk.MediaFile, MPRIS as aiworkspace_player), subs.js (Node-tested), codecs.py (gstreamer1.0-libav by unpack.py
   after a click), spotify.js (only controls Spotify's own app over MPRIS). `aiplayer` = quick.py songs. MovieJavan (owner's wish) was left out: a free archive of films without a licence that could be found.
 - Fast mode for now (the owner's choice, 2026-12-24, while many options are added): each change the owner asks for is

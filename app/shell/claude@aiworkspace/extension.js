@@ -2148,6 +2148,7 @@ export default class ClaudeExtension extends Extension {
             snippets: () => this._part_snippets?.toggle(),
             saveset: () => this._part_sets?.save(),
             browser: () => this.runAiw(['browse']),
+            mail: () => this.runAiw(['mail']),
             player: () => this.runAiw(['play']),
             studio: () => this.runAiw(['studio']),
             plans: () => this.openHome('plans'),

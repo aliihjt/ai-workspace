@@ -468,7 +468,7 @@ class DesktopTest(unittest.TestCase):
                                  "aibuttons", "aicenter", "aiwindows", "aipreview", "ailock",
                                  "aiwriting", "aishots", "aisystem", "aimodes", "aicontrol", "ainote", "airestore", "aifind", "ainames", "aicaptions", "aigames",
                                  "phone", "phonenotify", "phonecalls", "phonemedia", "phonesound", "phonecode", "phonelock",
-                                 "screenkeys", "recorder", "studio", "aireply", "aistudio", "plans", "aiplans", "aiguide", "aipractice", "shelf", "gestures", "softwindows", "scrolllevels", "findpointer", "livewall", "wplans", "wcountdown", "wprices", "wmusic", "wphoto", "locked", "guest", "asklock", "aiplayer", "aibrowser", "aikeys", "readaloud", "aitranslate", "aierror", "aifolder", "recall", "dns", "lowdata", "netuse", "sensors", "photosearch", "tidy", "island", "standby", "sounds", "focus", "eyebreaks", "screentime", "persiancal", "screentools", "windowtools", "awake", "sets", "snippets",
+                                 "screenkeys", "recorder", "studio", "aireply", "aistudio", "plans", "aiplans", "aiguide", "aipractice", "shelf", "gestures", "softwindows", "scrolllevels", "findpointer", "livewall", "wplans", "wcountdown", "wprices", "wmusic", "wphoto", "locked", "guest", "asklock", "aiplayer", "aibrowser", "aimail", "aikeys", "readaloud", "aitranslate", "aierror", "aifolder", "recall", "dns", "lowdata", "netuse", "sensors", "photosearch", "tidy", "island", "standby", "sounds", "focus", "eyebreaks", "screentime", "persiancal", "screentools", "windowtools", "awake", "sets", "snippets",
                                  "phonebattery", "phonepause", "aiphone"})
         for name in names:
             self.assertIn(name, aiw)
@@ -709,6 +709,104 @@ class DesktopTest(unittest.TestCase):
         for name in ("start.js", "panel.js"):  # words of a page are never put in as HTML
             self.assertNotRegex(read("app", "browser", "extension", name), r"innerHTML|insertAdjacentHTML|eval\(")
 
+    def test_mail(self):
+        """Mail: folders, messages (never their scripts), answers without tricks in the addresses, nothing deleted by mistake"""
+        spec = importlib.util.spec_from_file_location("aiw_mail", os.path.join(ROOT, "app", "mail", "mail.py"))
+        m = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(m)
+        self.assertEqual((m.utf7("&BqkGJwYxBkcGJw-"), m.utf7("A &- B")), ("کارها", "A & B"))
+        self.assertEqual((m.clean_name("../../etc/pass\u202ewd"), m.clean_name("C:\\x\\a b.pdf"), m.clean_name("..")), ("pass_wd", "a b.pdf", "file"))
+        words, remote = m.from_html('<head><title>T</title></head><style>x</style><div style="display:none">secret</div><p>Hi&nbsp;<b>you</b></p><script>bad()</script><ul><li>one<li>two</ul><img src="//t.example/p.gif">')
+        self.assertEqual((words, remote), ("Hi you\n\n- one\n- two", True))
+        self.assertEqual(m.from_html("<div style='display:none'><br>x<img src=a></div>seen")[0], "seen")
+        letter = m.EmailMessage()
+        letter["From"], letter["To"], letter["Subject"] = "Sara <s@x.org>", "me@x.org, Ali <ali@x.org>", "سلام"
+        letter.set_content("متن")
+        letter.add_alternative('<p>متن</p><img src="cid:a1">', subtype="html")
+        letter.get_payload()[1].add_related(b"PNG", maintype="image", subtype="png", cid="<a1>")
+        letter.add_attachment(b"%PDF", maintype="application", subtype="pdf", filename="a/b.pdf")
+        got = m.parse(letter.as_bytes())
+        self.assertEqual((got["subject"], got["from"], [p["address"] for p in got["to"]], got["text"]), ("سلام", {"name": "Sara", "address": "s@x.org"}, ["me@x.org", "ali@x.org"], "متن"))
+        self.assertIn("data:image/png;base64,UE5H", got["html"])
+        self.assertEqual([(f["name"], f["size"]) for f in got["files"]], [("b.pdf", 4)])
+        self.assertEqual(m.parse(b"Content-Type: text/plain; charset=nonsense\r\nDate: never\r\n\r\n" + "سلام".encode("cp1256"))["text"], "سلام")
+        for broken in (b"", b"\xff\xfe\x00", b"From: \r\nContent-Type: multipart/mixed; boundary=\r\n\r\n--", b"Subject: =?utf-8?b?!!!?=\r\n\r\nx"):
+            self.assertIsInstance(m.parse(broken)["text"], str)
+        self.assertRaises(m.Say, m.guesses, "x@outlook.com")
+        self.assertEqual(m.guesses("x@Gmail.com")[0][0], "imap.gmail.com")
+        with mock.patch.object(m, "autoconfig", lambda d: None):
+            self.assertEqual(m.guesses("x@shop.ir")[0], ("imap.shop.ir", "smtp.shop.ir", 465))
+
+        a = m.Account()
+        a.address, a.servers = "me@x.org", ("imap.x.org", "smtp.x.org", 465)
+        out = a.letter({"to": "Sara <s@x.org>", "subject": "Hi\r\nBcc: spy@x.org", "text": "سلام\nخط", "message_id": "<1@x>"})
+        self.assertEqual((out["Subject"], out["Bcc"], out["In-Reply-To"], out["Message-ID"].rpartition("@")[2]), ("Hi Bcc: spy@x.org", None, "<1@x>", "x.org>"))
+        self.assertIn('dir="auto"', out.get_body(("html",)).get_content())
+        sent = []
+
+        class Smtp:
+            def send_message(self, msg, sender, everyone):
+                sent.append((sender, everyone, "Bcc" in msg))
+                return {}
+
+            def quit(self):
+                pass
+        a.smtp, a.role = Smtp, lambda role: {"trash": "Trash", "junk": "Junk", "drafts": "Drafts"}.get(role)
+        a.send({"to": "s@x.org", "bcc": "Ali <ali@x.org>", "subject": "x", "text": "y"})
+        self.assertEqual(sent, [("me@x.org", ["s@x.org", "ali@x.org"], False)])
+        for wrong in ("", "nobody", "a@b"):
+            self.assertRaises(m.Say, a.send, {"to": wrong, "text": ""})
+        self.assertEqual(len(sent), 1)
+
+        calls = []
+
+        class Imap:
+            capabilities = ("IMAP4REV1", "UIDPLUS")
+
+            def uid(self, *what):
+                calls.append(what)
+                return "OK", [b""]
+        a.select = lambda folder: Imap()
+        self.assertRaises(m.Say, a.move, {"folder": "INBOX", "uid": 7, "gone": True})
+        self.assertRaises(m.Say, a.move, {"folder": "INBOX", "uid": 7, "to": "nowhere"})
+        self.assertEqual(calls, [])
+        a.move({"folder": "INBOX", "uid": 7, "to": "trash"})
+        self.assertEqual(calls, [("COPY", "7", '"Trash"'), ("STORE", "7", "+FLAGS.SILENT", "(\\Deleted)"), ("EXPUNGE", "7")])
+        self.assertRaises(ValueError, a.move, {"folder": "INBOX", "uid": "7 1:*", "to": "trash"})
+
+        tried = []
+
+        def refuse(servers):
+            tried.append(servers)
+            raise m.imaplib.IMAP4.error("no")
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(m, "DATA", tmp), mock.patch.object(m, "autoconfig", lambda d: None):
+            b = m.Account()
+            b.connect = refuse
+            self.assertRaises(m.imaplib.IMAP4.error, b.hello, {"address": "me@shop.ir", "password": "x"})
+            self.assertEqual(len(tried), 1)  # a wrong password is not tried at other servers
+        self.assertNotIn("CERT_NONE", read("app", "mail", "mail.py"))
+        window = read("app", "mail", "mail.js")
+        self.assertIn("enable_javascript: false", window)
+        self.assertNotRegex(window, r"(?m)^\s*[^/\n]*await import")
+        if shutil.which("node"):
+            with tempfile.TemporaryDirectory() as tmp:
+                shutil.copy(os.path.join(ROOT, "app", "mail", "letters.js"), os.path.join(tmp, "l.mjs"))
+                with open(os.path.join(tmp, "t.mjs"), "w", encoding="utf-8") as f:
+                    f.write("""import assert from 'node:assert'; import * as l from './l.mjs';
+const now = new Date(2026, 11, 26, 9, 0), at = (...d) => new Date(...d) / 1000;
+assert.deepEqual([at(2026, 11, 26, 8, 5), at(2026, 11, 25, 23, 0), at(2026, 11, 22, 1), at(2026, 2, 3), at(2024, 2, 3), 0].map(t => l.shortTime(t, now)), ['08:05', 'Yesterday', 'Tuesday', '3 Mar', '3 Mar 2024', '']);
+const m = {from: {name: 'Sara "S"', address: 's@x.org'}, reply: [], to: [{name: '', address: 'ME@x.org'}, {name: 'Ali', address: 'ali@x.org'}], cc: [{name: '', address: 'ali@x.org'}], subject: 'Hi', text: 'a\\n\\nb', date: 0, message_id: '<1>', references: ''};
+let r = l.answer(m, 'me@x.org', true);
+assert.deepEqual([r.to, r.cc, r.subject, r.message_id], ['"Sara S" <s@x.org>', 'Ali <ali@x.org>', 'Re: Hi', '<1>']); assert(r.text.endsWith('> a\\n>\\n> b'));
+assert.equal(l.answer(m, 'me@x.org').cc, ''); assert.equal(l.answer({...m, subject: 'RE: x'}, 'me@x.org').subject, 'RE: x');
+assert.equal(l.answer({...m, from: {name: '', address: 'me@x.org'}}, 'me@x.org').to, 'ME@x.org, Ali <ali@x.org>');
+r = l.mailto('mailto:a@b.co?subject=Hi%20you%0AX&body=1%0D%0A2&attach=/etc/passwd&cc=c@d.co&bad=%zz'); assert.deepEqual(r, {to: 'a@b.co', cc: 'c@d.co', bcc: '', subject: 'Hi you X', text: '1\\n2'});
+r = l.linked('<b> https://x.org/a?b=1&c="2". end'); assert(r.startsWith('&lt;b&gt; <a href="https://x.org/a?b=1&amp;c="')); assert(!/<b>/.test(r));
+assert(!l.closed('<p>', false).includes('https:')); assert(l.closed('<p>', true).includes("default-src 'none'"));
+assert.equal(l.appPassword('x@gmail.com')[1], 'https://myaccount.google.com/apppasswords'); assert.equal(l.appPassword('x@shop.ir'), null);""")
+                done = subprocess.run(["node", os.path.join(tmp, "t.mjs")], capture_output=True, text=True, check=False)
+                self.assertEqual(done.returncode, 0, done.stderr)
+
     def test_player(self):
         """Player: names, lengths and covers from the files' own tags; subtitles and song words; the lists of Claude"""
         def frame(name, body):
@@ -815,8 +913,8 @@ console.log(JSON.stringify([s, wordsAt(s, 2.5), wordsAt(s, 70), w, parseSubs('WE
         """One app in the app menu (Settings); the other entries are hidden, those of older versions are removed."""
         setup = read("app", "setup.sh")
         entries = re.findall(r'write_desktop "\$APPS/aiworkspace-(\w+)\.desktop"((?:\\\n|[^\n])*)', setup)
-        self.assertEqual({name for name, _ in entries}, {"home", "ask", "claude", "undo", "shots", "rename", "studio", "player"})
-        self.assertEqual([name for name, rest in entries if "$hidden" not in rest], ["home", "player"])  # and our own apps (the owner's wish for 1.0)
+        self.assertEqual({name for name, _ in entries}, {"home", "ask", "claude", "undo", "shots", "rename", "studio", "player", "mail"})
+        self.assertEqual([name for name, rest in entries if "$hidden" not in rest], ["home", "player", "mail"])  # and our own apps (the owner's wish for 1.0)
         for old in ("taste", "health", "update"):
             self.assertIn(f'"$APPS/aiworkspace-{old}.desktop"', setup[setup.index("rm -f"):])
         # GNOME leaves a tile's menu behind when only the tile is destroyed: every off/on would leave one more

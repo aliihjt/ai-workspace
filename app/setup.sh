@@ -91,6 +91,11 @@ CATEGORIES='AudioVideo;Audio;Video;Player;' write_desktop "$APPS/aiworkspace-pla
 StartupWMClass=org.aiworkspace.Player
 StartupNotify=true
 MimeType=audio/mpeg;audio/mp4;audio/x-m4a;audio/aac;audio/flac;audio/ogg;audio/x-vorbis+ogg;audio/x-opus+ogg;audio/opus;audio/x-wav;audio/vnd.wave;video/mp4;video/x-matroska;video/webm;video/quicktime;video/x-msvideo;video/mpeg;video/ogg;video/3gpp;"
+CATEGORIES='Network;Email;' write_desktop "$APPS/aiworkspace-mail.desktop" 'Mail' 'Your email' "$LOCALBIN/aiw mail %u" \
+    org.aiworkspace.Mail false "Keywords=email;mail;inbox;message;letter;gmail;
+StartupWMClass=org.aiworkspace.Mail
+StartupNotify=true
+MimeType=x-scheme-handler/mailto;"
 # the name of Chromium's own entry: links and the dock find it there, and there is only one icon
 CATEGORIES='Network;WebBrowser;' write_desktop "$APPS/io.github.ungoogled_software.ungoogled_chromium.desktop" 'Browser' 'Websites, with Claude beside the page' \
     "$LOCALBIN/aiw browse %U" org.aiworkspace.Browser false "Keywords=web;internet;website;chromium;chrome;browser;
