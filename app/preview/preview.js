@@ -106,8 +106,8 @@ class Preview {
         this._view = new Adw.ToolbarView();
         this._view.add_top_bar(header);
         this._view.add_bottom_bar(this._buildClaude());
-        this._window = new Adw.Window({application: this.app, content: this._view, css_classes: ['background', 'aiw-preview'],
-            title: 'Preview', default_width: 720, default_height: 520});
+        this._window = new Adw.Window({application: this.app, content: this._view, title: 'Preview', default_width: 720, default_height: 520});
+        this._window.add_css_class('aiw-preview');
         const keys = new Gtk.EventControllerKey({propagation_phase: Gtk.PropagationPhase.CAPTURE});
         keys.connect('key-pressed', (_c, key) => {
             if (this._entry.get_delegate()?.has_focus) {  // typing a question: the keys are for the text

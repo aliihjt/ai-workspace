@@ -11,7 +11,7 @@ It installs on top of Zorin OS 18, for your user only, and you can undo it.
 
 [Install](#-install) · [What you get](#-what-you-get) · [Privacy](#-privacy) · [Everyday use](#-everyday-use) · [Settings](#-settings) · [Problems](#-problems)
 
-<a href="https://aliihjt.github.io/ai-workspace/"><img src="docs/img/ocean.webp" width="800" alt="The desktop of 4lii OS in the Ocean theme: Settings, Files and Calculator, the dock, and widgets for the time, weather, a note and a timer"></a>
+<a href="https://aliihjt.github.io/ai-workspace/"><img src="docs/img/ocean.webp" width="800" alt="The desktop of 4lii OS in the Ocean theme: Settings, the music player, the dock, and widgets for the time, weather, plans and music"></a>
 
 *The Ocean theme. On the website you can click through all seven.*
 

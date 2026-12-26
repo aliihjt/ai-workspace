@@ -2,6 +2,7 @@
 - Mail: our own email app for Gmail, iCloud, Yahoo and your own address. Pictures that tell the sender you read it stay off, and Claude can sum up a message or write the answer; only you send
 - Browser: our own browser, built on Chromium without Google’s parts, in your theme’s colour, with ads blocked and Claude beside the page: sum it up, read it in Persian, or ask. The first click gets it (about 450 MB)
 - Player: a new app for your music and videos, with subtitles, song words, a Spotify page and lists of songs by Claude
+- Windows of Settings have round corners again, and Preview too; Player fits in small windows
 - Stock apps: Telegram, VS Code, Spotify and Photopea (edits photos and PSD files like Photoshop), one click each at the top of Settings › Tools
 2026-12-25
 - A new lock screen: the clock higher and bigger, the password page in the same look and your theme’s colour, and Ask Claude at the bottom for short questions. The log-in screen after a restart can have your theme’s picture too: Settings › About 4lii OS › Boot logo and log-in screen (if it is on already, turn it off and on)

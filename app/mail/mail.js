@@ -144,7 +144,7 @@ const saveAccounts = list => {
 class Mail {
     constructor() {
         this.accounts = loadAccounts();
-        this.window = new Adw.ApplicationWindow({application: app, title: 'Mail', default_width: 1180, default_height: 760, width_request: 360, height_request: 400});
+        this.window = new Adw.ApplicationWindow({application: app, title: 'Mail', default_width: 1180, default_height: 760, width_request: 450, height_request: 400});
         this.toasts = new Adw.ToastOverlay();
         this.stack = new Gtk.Stack({transition_type: Gtk.StackTransitionType.NONE});
         this.stack.add_named(this._welcome(), 'welcome');
@@ -155,6 +155,7 @@ class Mail {
         narrow.add_setter(this.outer, 'collapsed', true);
         tiny.add_setter(this.outer, 'collapsed', true);
         tiny.add_setter(this.inner, 'collapsed', true);
+        this.outer.show_content = true;  // a small window starts with the inbox
         this.window.add_breakpoint(narrow);
         this.window.add_breakpoint(tiny);
         this._going = new Map();  // messages on their way to another folder, while "Undo" is there

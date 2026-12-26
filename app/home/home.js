@@ -223,7 +223,8 @@ class HomeWindow {
         this.conf = readSettings();
         this.typing = false;
         this.window = new Adw.ApplicationWindow({application: app, title: 'Settings', default_width: 1060,
-            default_height: 720, css_classes: ['background', 'aiw-home']});
+            default_height: 720});
+        this.window.add_css_class('aiw-home');  // css_classes: would take away GTK's own ones, and with them the round corners
         const split = new Adw.NavigationSplitView({min_sidebar_width: 220, max_sidebar_width: 260});
         this.stack = new Gtk.Stack({transition_type: Gtk.StackTransitionType.CROSSFADE});
 

@@ -31,9 +31,9 @@ const PAGES = [['songs', 'Songs', 'audio-x-generic-symbolic'], ['albums', 'Album
 const CSS = `
 .player-bar { padding: 8px 14px; border-top: 1px solid alpha(currentColor, 0.08); }
 .player-cover { border-radius: 10px; }
-.player-cover-none { border-radius: 10px; background: alpha(@accent_bg_color, 0.22); color: @accent_color; }
+.player-cover-none { border-radius: 10px; background: alpha(@accent_bg_color, 0.22); color: mix(@accent_bg_color, @window_fg_color, 0.4); }
 .player-big { border-radius: 22px; }
-.player-now { color: @accent_color; font-weight: bold; }
+.player-now { color: mix(@accent_bg_color, @window_fg_color, 0.4); font-weight: bold; }
 .player-play { min-width: 44px; min-height: 44px; border-radius: 999px; padding: 0; }
 .player-film { background: black; }
 .player-over { background: alpha(black, 0.62); color: white; border-radius: 18px; padding: 8px 14px; margin: 14px; }
@@ -134,7 +134,7 @@ class Player {
 
     // ---------------------------------------------------------------- the window
     _build() {
-        this.window = new Adw.ApplicationWindow({application: this.app, title: 'Player', default_width: 1040, default_height: 700, width_request: 360, height_request: 420});
+        this.window = new Adw.ApplicationWindow({application: this.app, title: 'Player', default_width: 1040, default_height: 700, width_request: 410, height_request: 420});
         this.stack = new Gtk.Stack({transition_type: Gtk.StackTransitionType.CROSSFADE});
         this.stack.add_named(this._library(), 'library');
         this.stack.add_named(this._big(), 'now');
@@ -224,10 +224,13 @@ class Player {
 
         const split = new Adw.NavigationSplitView({min_sidebar_width: 170, max_sidebar_width: 210,
             sidebar: new Adw.NavigationPage({title: 'Player', child: side}), content: new Adw.NavigationPage({title: 'Songs', child: main})});
-        const small = new Adw.Breakpoint({condition: Adw.BreakpointCondition.parse('max-width: 620sp')});
+        const [medium, small] = [840, 620].map(w => new Adw.Breakpoint({condition: Adw.BreakpointCondition.parse(`max-width: ${w}sp`)}));
+        medium.add_setter(this.extras, 'visible', false);
         small.add_setter(split, 'collapsed', true);
         small.add_setter(this.extras, 'visible', false);
-        this.window.add_breakpoint(small);
+        small.add_setter(this.barSeek, 'visible', false);  // it is in the big view, one click on the song away
+        for (const b of [medium, small]) this.window.add_breakpoint(b);
+        split.show_content = true;  // a small window starts with the songs, not with the list of pages
         list.connect('row-activated', (_l, row) => {
             this.show(PAGES[row.get_index()][0]);
             split.show_content = true;
@@ -352,7 +355,8 @@ class Player {
         open.connect('clicked', () => this.stack.set_visible_child_name(this.now?.video ? 'film' : 'now'));
         this.bar.append(open);
         this.bar.append(this._controls());
-        this.bar.append(this._seek());
+        this.barSeek = this._seek();
+        this.bar.append(this.barSeek);
         this.extras = new Gtk.Box({valign: Gtk.Align.CENTER});
         this.shuffle = new Gtk.ToggleButton({icon_name: 'media-playlist-shuffle-symbolic', tooltip_text: 'Mixed order', css_classes: ['flat', 'circular'], active: this.state.shuffle});
         this.shuffle.connect('toggled', () => this._setShuffle(this.shuffle.active));
