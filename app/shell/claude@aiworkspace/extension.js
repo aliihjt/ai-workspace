@@ -2150,6 +2150,12 @@ export default class ClaudeExtension extends Extension {
             browser: () => this.runAiw(['browse']),
             mail: () => this.runAiw(['mail']),
             player: () => this.runAiw(['play']),
+            gallery: () => this.runAiw(['photos']),
+            documents: () => this.runAiw(['documents']),
+            notes: () => this.runAiw(['notes']),
+            calculator: () => this.runAiw(['calculator']),
+            clock: () => this.runAiw(['clock']),
+            camera: () => this.runAiw(['camera']),
             studio: () => this.runAiw(['studio']),
             plans: () => this.openHome('plans'),
             week: () => this.openHome('plans', 'week'),
@@ -2557,6 +2563,7 @@ export default class ClaudeExtension extends Extension {
         if (key === 'rainbowmenus' && value === 'off') this._edges?.clear();
         if (key === 'rainbowapps' || key === 'appicons' || key === 'iconshape') this._syncColours();
         if (key === 'rainbowwork' || key === 'enabled') this._syncWorkGlow();
+        if (key === 'ownapps') this.runAiw(['ownapps', value]);
         if (['files', 'filetools', 'studio'].includes(key)) this._syncFilesScript();
         if (key === 'fpsshow' || key === 'fpslimit') this._syncGameNumbers();
         if (key === 'history' && value === 'off') this._saveHistory();

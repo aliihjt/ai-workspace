@@ -116,6 +116,9 @@ It updates itself every day; Settings › **Updates** shows what is new and can 
   page are sent only when you click, and Claude can do nothing in the browser. It becomes the browser for all links only if you switch that on.
 - **Player:** an app for the music and videos on this PC, in your theme's colour. Albums, a Liked list, subtitles (`.srt`, `.vtt`), song words (`.lrc`); videos go on
   where you stopped. For files the PC can't play yet, it gets the missing part with one click. The Spotify page searches and controls Spotify's own app, with your account.
+- **Photos, Documents, Notes, Calculator, Clock and Camera:** the everyday apps, in the same look. Crop a picture or change its light and colour, mark a PDF, write notes (plain `.md` files in
+  Documents › Notes) with tick lists, count in words and convert money, alarms that ring with the window closed (the PC has to be on), and photos, videos or sound from your camera and microphone.
+  Zorin's own apps for the same work leave the app menu and nothing is deleted: *Our apps instead of Zorin’s* in Settings › 4lii's Taste brings them back. Mail has your contacts too.
 - **Stock apps:** Telegram, VS Code, Spotify and Photopea, one click each in Settings › Tools. Nothing is loaded before you click.
 - **Ready to post or send:** right-click pictures, a video or a PDF › Scripts. Take the background away, Instagram sizes, your logo, cutting,
   Persian or English subtitles, smaller files. All on this PC (the first use loads 29 MB for videos, about 210 MB for backgrounds).
@@ -180,6 +183,11 @@ Open **Settings › 4lii's Taste**. Start with **Simple**, **Balanced** or **Eve
 | Sensitivity | Easy: wakes even when you say it quietly, sometimes by mistake. Strict: only when it’s clear. |
 | Length | Short: a sentence or two. Detailed: with the reasons and steps. |
 | Keep history | The last 30 questions and answers, between log-ins |
+| Photos | In Photos: ask about a picture, or say how it should look. Only that picture, after a click; a copy is changed, never yours. |
+| Documents | In Documents: sum up a PDF, explain a page, or ask, with the page of the answer. Its words are sent, only after a click. |
+| Notes | In Notes: fix, shorten, translate or go on with a note, and make plans from it. Only the open note, after a click. |
+| Sums in words | In Calculator: “15% off 2,400,000 plus 9% tax”. Claude writes the sum, the calculator counts it. |
+| Recordings | In Camera: sum up what was said in a recording. It becomes words on this PC; only the words are sent, after a click. |
 | Emails | In Mail: sum up a message, what it says in Persian, or a text for an answer. Only after a click, only that message, and only you send. |
 | Beside a website | In Browser: sum up the page, what it says in Persian, or your own question. The words of the page are sent only when you click. |
 | Lists of songs | In Player’s search: “calm songs for working”. Claude chooses from the names of your songs, never the songs themselves. |
@@ -328,6 +336,7 @@ Open **Settings › 4lii's Taste**. Start with **Simple**, **Balanced** or **Eve
 | Light by day, dark by night | Changes at sunrise and sunset of your city. The Mac look, which is dark, is then for the night. |
 | Start screen | The sign of 4lii OS after you log in, while the desktop gets ready |
 | Mac look | A dark macOS-style look for apps, and the Mac cursor |
+| Our apps instead of Zorin’s | Photos, Documents, Notes, Calculator, Clock, Camera, Player, Mail and Browser. Zorin’s own leave the app menu; off brings them back. |
 | One design for all app icons | Rounded icons in the colour of the theme. New apps get one too. |
 | Shape of the icons | Rounded corners, or full circles |
 | Apps match the desktop | Files, Contacts, Calculator and the others: the theme’s colour, soft tint and round corners. They pick it up the next time they open. |

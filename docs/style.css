@@ -75,9 +75,8 @@ figure.wide img { aspect-ratio: 980 / 700; object-position: top; }
 figure:not(.wide, .mid, .half) img { aspect-ratio: 460 / 672; object-position: top right; }
 figcaption { margin-top: 14px; }
 .also { grid-column: span 5; align-self: center; }
-#apps .also { grid-column: span 6; }
+#apps .also { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 28px 32px; }
 #apps .also p { color: var(--soft); }
-#apps .also h3:not(:first-child) { margin-top: 2rem; }
 
 .split { display: grid; grid-template-columns: 1fr 1fr; gap: 32px 6vw; }
 #privacy h2 { margin-bottom: clamp(28px, 4vw, 50px); }

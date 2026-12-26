@@ -119,6 +119,8 @@ def get_now():
             if done:
                 break
         if not done:
+            if settings().get("ownapps", "on") != "off":  # now it is here: the system's own browser leaves the app menu
+                run(["python3", "-I", os.path.join(os.path.dirname(HERE), "system", "ownapps.py"), "on"], 60)
             try:
                 blocker()
             except (OSError, ValueError, zipfile.BadZipFile) as e:

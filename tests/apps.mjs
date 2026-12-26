@@ -1,0 +1,23 @@
+// The parts of our own apps that need no screen: sums, times from words, contacts. Run by tests/test_app.py in Node.
+import assert from 'node:assert/strict';
+import {count,say} from './calc.mjs';
+import {next,understand,until,days,watch} from './clocklist.mjs';
+const c=(t,v,o)=>assert.equal(count(t,o)===null?null:Number(count(t,o).toPrecision(10)),v,t);
+c('1+2*3',7);c('200+10%',220);c('200-10%',180);c('20% of 300',60);c('2(3+4)',14);c('-2^2',-4);c('2^-1',0.5);c('2^3^2',512);c('5!',120);c('sin(30)',0.5);c('sin 30',0.5);c('√16+9',13);c('۱۲٬۰۰۰ ÷ ۳',4000);
+c('1/0',null);c('2+',null);c('2π',6.283185307);c('(2+3',5);c('constructor',null);c('ans*2',10,{last:5});c('tan(90)',null);c('50%',0.5);c('1e3+1',1001);c('100*5%',5);c('1,234.5+1',1235.5);c('3 mod 2',1);c('2 3',null);c('sin30',0.5);c('2π²',19.7392088);c('sin(pi)',0,{deg:false});c('10-3-2',5);c('2--3',5);c('2,5',null);
+assert.equal(say(0.1+0.2),'0.3');assert.equal(say(1234567.891),'1,234,567.891');assert.equal(say(1/3),'0.333333333333');assert.equal(say(-1500),'-1,500');assert.equal(say(1e20),'100000000000000000000'.length>16?say(1e20):'' );assert.equal(say(999999999999.5),'1,000,000,000,000');assert.equal(say(0),'0');assert.equal(say(100),'100');
+const now=new Date(2026,11,26,10,0);
+assert.deepEqual(understand('25 minutes',now),{timer:1500,name:''});assert.equal(understand('1h 30m tea',now).name,'tea');assert.equal(understand('۱۰ دقیقه چای',now).timer,600);assert.equal(understand('۱۰ دقیقه چای',now).name,'چای');
+assert.equal(understand('7:30 every day gym',now).alarm.days.length,7);assert.equal(understand('7:30 every day gym',now).alarm.name,'gym');
+assert.equal(understand('ساعت ۶ صبح شنبه و دوشنبه',now).alarm.time,'06:00');assert.deepEqual(understand('ساعت ۶ صبح شنبه و دوشنبه',now).alarm.days,[1,6]);
+assert.equal(understand('8 pm',now).alarm.time,'20:00');assert.equal(understand('12 am',now).alarm.time,'00:00');assert.equal(understand('hello',now),null);assert.equal(understand('buy 3 eggs',now),null);
+assert.equal(understand('ساعت 7',now).alarm.time,'07:00');
+assert.equal(next({time:'09:00',days:[]},now).getDate(),27);assert.equal(next({time:'11:00',days:[6]},now).getDate(),26);assert.equal(next({time:'10:00',days:[6]},now).getDate(),2);
+assert.equal(until(new Date(2026,11,26,18,30),now),'in 8 h 30 min');assert.equal(watch(3725000),'1:02:05');assert.equal(watch(65200,true),'1:05.2');
+import {readCards, writeCards, merge, fitting, put} from './cards.mjs';
+const a=readCards('BEGIN:VCARD\r\nVERSION:3.0\r\nN:Ahmadi;Sara;;;\r\nitem1.EMAIL;type=INTERNET:sara@x.com\r\nTEL;type=CELL:+98 912 345 6789\r\nNOTE:a\\, b\r\nEND:VCARD\r\nBEGIN:VCARD\r\nVERSION:2.1\r\nFN;CHARSET=UTF-8;ENCODING=QUOTED-PRINTABLE:=D8=B3=D8=A7=\r\n=D8=B1=D8=A7\r\nTEL;CELL:0912\r\nEND:VCARD\r\nBEGIN:VCARD\r\nFN:Nobody\r\nEND:VCARD\r\n');
+assert.deepEqual(a,[{name:'Sara Ahmadi',emails:['sara@x.com'],phones:['+98 912 345 6789'],note:'a, b'},{name:'سارا',emails:[],phones:['0912'],note:''}]);
+assert.deepEqual(readCards(writeCards(a)),a);
+let m=merge(a,[{name:'Sara',emails:['SARA@x.com','s@y.z'],phones:['09123456789']}]); assert.equal(m.added,0); assert.equal(m.people.length,2); assert.deepEqual(m.people.find(p=>p.name==='Sara Ahmadi').emails,['sara@x.com','s@y.z']); assert.equal(m.people.find(p=>p.name==='Sara Ahmadi').phones.length,1);
+assert.equal(fitting(a,'ali@b.com, ahm')[0].address,'sara@x.com'); assert.equal(fitting(a,'x@y.com').length,0); assert.equal(put('ali@b.com, ahm',{name:'Ahmadi, Sara',address:'s@x.com'}),'ali@b.com, "Ahmadi, Sara" <s@x.com>, ');
+console.log('ok');

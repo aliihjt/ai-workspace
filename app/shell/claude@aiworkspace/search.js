@@ -69,6 +69,12 @@ export const FEATURES = [
     ['player', 'enabled', 'Player', 'Your music and videos', 'multimedia-player-symbolic', 'music video song film movie play mp3 album listen watch player'],
     ['browser', 'enabled', 'Browser', 'Websites, with Claude beside the page', 'web-browser-symbolic', 'browser internet web website chrome chromium page read site open'],
     ['mail', 'enabled', 'Mail', 'Your email, with Claude when you ask', 'mail-unread-symbolic', 'email mail inbox gmail icloud message letter send write answer'],
+    ['gallery', 'enabled', 'Photos', 'All your pictures; crop, turn, light and colour', 'image-x-generic-symbolic', 'photos pictures images gallery album crop rotate edit photo filter view عکس گالری'],
+    ['documents', 'enabled', 'Documents', 'Read PDFs, mark them, ask Claude', 'x-office-document-symbolic', 'pdf document read book highlight mark annotate reader paper print سند کتاب'],
+    ['notes', 'enabled', 'Notes', 'Write something down; text files too', 'document-edit-symbolic', 'notes note write text editor txt list checklist memo journal یادداشت متن'],
+    ['calculator', 'enabled', 'Calculator', 'Sums, units and money', 'accessories-calculator-symbolic', 'calculator calculate sum math percent convert units currency dollar toman ماشین حساب'],
+    ['clock', 'enabled', 'Clock', 'Alarms, timers, stopwatch, other cities', 'alarm-symbolic', 'clock alarm wake timer stopwatch world time zone city ring ساعت زنگ تایمر'],
+    ['camera', 'enabled', 'Camera', 'Photos, videos and sound recordings', 'camera-photo-symbolic', 'camera photo selfie webcam video record voice memo sound recorder microphone دوربین ضبط صدا'],
     ['readaloud', 'readaloud', 'Read the selected text aloud', 'Persian and English; again to stop', 'audio-speakers-symbolic', 'read aloud speak text to speech listen article voice out loud'],
     ['askfolder', 'aifolder', 'Ask your documents', 'An answer with the file and page', 'folder-open-symbolic', 'ask folder pdf documents question answer study book lecture contract find in files'],
     ['seen', '', 'What was on the screen before', 'The screen memory', 'document-open-recent-symbolic', 'seen before yesterday that site page history recall rewind remember screen memory saw'],
@@ -123,7 +129,7 @@ export function findSettings(query, most = 4) {
 }
 
 // ---- units: [how many of the first one it is, names…]
-const UNITS = {
+export const UNITS = {
     length: [[1, 'm', 'meter', 'meters', 'metre', 'metres'], [1000, 'km', 'kilometer', 'kilometers', 'kilometre', 'kilometres'], [0.01, 'cm', 'centimeter', 'centimeters'],
         [0.001, 'mm', 'millimeter', 'millimeters'], [1609.344, 'mile', 'miles', 'mi'], [0.9144, 'yard', 'yards', 'yd'], [0.3048, 'foot', 'feet', 'ft'], [0.0254, 'inch', 'inches', 'in']],
     weight: [[1, 'g', 'gram', 'grams'], [1000, 'kg', 'kilo', 'kilos', 'kilogram', 'kilograms'], [0.001, 'mg', 'milligram', 'milligrams'], [1e6, 'ton', 'tons', 'tonne', 'tonnes'],
@@ -142,6 +148,7 @@ export const latinDigits = text => text.replace(/[۰-۹]/g, d => d.charCodeAt(0)
 
 // money, with the last prices the desktop has (prices.py)
 const MONEY = {usd: /^(usd|dollars?|\$|دلار)$/i, eur: /^(eur|euros?|€|یورو)$/i, gbp: /^(gbp|pounds?|£|پوند)$/i, aed: /^(aed|dirhams?|درهم)$/i, try: /^(try|liras?|لیر)$/i, coin: /^(coins?|سکه)$/i, toman: /^(tomans?|تومان|تومن)$/i};
+export const MONEY_NAMES = [['usd', 'US dollar'], ['toman', 'Toman'], ['eur', 'Euro'], ['gbp', 'Pound'], ['aed', 'Dirham'], ['try', 'Lira'], ['coin', 'Emami coin']];
 
 function money(n, from, to) {
     const kind = w => Object.keys(MONEY).find(k => MONEY[k].test(w)), a = kind(from), b = kind(to);

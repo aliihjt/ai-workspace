@@ -21,7 +21,7 @@ export const DEFAULTS = {
     phone: 'on', phonenotify: 'on', phonecalls: 'on', phonemedia: 'on', phonesound: 'off', dns: 'on', lowdata: 'on', netuse: 'on', sensors: 'on', photosearch: 'on', tidy: 'on', island: 'on', standby: 'on', sounds: 'on', focus: 'on', eyebreaks: 'off', screentime: 'on', persiancal: 'on', screentools: 'on', windowtools: 'on', awake: 'on', sets: 'on', snippets: 'on', phonecode: 'on', phonelock: 'off', phonebattery: 'on', phonepause: 'on', aiphone: 'on', aikeys: 'on', readaloud: 'on', aitranslate: 'on', aierror: 'on', aifolder: 'on', recall: 'off',
     aiwriting: 'on', aishots: 'on', aisystem: 'on', aimodes: 'on', aicontrol: 'on', ainote: 'on', airestore: 'on',
     aifind: 'on', ainames: 'on', aicaptions: 'on', aigames: 'on',
-    recorder: 'on', studio: 'on', aireply: 'on', aistudio: 'on', plans: 'on', aiplans: 'on', aiguide: 'on', aipractice: 'on', shelf: 'on', gestures: 'on', softwindows: 'on', scrolllevels: 'on', findpointer: 'on', livewall: 'off', wplans: 'on', wcountdown: 'on', wprices: 'on', wmusic: 'on', wphoto: 'off', locked: 'on', guest: 'on', asklock: 'on', aiplayer: 'on', aibrowser: 'on', aimail: 'on', aibuttons: 'on', aicenter: 'on', aiwindows: 'on', aipreview: 'on', ailock: 'on',
+    recorder: 'on', studio: 'on', aireply: 'on', aistudio: 'on', plans: 'on', aiplans: 'on', aiguide: 'on', aipractice: 'on', shelf: 'on', gestures: 'on', softwindows: 'on', scrolllevels: 'on', findpointer: 'on', livewall: 'off', wplans: 'on', wcountdown: 'on', wprices: 'on', wmusic: 'on', wphoto: 'off', locked: 'on', guest: 'on', asklock: 'on', aiplayer: 'on', aibrowser: 'on', aimail: 'on', aiphotos: 'on', aidocuments: 'on', ainotes: 'on', aicalc: 'on', airecordings: 'on', ownapps: 'on', aibuttons: 'on', aicenter: 'on', aiwindows: 'on', aipreview: 'on', ailock: 'on',
     holdtime: 'normal', voice: 'auto', answers: 'short', iconshape: 'rounded', hearing: 'accurate', hearlang: 'auto',
     access: 'smart', wakeword: 'hey', wakesense: 'normal',
 };
@@ -58,6 +58,13 @@ export const PAGES = [
         {title: 'Answers', rows: [
             ['answers', 'Length', 'Short: a sentence or two. Detailed: with the reasons and steps.'],
             ['history', 'Keep history', 'The last 30 questions and answers, between log-ins'],
+        ]},
+        {title: 'Inside our apps', rows: [
+            ['aiphotos', 'Photos', 'In Photos: ask about a picture, or say how it should look. Only that picture, after a click; a copy is changed, never yours.'],
+            ['aidocuments', 'Documents', 'In Documents: sum up a PDF, explain a page, or ask, with the page of the answer. Its words are sent, only after a click.'],
+            ['ainotes', 'Notes', 'In Notes: fix, shorten, translate or go on with a note, and make plans from it. Only the open note, after a click.'],
+            ['aicalc', 'Sums in words', 'In Calculator: “15% off 2,400,000 plus 9% tax”. Claude writes the sum, the calculator counts it.'],
+            ['airecordings', 'Recordings', 'In Camera: sum up what was said in a recording. It becomes words on this PC; only the words are sent, after a click.'],
         ]},
         {title: 'Inside the desktop', rows: [
             ['aimail', 'Emails', 'In Mail: sum up a message, what it says in Persian, or a text for an answer. Only after a click, only that message, and only you send.'],
@@ -244,6 +251,7 @@ export const PAGES = [
             ['maclook', 'Mac look', 'A dark macOS-style look for apps, and the Mac cursor'],
         ]},
         {title: 'Apps', rows: [
+            ['ownapps', 'Our apps instead of Zorin’s', 'Photos, Documents, Notes, Calculator, Clock, Camera, Player, Mail and Browser. Zorin’s own leave the app menu; off brings them back.'],
             ['appicons', 'One design for all app icons', 'Rounded icons in the colour of the theme. New apps get one too.'],
             ['iconshape', 'Shape of the icons', 'Rounded corners, or full circles'],
             ['rainbowapps', 'Apps match the desktop', 'Files, Contacts, Calculator and the others: the theme’s colour, soft tint and round corners. They pick it up the next time they open.'],

@@ -13,6 +13,8 @@ import Pango from 'gi://Pango';
 
 import {ask} from '../shell/claude@aiworkspace/ai.js';
 import {readSettings} from '../shell/claude@aiworkspace/taste.js';
+import {readCards} from './cards.js';
+import {addPerson, known, openContacts, suggest} from './contacts.js';
 import {forgetPassword, getPassword, setPassword} from './keyring.js';
 import {answer, appPassword, closed, forward, linked, longTime, mailto, nameOf, shortTime, written} from './letters.js';
 
@@ -249,7 +251,9 @@ class Mail {
         back.visible = false;
         const page = new Adw.StatusPage({icon_name: 'org.aiworkspace.Mail', title: 'Mail', description: 'Your password is kept in this PC’s own keyring and sent only to your mail provider.', child: new Adw.Clamp({maximum_size: 440, child: box})});
         const view = new Adw.ToolbarView({content: page});
-        view.add_top_bar(new Adw.HeaderBar({show_title: false}));
+        const top = new Adw.HeaderBar({show_title: false});
+        top.pack_start(icon('x-office-address-book-symbolic', 'Contacts', () => this.contacts()));
+        view.add_top_bar(top);
         this.addressRow = address;
         this.passwordRow = password;
         this.wrongLabel = wrong;
@@ -316,6 +320,9 @@ class Mail {
         const side = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL});
         side.append(write);
         side.append(new Gtk.ScrolledWindow({child: this.folders, hscrollbar_policy: Gtk.PolicyType.NEVER, vexpand: true}));
+        const everybody = new Gtk.Button({child: new Adw.ButtonContent({icon_name: 'x-office-address-book-symbolic', label: 'Contacts', halign: Gtk.Align.START}), css_classes: ['flat'], margin_start: 6, margin_end: 6, tooltip_text: 'The people you write to'});
+        everybody.connect('clicked', () => this.contacts());
+        side.append(everybody);
         side.append(this.accountMenu);
         const sideView = new Adw.ToolbarView({content: side});
         sideView.add_top_bar(new Adw.HeaderBar({title_widget: new Adw.WindowTitle({title: 'Mail'})}));
@@ -612,6 +619,14 @@ class Mail {
         names.append(label(`To ${m.to.map(p => p.address.toLowerCase() === this.account.address.toLowerCase() ? 'you' : nameOf(p)).join(', ') || 'nobody by name'}${m.cc.length ? `, copy to ${m.cc.map(nameOf).join(', ')}` : ''}`, ['caption', 'dim-label'],
             {tooltip_text: [...m.to, ...m.cc].map(written).join('\n')}));
         from.append(names);
+        if (m.from.address && !known(m.from.address) && m.from.address.toLowerCase() !== this.account.address.toLowerCase() && !/no-?reply|donotreply|notifications?@/i.test(m.from.address)) {
+            const add = icon('contact-new-symbolic', 'Keep this person in Contacts', () => {
+                addPerson(m.from);
+                add.visible = false;
+            });
+            add.valign = Gtk.Align.CENTER;
+            from.append(add);
+        }
         from.append(label(shortTime(m.date), ['dim-label'], {tooltip_text: longTime(m.date), valign: Gtk.Align.CENTER}));
         box.append(from);
 
@@ -773,6 +788,21 @@ class Mail {
         toast.connect('dismissed', go);
     }
 
+    // the people; a .vcf file that was opened comes into the list
+    contacts(file = null) {
+        const got = openContacts(this.window, to => {
+            if (this.account) this.compose({to});
+            else this.toast('Sign in first, then you can write.');
+        });
+        if (!file) return got;
+        try {
+            got.bring(readCards(new TextDecoder().decode(file.load_contents(null)[1])));
+        } catch (e) {
+            printerr(e.message);
+        }
+        return got;
+    }
+
     compose(letter) {
         if (!this.account) {
             this.toast('Sign in first.');
@@ -796,6 +826,9 @@ class Writer {
         this.subject = new Adw.EntryRow({title: 'Subject', text: letter.subject ?? ''});
         const list = new Gtk.ListBox({css_classes: ['boxed-list'], selection_mode: Gtk.SelectionMode.NONE});
         for (const row of [this.to, this.cc, this.bcc, this.subject]) list.append(row);
+        const seen = [];  // the people of the letters in the list
+        for (let row = mail.list?.get_first_child(); row; row = row.get_next_sibling()) if (row.message) seen.push(row.message.from, ...row.message.to);
+        for (const row of [this.to, this.cc, this.bcc]) suggest(row, seen.filter(Boolean));
         this.cc.visible = !!letter.cc;
         this.bcc.visible = !!letter.bcc;
         const copies = new Gtk.Button({label: 'Copy to…', css_classes: ['flat'], valign: Gtk.Align.CENTER, visible: !letter.cc, tooltip_text: 'Send it to more people'});
@@ -971,6 +1004,7 @@ app.connect('open', (_a, files) => {
     for (const f of files) {
         const uri = f.get_uri();
         if (/^mailto:/i.test(uri)) m.compose(mailto(uri));
+        else if (/\.vcf$|\.vcard$/i.test(uri)) m.contacts(f);
     }
 });
 app.run([System.programInvocationName, ...ARGV]);
