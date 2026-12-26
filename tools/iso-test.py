@@ -157,7 +157,9 @@ def main():
     subprocess.run(["qemu-img", "create", "-q", "-f", "qcow2", DISK, "40G"], check=True)  # empty, only for the installer's pages
     pc = PC("live", *firmware, "-cdrom", ISO, "-boot", "d", "-drive", f"file={DISK},if=virtio,format=qcow2")
     pc.run(200, 8)
-    for _ in range(10):  # the installer's pages, for their look: "Next" (it stops by itself where something must be typed)
+    pc.click(0.706, 0.563)  # "Install 4lii OS"
+    pc.run(12, 4)
+    for _ in range(8):  # the installer's pages, for their look: "Next" (it stops by itself where something must be typed)
         pc.click(0.843, 0.898)
         pc.run(5, 4)
     pc.logs()
@@ -177,7 +179,9 @@ def main():
                    check=True, stderr=subprocess.DEVNULL)
     subprocess.run(["chmod", "u+w", f"{OUT}/vmlinuz", f"{OUT}/initrd"], check=True)
     subprocess.run(f"truncate -s %4 '{OUT}/initrd' && cd '{extra}' && find . | cpio -o -H newc -R 0:0 --quiet >> '{OUT}/initrd'", shell=True, check=True)
-    pc = PC("install", *firmware, *disk, "-cdrom", ISO, "-kernel", f"{OUT}/vmlinuz", "-initrd", f"{OUT}/initrd",
+    # not -cdrom: the firmware does not wake up an old (IDE) drive when it gets the kernel from outside
+    drive = ["-device", "virtio-scsi-pci", "-device", "scsi-cd,drive=cd", "-drive", f"id=cd,if=none,media=cdrom,readonly=on,format=raw,file={ISO}"]
+    pc = PC("install", *firmware, *disk, *drive, "-kernel", f"{OUT}/vmlinuz", "-initrd", f"{OUT}/initrd",
             "-append", "automatic-ubiquity debug-ubiquity quiet splash ---")
     done = pc.run(1500, 20)
     if done != 0:
