@@ -276,6 +276,18 @@
 - The website (docs/, plain HTML; GitHub Pages from main › /docs, https://aliihjt.github.io/ai-workspace/): nothing from other servers (no
   Google fonts). Its theme picker changes the picture and the page's colours together (site.js, style.css data-theme). Pictures are
   real screenshots; take them again when the desktop's look changes. Only claims that are true in the app: README and page say the same.
+- Towards 1.0 (owner's wish, 2026-12-26; base in all texts: Zorin OS, not Ubuntu): app/VERSION is the version; when it is a plain number (no RC) for the first time, main also publishes
+  the release v<number> with releases/<number>.md. Only on the owner's word. Stock apps: app/system/stockapps.py + app/home/apps.js (Flathub --user or a website; no office app, no
+  Photoshop copy: the owner's link had a ready-made archive from strangers). Three apps of our own may have an icon in the app menu (the owner's wish): Player, Browser, Mail; their signs are in
+  app/assets/apps (app_signs), icons.js puts them on a tile.
+- Browser: app/browser (`aiw browse`): browser.py gets ungoogled Chromium (Flathub --user) and uBlock Origin Lite (pinned + sha256), starts it with --load-extension=extension/ (copied to $DATA/browser/app
+  with the theme's colour; its "key" fixes the ID) and writes colour and search engine into the profile only while it is closed. The panel's question goes out of the sandbox by host.py (native messaging) › the socket
+  aiworkspace-browser/claude.sock › quick.py page (`aibrowser`, no tools): never let anything else through it. The desktop entry has Chromium's own file name, so there is one icon.
+- Mail: app/mail (`aiw mail`): mail.js (GTK) › mail.py, one process per account, JSON lines (imaplib, smtplib; TLS always checked) + keyring.js (org.freedesktop.secrets; the password only through the pipe) +
+  letters.js (no screen, Node-tested). HTML messages: WebKitGTK when it is there, closed by CSP, no scripts, nothing fetched. `aimail` = quick.py mail; Claude never sends. Try it with Dovecot and SSL_CERT_FILE, not
+  with switches in the code. In a gjs app never use top-level `await`: app.run() would then block every promise.
+- Player: app/player (`aiw play`): library.py (tags read without other programs), player.js (Gtk.MediaFile, MPRIS as aiworkspace_player), subs.js (Node-tested), codecs.py (gstreamer1.0-libav by unpack.py
+  after a click), spotify.js (only controls Spotify's own app over MPRIS). `aiplayer` = quick.py songs. MovieJavan (owner's wish) was left out: a free archive of films without a licence that could be found.
 - Fast mode for now (the owner's choice, 2026-12-24, while many options are added): each change the owner asks for is
   merged to main and published at once; the owner tests it on the PC. CI does only the quick check; the whole setup and
   desktop test (try-it) runs by hand (workflow_dispatch). Go back to testing first when the owner says so.

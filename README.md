@@ -11,7 +11,7 @@ It installs on top of Zorin OS 18, for your user only, and you can undo it.
 
 [Install](#-install) · [What you get](#-what-you-get) · [Privacy](#-privacy) · [Everyday use](#-everyday-use) · [Settings](#-settings) · [Problems](#-problems)
 
-<a href="https://aliihjt.github.io/ai-workspace/"><img src="docs/img/ocean.webp" width="800" alt="The desktop of 4lii OS in the Ocean theme: Settings, Files and Calculator, the dock, and widgets for the time, weather, a note and a timer"></a>
+<a href="https://aliihjt.github.io/ai-workspace/"><img src="docs/img/ocean.webp" width="800" alt="The desktop of 4lii OS in the Ocean theme: Settings, the music player, the dock, and widgets for the time, weather, plans and music"></a>
 
 *The Ocean theme. On the website you can click through all seven.*
 
@@ -108,6 +108,15 @@ It updates itself every day; Settings › **Updates** shows what is new and can 
 - **Show me how:** say what you want to do; Claude puts a frame around the button to press, step by step.
 - **English practice:** a spoken conversation at your level, with gentle corrections.
 - **Screen recorder:** the screen, a part or a window, with your voice, the PC's sound and you in a small circle.
+- **Mail:** email with IMAP and SMTP: Gmail, iCloud, Yahoo, your own domain (not Outlook.com: Microsoft lets no other app sign in with a password). Several accounts, search, drafts, files, and what
+  you have read is there without internet. Pictures from the internet and scripts in messages stay off, your password is in the system's keyring, and Claude sums a message up or writes the answer after
+  a click; only you send. New mail is announced while Mail is open.
+- **Browser:** [ungoogled Chromium](https://github.com/ungoogled-software/ungoogled-chromium) (from Flathub, after your first click) with a start page of our own in your theme's colour, the ad
+  blocker [uBlock Origin Lite](https://github.com/uBlockOrigin/uBOL-home) (GPL-3.0), and Claude in a panel beside the page: Sum up, In Persian, Explain simply, or your own question. The words of the
+  page are sent only when you click, and Claude can do nothing in the browser. It becomes the browser for all links only if you switch that on.
+- **Player:** an app for the music and videos on this PC, in your theme's colour. Albums, a Liked list, subtitles (`.srt`, `.vtt`), song words (`.lrc`); videos go on
+  where you stopped. For files the PC can't play yet, it gets the missing part with one click. The Spotify page searches and controls Spotify's own app, with your account.
+- **Stock apps:** Telegram, VS Code, Spotify and Photopea, one click each in Settings › Tools. Nothing is loaded before you click.
 - **Ready to post or send:** right-click pictures, a video or a PDF › Scripts. Take the background away, Instagram sizes, your logo, cutting,
   Persian or English subtitles, smaller files. All on this PC (the first use loads 29 MB for videos, about 210 MB for backgrounds).
 - **Replies to customers:** select a message, click *Reply*, and choose one of three answers Claude wrote from your own prices and rules.
@@ -171,6 +180,9 @@ Open **Settings › 4lii's Taste**. Start with **Simple**, **Balanced** or **Eve
 | Sensitivity | Easy: wakes even when you say it quietly, sometimes by mistake. Strict: only when it’s clear. |
 | Length | Short: a sentence or two. Detailed: with the reasons and steps. |
 | Keep history | The last 30 questions and answers, between log-ins |
+| Emails | In Mail: sum up a message, what it says in Persian, or a text for an answer. Only after a click, only that message, and only you send. |
+| Beside a website | In Browser: sum up the page, what it says in Persian, or your own question. The words of the page are sent only when you click. |
+| Lists of songs | In Player’s search: “calm songs for working”. Claude chooses from the names of your songs, never the songs themselves. |
 | Ask Claude on the lock screen | Short questions: the time, the weather, anything general. It sees nothing of yours there, and what needs the PC waits until you unlock. |
 | Show me how | Say what you want to do, and Claude puts a frame around the button to press, step by step. You press it yourself |
 | English practice | Speak English with Claude: he talks at your level and corrects you gently |

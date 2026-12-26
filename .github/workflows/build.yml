@@ -100,7 +100,7 @@ jobs:
             # PC health check: runs on a real Ubuntu, only looks
             ~/.local/bin/aiw health | tee health.txt
             grep -q "PC health check" health.txt && grep -q "Memory:" health.txt
-            test "$(grep -L NoDisplay=true ~/.local/share/applications/aiworkspace-*.desktop | wc -l)" = 1  # one app in the menu: AI Home
+            test "$(grep -L NoDisplay=true ~/.local/share/applications/aiworkspace-*.desktop | wc -l)" = 3  # in the menu: Settings, Player and Mail (Browser goes by the name of Chromium)
             ~/.local/bin/aiw set dictation off && grep -q "dictation=off" ~/.config/aiworkspace/settings
             ~/.local/bin/aiw set dictation on
             # Customize your OS: a real GNOME setting changed, listed, and undone

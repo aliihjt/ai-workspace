@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The stock apps of 4lii OS that Zorin OS does not have yet:  stockapps.py list | get ID | open ID
 
-Telegram and VS Code come from Flathub, for this user only (no password). Photopea is a website as an app (webapps.py).
+Telegram, VS Code and Spotify come from Flathub, for this user only (no password). Photopea is a website as an app (webapps.py).
 Nothing is loaded before the person clicks "Get"; an app that is on the PC already, from anywhere, is just opened.
 """
 import json
@@ -18,6 +18,8 @@ APPS = {
                  "flatpak": "org.telegram.desktop", "entries": ("org.telegram.desktop", "telegram-desktop", "telegramdesktop", "telegram-desktop_telegram-desktop")},
     "code": {"name": "Visual Studio Code", "about": "Code editor from Microsoft, not open source", "size": "about 270 MB", "icon": "com.visualstudio.code", "sign": "utilities-terminal-symbolic",
              "flatpak": "com.visualstudio.code", "entries": ("com.visualstudio.code", "code", "code_code")},
+    "spotify": {"name": "Spotify", "about": "Music, with your own account. Not open source; Iran is not on Spotify’s list of countries", "size": "about 160 MB",
+                "icon": "com.spotify.Client", "sign": "folder-music-symbolic", "flatpak": "com.spotify.Client", "entries": ("com.spotify.Client", "spotify", "spotify_spotify")},
     "photopea": {"name": "Photopea", "about": "Edits photos and PSD files like Photoshop. A website with ads, needs the internet", "size": "",
                  "icon": "applications-graphics", "sign": "applications-graphics-symbolic", "web": "https://www.photopea.com/"},
 }

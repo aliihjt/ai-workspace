@@ -24,6 +24,7 @@
   <nav aria-label="Page">
     <a href="#claude">Claude</a>
     <a href="#desktop">Desktop</a>
+    <a href="#apps">Apps</a>
     <a href="#privacy">Privacy</a>
     <a href="#install">Install</a>
   </nav>
@@ -42,7 +43,7 @@
     <legend>Pick a theme. The whole desktop follows it, and so does this page.</legend>
     <div id="themes"></div>
   </fieldset>
-  <img id="shot" class="shot" src="img/sunset.webp" srcset="img/sunset-800.webp 800w, img/sunset.webp 1600w" sizes="(max-width: 1330px) 92vw, 1240px" width="1600" height="1000" fetchpriority="high" alt="The 4lii OS desktop in the Sunset theme: Settings with the Talk page, Files, a calculator, widgets and the dock, all in one colour">
+  <img id="shot" class="shot" src="img/sunset.webp" srcset="img/sunset-800.webp 800w, img/sunset.webp 1600w" sizes="(max-width: 1330px) 92vw, 1240px" width="1600" height="1000" fetchpriority="high" alt="The 4lii OS desktop in the Sunset theme: Settings with the Talk page, the music player, widgets and the dock, all in one colour">
 </section>
 
 <section class="band field two" id="claude">
@@ -65,8 +66,8 @@
       <figcaption><b>One Settings app</b> for the computer, the desktop and Claude, with one search.</figcaption></figure>
     <figure><img src="img/control.webp" width="460" height="730" loading="lazy" alt="The Control Center: Wi-Fi, music, big sliders for sound and brightness, and round buttons, with pages on the right">
       <figcaption><b>Control Center</b> with pages you arrange yourself, and Claude in it.</figcaption></figure>
-    <figure class="mid"><img src="img/center.webp" width="800" height="690" loading="lazy" alt="The notification center: notifications grouped by app, a calendar and the weather">
-      <figcaption><b>Notifications</b> grouped by app, next to the calendar and the weather.</figcaption></figure>
+    <figure class="mid"><img src="img/center.webp" width="800" height="820" loading="lazy" alt="The notification center: notifications grouped by app, the Persian month, today’s plans and the weather">
+      <figcaption><b>Notifications</b> grouped by app, next to your month, your plans and the weather.</figcaption></figure>
     <div class="also">
       <h3>Also on board</h3>
       <ul>
@@ -89,7 +90,29 @@
   </div>
 </section>
 
-<section class="band field" id="privacy">
+<section class="band field" id="apps">
+  <div class="lead">
+    <h2>Mail, a browser and a player, in the same look</h2>
+    <p>Each one is in the app menu and in your theme’s colour. Use them, or keep the apps you have.</p>
+  </div>
+  <div class="views">
+    <figure class="half"><img src="img/mail.webp" width="980" height="661" loading="lazy" alt="Mail with an open message about a meeting. Above it, Claude’s summary: Sara wants to move your meeting to Monday at 10:30.">
+      <figcaption><b>Mail</b> for Gmail, iCloud, Yahoo or your own address (not Outlook.com). Pictures that tell the sender you read it stay off. Claude can sum up a message or write the answer; only you send it.</figcaption></figure>
+    <figure class="half"><img src="img/browser.webp" width="980" height="661" loading="lazy" alt="The browser with a page about tea gardens, and Claude’s summary of it in a panel on the right">
+      <figcaption><b>Browser</b>, built on Chromium without Google’s parts, with ads blocked. Ask Claude about the page beside it. The first click downloads it, about 450 MB.</figcaption></figure>
+    <figure class="half"><img src="img/lock.webp" width="980" height="853" loading="lazy" alt="The lock screen with a big clock, the date, the weather and a short answer from Claude about rain">
+      <figcaption><b>The lock screen</b> answers short questions. It gets the question, the time and the weather, and nothing of yours.</figcaption></figure>
+    <div class="also">
+      <h3>Player</h3>
+      <p>Your songs and videos, with albums, subtitles and the words of a song. Ask for “something calm for the evening”, and Claude makes a list from what you have.</p>
+      <p>With Spotify’s own app and an account, you can search and control it from here too.</p>
+      <h3>One click away</h3>
+      <p>Telegram, VS Code, Spotify, and Photopea for photos and PSD files, at the top of Settings › Tools.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="privacy">
   <h2>What leaves your PC, and what stays</h2>
   <div class="split">
     <div>
@@ -105,7 +128,7 @@
       <h3>Goes to Claude, when you ask</h3>
       <ul>
         <li>Your question as text, with what you asked it to remember.</li>
-        <li>What the question is about: selected text, a file, or a picture of the screen.</li>
+        <li>What the question is about: selected text, a file, a web page, an email, or a picture of the screen.</li>
         <li>Your notifications, only when you ask what you missed.</li>
       </ul>
       <p>These go to Anthropic through your own Claude account. The weather comes from Open-Meteo, which gets the place you set. Currency and gold prices come from tgju.org, which gets nothing about you but the request.</p>
@@ -113,7 +136,7 @@
   </div>
 </section>
 
-<section class="band" id="install">
+<section class="band field" id="install">
   <div class="lead">
     <h2>Install it in about 20 minutes</h2>
     <p>It installs for your user only, so it needs no password. It downloads about 1.2 GB, most of it for voice.</p>
@@ -140,7 +163,7 @@
 </section>
 </main>
 
-<footer class="band field">
+<footer class="band">
   <p>4lii OS is free software under the <a href="https://github.com/aliihjt/ai-workspace/blob/main/LICENSE">GPL-3.0 licence</a>. It is an independent project. It is not made or endorsed by Zorin, GNOME or Anthropic; their names belong to them. The dark app style is <a href="https://github.com/vinceliuice/WhiteSur-gtk-theme">WhiteSur</a> by Vince Liu.</p>
   <p><a href="https://github.com/aliihjt/ai-workspace">Code</a> <a href="https://github.com/aliihjt/ai-workspace#readme">Full guide</a> <a href="https://github.com/aliihjt/ai-workspace/issues">Report a problem</a></p>
 </footer>

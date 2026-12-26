@@ -1,4 +1,5 @@
 """The Zorin OS app's files fit together (the scripts themselves run in CI on Ubuntu 24.04)."""
+import importlib.util
 import json
 import os
 import re
@@ -9,6 +10,7 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest import mock
 import xml.etree.ElementTree as ET
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -466,7 +468,7 @@ class DesktopTest(unittest.TestCase):
                                  "aibuttons", "aicenter", "aiwindows", "aipreview", "ailock",
                                  "aiwriting", "aishots", "aisystem", "aimodes", "aicontrol", "ainote", "airestore", "aifind", "ainames", "aicaptions", "aigames",
                                  "phone", "phonenotify", "phonecalls", "phonemedia", "phonesound", "phonecode", "phonelock",
-                                 "screenkeys", "recorder", "studio", "aireply", "aistudio", "plans", "aiplans", "aiguide", "aipractice", "shelf", "gestures", "softwindows", "scrolllevels", "findpointer", "livewall", "wplans", "wcountdown", "wprices", "wmusic", "wphoto", "locked", "guest", "asklock", "aikeys", "readaloud", "aitranslate", "aierror", "aifolder", "recall", "dns", "lowdata", "netuse", "sensors", "photosearch", "tidy", "island", "standby", "sounds", "focus", "eyebreaks", "screentime", "persiancal", "screentools", "windowtools", "awake", "sets", "snippets",
+                                 "screenkeys", "recorder", "studio", "aireply", "aistudio", "plans", "aiplans", "aiguide", "aipractice", "shelf", "gestures", "softwindows", "scrolllevels", "findpointer", "livewall", "wplans", "wcountdown", "wprices", "wmusic", "wphoto", "locked", "guest", "asklock", "aiplayer", "aibrowser", "aimail", "aikeys", "readaloud", "aitranslate", "aierror", "aifolder", "recall", "dns", "lowdata", "netuse", "sensors", "photosearch", "tidy", "island", "standby", "sounds", "focus", "eyebreaks", "screentime", "persiancal", "screentools", "windowtools", "awake", "sets", "snippets",
                                  "phonebattery", "phonepause", "aiphone"})
         for name in names:
             self.assertIn(name, aiw)
@@ -629,6 +631,246 @@ class DesktopTest(unittest.TestCase):
             self.assertEqual(call("get", "code")[1]["here"], True)  # it is there: nothing is loaded
             self.assertNotEqual(call("get", "../x")[0], 0)
 
+    def test_browser(self):
+        """Browser: only a question about a page comes out of its sandbox, only while it is on; the ID, the colour, the pinned ad blocker"""
+        script = os.path.join(ROOT, "app", "browser", "browser.py")
+        spec = importlib.util.spec_from_file_location("aiw_browser", script)
+        with tempfile.TemporaryDirectory() as home:
+            with mock.patch.dict(os.environ, {"HOME": home, "XDG_DATA_HOME": os.path.join(home, "data"), "XDG_CONFIG_HOME": os.path.join(home, "conf"), "XDG_RUNTIME_DIR": home}):
+                b = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(b)
+            self.assertRegex(b.extension_id(), r"^[a-p]{32}$")
+            self.assertRegex(b.BLOCK_SUM, r"^[0-9a-f]{64}$")
+            os.makedirs(os.path.join(home, "data", "aiworkspace", "colours"))
+            with open(os.path.join(home, "data", "aiworkspace", "colours", "gtk-4.0.css"), "w", encoding="utf-8") as f:
+                f.write("@define-color accent_bg_color #E05297;")
+            b.prepare()
+            prefs = os.path.join(b.CONFIG, "Default", "Preferences")
+            with open(prefs, encoding="utf-8") as f:
+                first = json.load(f)
+            self.assertEqual(first["browser"]["theme"]["user_color2"], int("ffe05297", 16) - (1 << 32))
+            self.assertEqual(first["default_search_provider_data"]["template_url_data"]["keyword"], "duckduckgo.com")
+            with open(os.path.join(b.CONFIG, "NativeMessagingHosts", "org.aiworkspace.claude.json"), encoding="utf-8") as f:
+                self.assertEqual(json.load(f)["allowed_origins"], [f"chrome-extension://{b.extension_id()}/"])
+            first["browser"]["theme"]["user_color2"] = -5  # their own colour, chosen in the browser, and their own things
+            first["mine"] = 1
+            del first["default_search_provider_data"]
+            with open(prefs, "w", encoding="utf-8") as f:
+                json.dump(first, f)
+            b.prepare()
+            with open(prefs, encoding="utf-8") as f:
+                again = json.load(f)
+            self.assertEqual((again["browser"]["theme"]["user_color2"], again["mine"], "default_search_provider_data" in again), (-5, 1, False))
+            with open(prefs, "w", encoding="utf-8") as f:
+                f.write("{broken")
+            b.prepare()
+            with open(prefs, encoding="utf-8") as f:
+                self.assertEqual(f.read(), "{broken")  # never written over
+
+            asked = []
+
+            def quick(cmd, **kw):
+                asked.append((cmd[1:], json.loads(kw["input"])))
+                return subprocess.CompletedProcess(cmd, 0, '{"ok": true, "text": "Tea."}', "")
+            server = b.listen()
+            try:
+                self.assertEqual(os.stat(b.SOCKETS).st_mode & 0o777, 0o700)
+                self.assertIsNone(b.listen())
+
+                def ask(raw):
+                    done = subprocess.Popen([sys.executable, os.path.join(ROOT, "app", "browser", "host.py")], env=dict(os.environ, XDG_RUNTIME_DIR=home), stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+                    out = done.communicate(len(raw).to_bytes(4, sys.byteorder) + raw, timeout=20)[0]
+                    self.assertEqual(int.from_bytes(out[:4], sys.byteorder), len(out) - 4)
+                    return json.loads(out[4:])
+                real = subprocess.run
+                with mock.patch.object(b.subprocess, "run", quick):
+                    self.assertEqual(ask(json.dumps({"kind": "summary", "text": "x" * 90000, "task": "controls", "before": [{"question": "a", "answer": "b", "c": 1}, "no"]}).encode()), {"ok": True, "text": "Tea."})
+                    self.assertFalse(ask(b"[1]")["ok"])
+                    self.assertFalse(ask(b"not json")["ok"])
+                    self.assertFalse(ask(b"x" * (b.LIMIT + 10))["ok"])
+                    os.makedirs(os.path.dirname(b.SETTINGS))
+                    with open(b.SETTINGS, "w", encoding="utf-8") as f:
+                        f.write("aibrowser=off\n")
+                    self.assertIn("switched off", ask(b'{"text": "x"}')["error"])
+                self.assertIs(subprocess.run, real)
+                (cmd, sent), = asked
+                self.assertEqual((cmd[-1], len(sent["text"]), sent["before"], "task" in sent), ("page", 80000, [{"question": "a", "answer": "b"}], False))
+            finally:
+                server.close()
+            seen = []
+            with mock.patch.object(b, "here", lambda: True), mock.patch.object(b, "running", lambda: True), mock.patch.object(b, "listen", lambda: None), \
+                    mock.patch.object(b.subprocess, "run", lambda cmd, **_: seen.append(cmd) or subprocess.CompletedProcess(cmd, 0)):
+                b.open_browser(["--no-sandbox", "--user-data-dir=/x", "example.com", "https://a.b/c", ""])
+            self.assertEqual(seen[0][-2:], ["https://example.com", "https://a.b/c"])
+            self.assertFalse([a for a in seen[0] if "sandbox" in a or "/x" in a or "host" in a.split("=")[0]])
+        manifest = json.loads(read("app", "browser", "extension", "manifest.json"))
+        for name in ("start.html", "panel.html", "back.js", *manifest["icons"].values()):
+            self.assertTrue(os.path.isfile(os.path.join(ROOT, "app", "browser", "extension", name)), name)
+        for name in ("start.js", "panel.js"):  # words of a page are never put in as HTML
+            self.assertNotRegex(read("app", "browser", "extension", name), r"innerHTML|insertAdjacentHTML|eval\(")
+
+    def test_mail(self):
+        """Mail: folders, messages (never their scripts), answers without tricks in the addresses, nothing deleted by mistake"""
+        spec = importlib.util.spec_from_file_location("aiw_mail", os.path.join(ROOT, "app", "mail", "mail.py"))
+        m = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(m)
+        self.assertEqual((m.utf7("&BqkGJwYxBkcGJw-"), m.utf7("A &- B")), ("کارها", "A & B"))
+        self.assertEqual((m.clean_name("../../etc/pass\u202ewd"), m.clean_name("C:\\x\\a b.pdf"), m.clean_name("..")), ("pass_wd", "a b.pdf", "file"))
+        words, remote = m.from_html('<head><title>T</title></head><style>x</style><div style="display:none">secret</div><p>Hi&nbsp;<b>you</b></p><script>bad()</script><ul><li>one<li>two</ul><img src="//t.example/p.gif">')
+        self.assertEqual((words, remote), ("Hi you\n\n- one\n- two", True))
+        self.assertEqual(m.from_html("<div style='display:none'><br>x<img src=a></div>seen")[0], "seen")
+        letter = m.EmailMessage()
+        letter["From"], letter["To"], letter["Subject"] = "Sara <s@x.org>", "me@x.org, Ali <ali@x.org>", "سلام"
+        letter.set_content("متن")
+        letter.add_alternative('<p>متن</p><img src="cid:a1">', subtype="html")
+        letter.get_payload()[1].add_related(b"PNG", maintype="image", subtype="png", cid="<a1>")
+        letter.add_attachment(b"%PDF", maintype="application", subtype="pdf", filename="a/b.pdf")
+        got = m.parse(letter.as_bytes())
+        self.assertEqual((got["subject"], got["from"], [p["address"] for p in got["to"]], got["text"]), ("سلام", {"name": "Sara", "address": "s@x.org"}, ["me@x.org", "ali@x.org"], "متن"))
+        self.assertIn("data:image/png;base64,UE5H", got["html"])
+        self.assertEqual([(f["name"], f["size"]) for f in got["files"]], [("b.pdf", 4)])
+        self.assertEqual(m.parse(b"Content-Type: text/plain; charset=nonsense\r\nDate: never\r\n\r\n" + "سلام".encode("cp1256"))["text"], "سلام")
+        for broken in (b"", b"\xff\xfe\x00", b"From: \r\nContent-Type: multipart/mixed; boundary=\r\n\r\n--", b"Subject: =?utf-8?b?!!!?=\r\n\r\nx"):
+            self.assertIsInstance(m.parse(broken)["text"], str)
+        self.assertRaises(m.Say, m.guesses, "x@outlook.com")
+        self.assertEqual(m.guesses("x@Gmail.com")[0][0], "imap.gmail.com")
+        with mock.patch.object(m, "autoconfig", lambda d: None):
+            self.assertEqual(m.guesses("x@shop.ir")[0], ("imap.shop.ir", "smtp.shop.ir", 465))
+
+        a = m.Account()
+        a.address, a.servers = "me@x.org", ("imap.x.org", "smtp.x.org", 465)
+        out = a.letter({"to": "Sara <s@x.org>", "subject": "Hi\r\nBcc: spy@x.org", "text": "سلام\nخط", "message_id": "<1@x>"})
+        self.assertEqual((out["Subject"], out["Bcc"], out["In-Reply-To"], out["Message-ID"].rpartition("@")[2]), ("Hi Bcc: spy@x.org", None, "<1@x>", "x.org>"))
+        self.assertIn('dir="auto"', out.get_body(("html",)).get_content())
+        sent = []
+
+        class Smtp:
+            def send_message(self, msg, sender, everyone):
+                sent.append((sender, everyone, "Bcc" in msg))
+                return {}
+
+            def quit(self):
+                pass
+        a.smtp, a.role = Smtp, lambda role: {"trash": "Trash", "junk": "Junk", "drafts": "Drafts"}.get(role)
+        a.send({"to": "s@x.org", "bcc": "Ali <ali@x.org>", "subject": "x", "text": "y"})
+        self.assertEqual(sent, [("me@x.org", ["s@x.org", "ali@x.org"], False)])
+        for wrong in ("", "nobody", "a@b"):
+            self.assertRaises(m.Say, a.send, {"to": wrong, "text": ""})
+        self.assertEqual(len(sent), 1)
+
+        calls = []
+
+        class Imap:
+            capabilities = ("IMAP4REV1", "UIDPLUS")
+
+            def uid(self, *what):
+                calls.append(what)
+                return "OK", [b""]
+        a.select = lambda folder: Imap()
+        self.assertRaises(m.Say, a.move, {"folder": "INBOX", "uid": 7, "gone": True})
+        self.assertRaises(m.Say, a.move, {"folder": "INBOX", "uid": 7, "to": "nowhere"})
+        self.assertEqual(calls, [])
+        a.move({"folder": "INBOX", "uid": 7, "to": "trash"})
+        self.assertEqual(calls, [("COPY", "7", '"Trash"'), ("STORE", "7", "+FLAGS.SILENT", "(\\Deleted)"), ("EXPUNGE", "7")])
+        self.assertRaises(ValueError, a.move, {"folder": "INBOX", "uid": "7 1:*", "to": "trash"})
+
+        tried = []
+
+        def refuse(servers):
+            tried.append(servers)
+            raise m.imaplib.IMAP4.error("no")
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(m, "DATA", tmp), mock.patch.object(m, "autoconfig", lambda d: None):
+            b = m.Account()
+            b.connect = refuse
+            self.assertRaises(m.imaplib.IMAP4.error, b.hello, {"address": "me@shop.ir", "password": "x"})
+            self.assertEqual(len(tried), 1)  # a wrong password is not tried at other servers
+        self.assertNotIn("CERT_NONE", read("app", "mail", "mail.py"))
+        window = read("app", "mail", "mail.js")
+        self.assertIn("enable_javascript: false", window)
+        self.assertNotRegex(window, r"(?m)^\s*[^/\n]*await import")
+        if shutil.which("node"):
+            with tempfile.TemporaryDirectory() as tmp:
+                shutil.copy(os.path.join(ROOT, "app", "mail", "letters.js"), os.path.join(tmp, "l.mjs"))
+                with open(os.path.join(tmp, "t.mjs"), "w", encoding="utf-8") as f:
+                    f.write("""import assert from 'node:assert'; import * as l from './l.mjs';
+const now = new Date(2026, 11, 26, 9, 0), at = (...d) => new Date(...d) / 1000;
+assert.deepEqual([at(2026, 11, 26, 8, 5), at(2026, 11, 25, 23, 0), at(2026, 11, 22, 1), at(2026, 2, 3), at(2024, 2, 3), 0].map(t => l.shortTime(t, now)), ['08:05', 'Yesterday', 'Tuesday', '3 Mar', '3 Mar 2024', '']);
+const m = {from: {name: 'Sara "S"', address: 's@x.org'}, reply: [], to: [{name: '', address: 'ME@x.org'}, {name: 'Ali', address: 'ali@x.org'}], cc: [{name: '', address: 'ali@x.org'}], subject: 'Hi', text: 'a\\n\\nb', date: 0, message_id: '<1>', references: ''};
+let r = l.answer(m, 'me@x.org', true);
+assert.deepEqual([r.to, r.cc, r.subject, r.message_id], ['"Sara S" <s@x.org>', 'Ali <ali@x.org>', 'Re: Hi', '<1>']); assert(r.text.endsWith('> a\\n>\\n> b'));
+assert.equal(l.answer(m, 'me@x.org').cc, ''); assert.equal(l.answer({...m, subject: 'RE: x'}, 'me@x.org').subject, 'RE: x');
+assert.equal(l.answer({...m, from: {name: '', address: 'me@x.org'}}, 'me@x.org').to, 'ME@x.org, Ali <ali@x.org>');
+r = l.mailto('mailto:a@b.co?subject=Hi%20you%0AX&body=1%0D%0A2&attach=/etc/passwd&cc=c@d.co&bad=%zz'); assert.deepEqual(r, {to: 'a@b.co', cc: 'c@d.co', bcc: '', subject: 'Hi you X', text: '1\\n2'});
+r = l.linked('<b> https://x.org/a?b=1&c="2". end'); assert(r.startsWith('&lt;b&gt; <a href="https://x.org/a?b=1&amp;c="')); assert(!/<b>/.test(r));
+assert(!l.closed('<p>', false).includes('https:')); assert(l.closed('<p>', true).includes("default-src 'none'"));
+assert.equal(l.appPassword('x@gmail.com')[1], 'https://myaccount.google.com/apppasswords'); assert.equal(l.appPassword('x@shop.ir'), null);""")
+                done = subprocess.run(["node", os.path.join(tmp, "t.mjs")], capture_output=True, text=True, check=False)
+                self.assertEqual(done.returncode, 0, done.stderr)
+
+    def test_player(self):
+        """Player: names, lengths and covers from the files' own tags; subtitles and song words; the lists of Claude"""
+        def frame(name, body):
+            return name + len(body).to_bytes(4, "big") + b"\x00\x00" + body
+
+        def id3(*frames):
+            body = b"".join(frames)
+            return b"ID3\x03\x00\x00" + bytes((len(body) >> s) & 0x7f for s in (21, 14, 7, 0)) + body
+        png = b"\x89PNG\r\n\x1a\n" + b"x" * 40
+        sound = (b"\xff\xfb\x90\x00" + b"\x00" * 413) * 100  # 128 kbit/s, 44.1 kHz
+        with tempfile.TemporaryDirectory() as home:
+            env = dict(os.environ, HOME=home, XDG_DATA_HOME=os.path.join(home, "data"), PATH="/usr/bin:/bin")
+            music = os.path.join(home, "Music")
+            os.makedirs(os.path.join(music, ".hidden"))
+            os.makedirs(os.path.join(home, "Videos"))
+            files = {
+                "a.mp3": id3(frame(b"TIT2", b"\x01" + "گل یخ".encode("utf-16")), frame(b"TPE1", b"\x00Nila"), frame(b"TRCK", b"\x003/9"), frame(b"APIC", b"\x00image/png\x00\x03\x00" + png)) + sound,
+                "old.mp3": id3(frame(b"TIT2", b"\x00" + "سلام".encode("cp1256"))) + sound,
+                "Mina - Blue_door [320kbps].mp3": sound,
+                "broken.flac": b"fLaC\x84\xff", "broken.m4a": b"\x00\x00\x00\x18ftypM4A \x00\x00\x00\x01moov", "broken.ogg": b"OggS\x00", "empty.mp3": b"",
+                ".hidden/no.mp3": sound, "notes.txt": b"no", "../Videos/Trip - Kish.mkv": b"x",
+            }
+            for name, data in files.items():
+                with open(os.path.join(music, name), "wb") as f:
+                    f.write(data)
+            script = os.path.join(ROOT, "app", "player", "library.py")
+
+            def scan():
+                return json.loads(subprocess.run([sys.executable, "-I", script, "scan"], env=env, capture_output=True, text=True, check=True).stdout)
+            got = scan()
+            songs = {os.path.basename(s["path"]): s for s in got["songs"]}
+            self.assertEqual(set(songs), {"a.mp3", "old.mp3", "Mina - Blue_door [320kbps].mp3", "broken.flac", "broken.m4a", "broken.ogg", "empty.mp3"})
+            a = songs["a.mp3"]
+            self.assertEqual((a["title"], a["artist"], a["track"], a["seconds"]), ("گل یخ", "Nila", 3, 3))
+            with open(a["cover"], "rb") as f:
+                self.assertEqual(f.read(), png)
+            self.assertEqual(songs["old.mp3"]["title"], "سلام")  # the letters of an old Windows
+            blue = songs["Mina - Blue_door [320kbps].mp3"]
+            self.assertEqual((blue["title"], blue["artist"]), ("Blue door", "Mina"))
+            self.assertEqual([v["title"] for v in got["videos"]], ["Trip - Kish"])
+            self.assertEqual(scan()["songs"], got["songs"])  # from what it remembers
+        # Spotify: only its own app plays, and a cover comes from nowhere else
+        spotify = read("app", "player", "spotify.js")
+        self.assertIn("i\\.scdn\\.co|open\\.spotify\\.com", spotify)
+        self.assertNotRegex(spotify.split("\nimport", 1)[1], r"password|token|client_id")
+        # no words of the person's files leave the PC but names, and only with the setting on
+        text = read("app", "player", "player.js")
+        self.assertIn("conf.aiplayer === 'on'", text)
+        self.assertIn("songs.map(s => [s.title, s.artist, s.album])", text)
+        node = shutil.which("node")
+        if node:
+            with tempfile.TemporaryDirectory() as tmp:
+                shutil.copy(os.path.join(ROOT, "app", "player", "subs.js"), os.path.join(tmp, "subs.mjs"))
+                with open(os.path.join(tmp, "t.mjs"), "w", encoding="utf-8") as f:
+                    f.write("""import {parseSubs, parseWords, wordsAt, long} from './subs.mjs';
+const s = parseSubs('\\ufeff1\\r\\n00:00:01,500 --> 00:00:03,000\\r\\n<i>سلام</i>\\r\\n\\r\\n2\\r\\n00:00:02,000 --> 00:01:04,000\\r\\nTwo\\r\\nlines\\r\\n\\r\\nbroken');
+const w = parseWords('[ar:x]\\n[00:01.50][00:09.00]again\\n[00:04.00]next');
+console.log(JSON.stringify([s, wordsAt(s, 2.5), wordsAt(s, 70), w, parseSubs('WEBVTT\\n\\n00:01.000 --> 00:02.000 line:80%\\nhi')[0], long(3725), long(65)]));""")
+                out = json.loads(subprocess.run([node, os.path.join(tmp, "t.mjs")], capture_output=True, text=True, check=True).stdout)
+            self.assertEqual(out[0], [[1.5, 3, "سلام"], [2, 64, "Two\nlines"]])
+            self.assertEqual(out[1:3], ["سلام\nTwo\nlines", ""])
+            self.assertEqual(out[3], [[1.5, 4, "again"], [4, 9, "next"], [9, 19, "again"]])
+            self.assertEqual(out[4:], [[1, 2, "hi"], "1:02:05", "1:05"])
+
     def test_updates(self):
         """Settings › Updates: the published latest.txt is the version and then the news, and "off" stays off after an update."""
         news = read("app", "news.txt")
@@ -671,8 +913,8 @@ class DesktopTest(unittest.TestCase):
         """One app in the app menu (Settings); the other entries are hidden, those of older versions are removed."""
         setup = read("app", "setup.sh")
         entries = re.findall(r'write_desktop "\$APPS/aiworkspace-(\w+)\.desktop"((?:\\\n|[^\n])*)', setup)
-        self.assertEqual({name for name, _ in entries}, {"home", "ask", "claude", "undo", "shots", "rename", "studio"})
-        self.assertEqual([name for name, rest in entries if "$hidden" not in rest], ["home"])
+        self.assertEqual({name for name, _ in entries}, {"home", "ask", "claude", "undo", "shots", "rename", "studio", "player", "mail"})
+        self.assertEqual([name for name, rest in entries if "$hidden" not in rest], ["home", "player", "mail"])  # and our own apps (the owner's wish for 1.0)
         for old in ("taste", "health", "update"):
             self.assertIn(f'"$APPS/aiworkspace-{old}.desktop"', setup[setup.index("rm -f"):])
         # GNOME leaves a tile's menu behind when only the tile is destroyed: every off/on would leave one more
