@@ -1,4 +1,5 @@
 2026-12-26
+- Browser: our own browser, built on Chromium without Google’s parts, in your theme’s colour, with ads blocked and Claude beside the page: sum it up, read it in Persian, or ask. The first click gets it (about 450 MB)
 - Player: a new app for your music and videos, with subtitles, song words, a Spotify page and lists of songs by Claude
 - Stock apps: Telegram, VS Code, Spotify and Photopea (edits photos and PSD files like Photoshop), one click each at the top of Settings › Tools
 2026-12-25

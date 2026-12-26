@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Claude</title>
+<link rel="stylesheet" href="look.css">
+<link rel="stylesheet" href="panel.css">
+</head>
+<body>
+<header>
+  <img src="claude-32.png" alt="" width="22" height="22">
+  <div><b id="title">This page</b><small id="about"></small></div>
+</header>
+<div id="talk" aria-live="polite"></div>
+<div id="quick">
+  <button type="button" data-kind="summary" title="The page in a few sentences">Sum up</button>
+  <button type="button" data-kind="persian" title="What it says, in Persian">In Persian</button>
+  <button type="button" data-kind="simple" title="In easy words">Explain simply</button>
+</div>
+<form id="ask">
+  <textarea id="words" rows="1" dir="auto" placeholder="Ask about this page" aria-label="Ask about this page"></textarea>
+  <button id="send" title="Send">Ask</button>
+</form>
+<script src="panel.js"></script>
+</body>
+</html>

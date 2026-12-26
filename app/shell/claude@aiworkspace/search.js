@@ -67,6 +67,7 @@ export const FEATURES = [
     ['locked', 'locked', 'Locked folder', 'Opens with its password; click again to lock it', 'system-lock-screen-symbolic', 'locked folder private secret password vault hide encrypt safe قفل پوشه رمز مخفی خصوصی'],
     ['guest', 'guest', 'Guest mode', 'Someone else uses this PC for a moment; your things are away', 'avatar-default-symbolic', 'guest mode friend child lend someone else hide private مهمان دوست بچه خصوصی'],
     ['player', 'enabled', 'Player', 'Your music and videos', 'multimedia-player-symbolic', 'music video song film movie play mp3 album listen watch player'],
+    ['browser', 'enabled', 'Browser', 'Websites, with Claude beside the page', 'web-browser-symbolic', 'browser internet web website chrome chromium page read site open'],
     ['readaloud', 'readaloud', 'Read the selected text aloud', 'Persian and English; again to stop', 'audio-speakers-symbolic', 'read aloud speak text to speech listen article voice out loud'],
     ['askfolder', 'aifolder', 'Ask your documents', 'An answer with the file and page', 'folder-open-symbolic', 'ask folder pdf documents question answer study book lecture contract find in files'],
     ['seen', '', 'What was on the screen before', 'The screen memory', 'document-open-recent-symbolic', 'seen before yesterday that site page history recall rewind remember screen memory saw'],

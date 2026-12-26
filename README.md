@@ -108,6 +108,9 @@ It updates itself every day; Settings › **Updates** shows what is new and can 
 - **Show me how:** say what you want to do; Claude puts a frame around the button to press, step by step.
 - **English practice:** a spoken conversation at your level, with gentle corrections.
 - **Screen recorder:** the screen, a part or a window, with your voice, the PC's sound and you in a small circle.
+- **Browser:** [ungoogled Chromium](https://github.com/ungoogled-software/ungoogled-chromium) (from Flathub, after your first click) with a start page of our own in your theme's colour, the ad
+  blocker [uBlock Origin Lite](https://github.com/uBlockOrigin/uBOL-home) (GPL-3.0), and Claude in a panel beside the page: Sum up, In Persian, Explain simply, or your own question. The words of the
+  page are sent only when you click, and Claude can do nothing in the browser. It becomes the browser for all links only if you switch that on.
 - **Player:** an app for the music and videos on this PC, in your theme's colour. Albums, a Liked list, subtitles (`.srt`, `.vtt`), song words (`.lrc`); videos go on
   where you stopped. For files the PC can't play yet, it gets the missing part with one click. The Spotify page searches and controls Spotify's own app, with your account.
 - **Stock apps:** Telegram, VS Code, Spotify and Photopea, one click each in Settings › Tools. Nothing is loaded before you click.
@@ -174,6 +177,7 @@ Open **Settings › 4lii's Taste**. Start with **Simple**, **Balanced** or **Eve
 | Sensitivity | Easy: wakes even when you say it quietly, sometimes by mistake. Strict: only when it’s clear. |
 | Length | Short: a sentence or two. Detailed: with the reasons and steps. |
 | Keep history | The last 30 questions and answers, between log-ins |
+| Beside a website | In Browser: sum up the page, what it says in Persian, or your own question. The words of the page are sent only when you click. |
 | Lists of songs | In Player’s search: “calm songs for working”. Claude chooses from the names of your songs, never the songs themselves. |
 | Ask Claude on the lock screen | Short questions: the time, the weather, anything general. It sees nothing of yours there, and what needs the PC waits until you unlock. |
 | Show me how | Say what you want to do, and Claude puts a frame around the button to press, step by step. You press it yourself |

@@ -1,4 +1,5 @@
 """The Zorin OS app's files fit together (the scripts themselves run in CI on Ubuntu 24.04)."""
+import importlib.util
 import json
 import os
 import re
@@ -9,6 +10,7 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest import mock
 import xml.etree.ElementTree as ET
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -466,7 +468,7 @@ class DesktopTest(unittest.TestCase):
                                  "aibuttons", "aicenter", "aiwindows", "aipreview", "ailock",
                                  "aiwriting", "aishots", "aisystem", "aimodes", "aicontrol", "ainote", "airestore", "aifind", "ainames", "aicaptions", "aigames",
                                  "phone", "phonenotify", "phonecalls", "phonemedia", "phonesound", "phonecode", "phonelock",
-                                 "screenkeys", "recorder", "studio", "aireply", "aistudio", "plans", "aiplans", "aiguide", "aipractice", "shelf", "gestures", "softwindows", "scrolllevels", "findpointer", "livewall", "wplans", "wcountdown", "wprices", "wmusic", "wphoto", "locked", "guest", "asklock", "aiplayer", "aikeys", "readaloud", "aitranslate", "aierror", "aifolder", "recall", "dns", "lowdata", "netuse", "sensors", "photosearch", "tidy", "island", "standby", "sounds", "focus", "eyebreaks", "screentime", "persiancal", "screentools", "windowtools", "awake", "sets", "snippets",
+                                 "screenkeys", "recorder", "studio", "aireply", "aistudio", "plans", "aiplans", "aiguide", "aipractice", "shelf", "gestures", "softwindows", "scrolllevels", "findpointer", "livewall", "wplans", "wcountdown", "wprices", "wmusic", "wphoto", "locked", "guest", "asklock", "aiplayer", "aibrowser", "aikeys", "readaloud", "aitranslate", "aierror", "aifolder", "recall", "dns", "lowdata", "netuse", "sensors", "photosearch", "tidy", "island", "standby", "sounds", "focus", "eyebreaks", "screentime", "persiancal", "screentools", "windowtools", "awake", "sets", "snippets",
                                  "phonebattery", "phonepause", "aiphone"})
         for name in names:
             self.assertIn(name, aiw)
@@ -628,6 +630,84 @@ class DesktopTest(unittest.TestCase):
             self.assertEqual([a["id"] for a in call("list")[1] if a["here"]], ["code"])
             self.assertEqual(call("get", "code")[1]["here"], True)  # it is there: nothing is loaded
             self.assertNotEqual(call("get", "../x")[0], 0)
+
+    def test_browser(self):
+        """Browser: only a question about a page comes out of its sandbox, only while it is on; the ID, the colour, the pinned ad blocker"""
+        script = os.path.join(ROOT, "app", "browser", "browser.py")
+        spec = importlib.util.spec_from_file_location("aiw_browser", script)
+        with tempfile.TemporaryDirectory() as home:
+            with mock.patch.dict(os.environ, {"HOME": home, "XDG_DATA_HOME": os.path.join(home, "data"), "XDG_CONFIG_HOME": os.path.join(home, "conf"), "XDG_RUNTIME_DIR": home}):
+                b = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(b)
+            self.assertRegex(b.extension_id(), r"^[a-p]{32}$")
+            self.assertRegex(b.BLOCK_SUM, r"^[0-9a-f]{64}$")
+            os.makedirs(os.path.join(home, "data", "aiworkspace", "colours"))
+            with open(os.path.join(home, "data", "aiworkspace", "colours", "gtk-4.0.css"), "w", encoding="utf-8") as f:
+                f.write("@define-color accent_bg_color #E05297;")
+            b.prepare()
+            prefs = os.path.join(b.CONFIG, "Default", "Preferences")
+            with open(prefs, encoding="utf-8") as f:
+                first = json.load(f)
+            self.assertEqual(first["browser"]["theme"]["user_color2"], int("ffe05297", 16) - (1 << 32))
+            self.assertEqual(first["default_search_provider_data"]["template_url_data"]["keyword"], "duckduckgo.com")
+            with open(os.path.join(b.CONFIG, "NativeMessagingHosts", "org.aiworkspace.claude.json"), encoding="utf-8") as f:
+                self.assertEqual(json.load(f)["allowed_origins"], [f"chrome-extension://{b.extension_id()}/"])
+            first["browser"]["theme"]["user_color2"] = -5  # their own colour, chosen in the browser, and their own things
+            first["mine"] = 1
+            del first["default_search_provider_data"]
+            with open(prefs, "w", encoding="utf-8") as f:
+                json.dump(first, f)
+            b.prepare()
+            with open(prefs, encoding="utf-8") as f:
+                again = json.load(f)
+            self.assertEqual((again["browser"]["theme"]["user_color2"], again["mine"], "default_search_provider_data" in again), (-5, 1, False))
+            with open(prefs, "w", encoding="utf-8") as f:
+                f.write("{broken")
+            b.prepare()
+            with open(prefs, encoding="utf-8") as f:
+                self.assertEqual(f.read(), "{broken")  # never written over
+
+            asked = []
+
+            def quick(cmd, **kw):
+                asked.append((cmd[1:], json.loads(kw["input"])))
+                return subprocess.CompletedProcess(cmd, 0, '{"ok": true, "text": "Tea."}', "")
+            server = b.listen()
+            try:
+                self.assertEqual(os.stat(b.SOCKETS).st_mode & 0o777, 0o700)
+                self.assertIsNone(b.listen())
+
+                def ask(raw):
+                    done = subprocess.Popen([sys.executable, os.path.join(ROOT, "app", "browser", "host.py")], env=dict(os.environ, XDG_RUNTIME_DIR=home), stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+                    out = done.communicate(len(raw).to_bytes(4, sys.byteorder) + raw, timeout=20)[0]
+                    self.assertEqual(int.from_bytes(out[:4], sys.byteorder), len(out) - 4)
+                    return json.loads(out[4:])
+                real = subprocess.run
+                with mock.patch.object(b.subprocess, "run", quick):
+                    self.assertEqual(ask(json.dumps({"kind": "summary", "text": "x" * 90000, "task": "controls", "before": [{"question": "a", "answer": "b", "c": 1}, "no"]}).encode()), {"ok": True, "text": "Tea."})
+                    self.assertFalse(ask(b"[1]")["ok"])
+                    self.assertFalse(ask(b"not json")["ok"])
+                    self.assertFalse(ask(b"x" * (b.LIMIT + 10))["ok"])
+                    os.makedirs(os.path.dirname(b.SETTINGS))
+                    with open(b.SETTINGS, "w", encoding="utf-8") as f:
+                        f.write("aibrowser=off\n")
+                    self.assertIn("switched off", ask(b'{"text": "x"}')["error"])
+                self.assertIs(subprocess.run, real)
+                (cmd, sent), = asked
+                self.assertEqual((cmd[-1], len(sent["text"]), sent["before"], "task" in sent), ("page", 80000, [{"question": "a", "answer": "b"}], False))
+            finally:
+                server.close()
+            seen = []
+            with mock.patch.object(b, "here", lambda: True), mock.patch.object(b, "running", lambda: True), mock.patch.object(b, "listen", lambda: None), \
+                    mock.patch.object(b.subprocess, "run", lambda cmd, **_: seen.append(cmd) or subprocess.CompletedProcess(cmd, 0)):
+                b.open_browser(["--no-sandbox", "--user-data-dir=/x", "example.com", "https://a.b/c", ""])
+            self.assertEqual(seen[0][-2:], ["https://example.com", "https://a.b/c"])
+            self.assertFalse([a for a in seen[0] if "sandbox" in a or "/x" in a or "host" in a.split("=")[0]])
+        manifest = json.loads(read("app", "browser", "extension", "manifest.json"))
+        for name in ("start.html", "panel.html", "back.js", *manifest["icons"].values()):
+            self.assertTrue(os.path.isfile(os.path.join(ROOT, "app", "browser", "extension", name)), name)
+        for name in ("start.js", "panel.js"):  # words of a page are never put in as HTML
+            self.assertNotRegex(read("app", "browser", "extension", name), r"innerHTML|insertAdjacentHTML|eval\(")
 
     def test_player(self):
         """Player: names, lengths and covers from the files' own tags; subtitles and song words; the lists of Claude"""

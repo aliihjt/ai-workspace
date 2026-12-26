@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "4lii OS",
+  "version": "1.0",
+  "description": "The start page and Claude beside the page.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA0GfL8eiZRGKcclDCFyBaO6qVFW62M9j7uj9Ag3nMlbNc/upQKTShBgpL+8kcV8VJvZiH+3mBKO2c6RZX6vrOsQvTOcA8tGeowrNdCzJ3VpyB8KzDfP9czAZpHwawOOfEbwuaqo8ri7Rj4hmUp+thILqY4jI15zkjDOsMEyJL91mBcATsuwt8V18XpqOPYbpN/IHGdKJLSkwklpOuf8DPSrPfb9lkqDKSh4UGGQUsixzfWLXguZKSFK1bxBpJgaQzvPfFfSrY5769esTkW+uabEvgMSq6pNQw6P6NFeIjY7TRafbvlUFUDqq4gd+OZTyIA7BBEAKv1IyhbC6Mt7i95QIDAQAB",
+  "minimum_chrome_version": "120",
+  "icons": {"16": "icon-16.png", "32": "icon-32.png", "48": "icon-48.png", "128": "icon-128.png"},
+  "chrome_url_overrides": {"newtab": "start.html"},
+  "action": {"default_title": "Ask Claude about this page", "default_icon": {"16": "claude-16.png", "32": "claude-32.png"}},
+  "side_panel": {"default_path": "panel.html"},
+  "background": {"service_worker": "back.js"},
+  "permissions": ["tabs", "sidePanel", "nativeMessaging", "topSites", "storage", "scripting", "contextMenus", "favicon"],
+  "host_permissions": ["http://*/*", "https://*/*"]
+}

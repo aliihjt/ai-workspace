@@ -91,6 +91,12 @@ CATEGORIES='AudioVideo;Audio;Video;Player;' write_desktop "$APPS/aiworkspace-pla
 StartupWMClass=org.aiworkspace.Player
 StartupNotify=true
 MimeType=audio/mpeg;audio/mp4;audio/x-m4a;audio/aac;audio/flac;audio/ogg;audio/x-vorbis+ogg;audio/x-opus+ogg;audio/opus;audio/x-wav;audio/vnd.wave;video/mp4;video/x-matroska;video/webm;video/quicktime;video/x-msvideo;video/mpeg;video/ogg;video/3gpp;"
+# the name of Chromium's own entry: links and the dock find it there, and there is only one icon
+CATEGORIES='Network;WebBrowser;' write_desktop "$APPS/io.github.ungoogled_software.ungoogled_chromium.desktop" 'Browser' 'Websites, with Claude beside the page' \
+    "$LOCALBIN/aiw browse %U" org.aiworkspace.Browser false "Keywords=web;internet;website;chromium;chrome;browser;
+StartupNotify=true
+StartupWMClass=chromium-browser
+MimeType=x-scheme-handler/http;x-scheme-handler/https;text/html;application/xhtml+xml;"
 write_desktop "$APPS/aiworkspace-undo.desktop" 'Undo 4lii OS' 'Remove 4lii OS from this PC' \
     "$LOCALBIN/aiw undo --wait" "$APP/assets/4lii.svg" true "$hidden"
 # GNOME's own Settings leaves the app menu; its button in the top-right menu opens ours too (aiw undo brings it back)
