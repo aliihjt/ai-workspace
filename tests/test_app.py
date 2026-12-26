@@ -2,6 +2,7 @@
 import importlib.util
 import json
 import os
+import pathlib
 import re
 import shutil
 import struct
@@ -41,7 +42,7 @@ class AppTest(unittest.TestCase):
 
     def test_menu_commands_exist(self):
         aiw = read("app", "aiw")
-        commands = set(re.findall(r"^    ([a-z-]+)\)$", aiw, re.M))
+        commands = {c for line in re.findall(r"^    ([a-z-]+(?: \| [a-z-]+)*)\)$", aiw, re.M) for c in line.split(" | ")}
         used = set(re.findall(r'\$LOCALBIN/aiw ([a-z-]+)', read("app", "setup.sh") + read("app", "common.sh")))
         self.assertTrue(used, "setup.sh makes no menu entries?")
         self.assertLessEqual(used, commands)
@@ -468,7 +469,7 @@ class DesktopTest(unittest.TestCase):
                                  "aibuttons", "aicenter", "aiwindows", "aipreview", "ailock",
                                  "aiwriting", "aishots", "aisystem", "aimodes", "aicontrol", "ainote", "airestore", "aifind", "ainames", "aicaptions", "aigames",
                                  "phone", "phonenotify", "phonecalls", "phonemedia", "phonesound", "phonecode", "phonelock",
-                                 "screenkeys", "recorder", "studio", "aireply", "aistudio", "plans", "aiplans", "aiguide", "aipractice", "shelf", "gestures", "softwindows", "scrolllevels", "findpointer", "livewall", "wplans", "wcountdown", "wprices", "wmusic", "wphoto", "locked", "guest", "asklock", "aiplayer", "aibrowser", "aimail", "aikeys", "readaloud", "aitranslate", "aierror", "aifolder", "recall", "dns", "lowdata", "netuse", "sensors", "photosearch", "tidy", "island", "standby", "sounds", "focus", "eyebreaks", "screentime", "persiancal", "screentools", "windowtools", "awake", "sets", "snippets",
+                                 "screenkeys", "recorder", "studio", "aireply", "aistudio", "plans", "aiplans", "aiguide", "aipractice", "shelf", "gestures", "softwindows", "scrolllevels", "findpointer", "livewall", "wplans", "wcountdown", "wprices", "wmusic", "wphoto", "locked", "guest", "asklock", "aiplayer", "aibrowser", "aimail", "aiphotos", "aidocuments", "ainotes", "aicalc", "airecordings", "ownapps", "aikeys", "readaloud", "aitranslate", "aierror", "aifolder", "recall", "dns", "lowdata", "netuse", "sensors", "photosearch", "tidy", "island", "standby", "sounds", "focus", "eyebreaks", "screentime", "persiancal", "screentools", "windowtools", "awake", "sets", "snippets",
                                  "phonebattery", "phonepause", "aiphone"})
         for name in names:
             self.assertIn(name, aiw)
@@ -871,6 +872,76 @@ console.log(JSON.stringify([s, wordsAt(s, 2.5), wordsAt(s, 70), w, parseSubs('WE
             self.assertEqual(out[3], [[1.5, 4, "again"], [4, 9, "next"], [9, 19, "again"]])
             self.assertEqual(out[4:], [[1, 2, "hi"], "1:02:05", "1:05"])
 
+    def test_own_apps(self):
+        """Photos, Documents, Notes, Calculator, Clock, Camera and the people of Mail; and the system's apps they stand in for"""
+        node = shutil.which("node")
+        if node:
+            with tempfile.TemporaryDirectory() as tmp:
+                for part in (("apps", "calc"), ("apps", "clocklist"), ("mail", "cards")):
+                    shutil.copy(os.path.join(ROOT, "app", *part) + ".js", os.path.join(tmp, part[1] + ".mjs"))
+                shutil.copy(os.path.join(ROOT, "tests", "apps.mjs"), tmp)
+                done = subprocess.run([node, os.path.join(tmp, "apps.mjs")], capture_output=True, text=True, check=False)
+            self.assertEqual((done.returncode, done.stdout.strip()), (0, "ok"), done.stderr)
+
+        def load(*where):
+            spec = importlib.util.spec_from_file_location("aiw_" + where[-1][:-3], os.path.join(ROOT, "app", *where))
+            m = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(m)
+            return m
+        # a box on a page that is turned lies at the same words
+        pdf = load("apps", "pdf.py")
+        paper = [0, 0, 600, 800]
+        self.assertEqual(pdf.on_paper(paper + [0], 0, 0, .5, .25), [0, 600, 300, 800])
+        self.assertEqual(pdf.on_paper(paper + [90], 0, 0, .5, .25), [0, 0, 150, 400])
+        self.assertEqual(pdf.on_paper(paper + [180], 0, 0, .5, .25), [300, 0, 600, 200])
+        self.assertEqual(pdf.note("(س)"), "<feff002806330029>")
+        # pictures: broken files give nothing, never an error
+        photos = load("apps", "photolib.py")
+        with tempfile.TemporaryDirectory() as tmp:
+            for n, raw in enumerate((b"", b"\xff\xd8", b"\xff\xd8\xff\xe1\x00\x10Exif\0\0II*\0\xff\xff\xff\xff", b"\xff\xd8\xff\xe1\xff\xffExif\0\0MM\0*\0\0\0\x08\0\xff")):
+                path = os.path.join(tmp, str(n))
+                with open(path, "wb") as f:
+                    f.write(raw)
+                self.assertIsInstance(photos.exif(path), dict)
+        # alarms: once is once, a timer goes away, and only our own units are touched
+        alarms = load("apps", "alarms.py")
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(alarms, "DATA", tmp), mock.patch.object(alarms, "FILE", os.path.join(tmp, "clock.json")), \
+                mock.patch.object(alarms, "UNITS", os.path.join(tmp, "units")), mock.patch.object(alarms, "systemctl", lambda *a: True):
+            all_ = alarms.load()
+            once = alarms.set_alarm(all_, {"time": "07:30", "days": alarms.words_to_days("once"), "name": "wake\nExecStart=x"})
+            daily = alarms.set_alarm(all_, {"time": "08:00", "days": alarms.words_to_days("daily"), "name": ""})
+            timer = alarms.timer(all_, 60, "Tea")
+            units = "".join(pathlib.Path(tmp, "units", n).read_text(encoding="utf-8") for n in os.listdir(os.path.join(tmp, "units")))
+            self.assertEqual((len(daily["days"]), once["days"], units.count("ExecStart=")), (7, [], 3))
+            for made in (once, timer, daily):
+                self.assertEqual(alarms.ring(all_, made["id"])[0]["id"], made["id"])
+            self.assertEqual(([a["on"] for a in all_["alarms"]], all_["timers"]), ([False, True], []))
+            self.assertRaises(Exception, alarms.set_alarm, all_, {"time": "25:00; rm", "days": [], "name": ""})
+        # the system's apps go out of the menu only when ours is there, and come back; the person's own files stay
+        own = load("system", "ownapps.py")
+        with tempfile.TemporaryDirectory() as tmp:
+            sys_, mine = os.path.join(tmp, "sys", "applications"), os.path.join(tmp, "me", "applications")
+            os.makedirs(sys_)
+            os.makedirs(mine)
+            for where, name, more in ((sys_, "org.gnome.eog", ""), (sys_, "org.gnome.Evince", ""), (sys_, "org.gnome.Calculator", ""), (sys_, "firefox", ""), (mine, "org.gnome.Calculator", ""),
+                                      (mine, "aiworkspace-photos", "MimeType=image/png;\n"), (mine, "aiworkspace-calculator", "")):
+                with open(os.path.join(where, name + ".desktop"), "w", encoding="utf-8") as f:
+                    f.write(f"[Desktop Entry]\nType=Application\nName={name}\nExec=true\n{more}")
+            before = sorted(os.listdir(mine))
+            env = {**os.environ, "HOME": tmp, "XDG_DATA_HOME": os.path.join(tmp, "me"), "XDG_DATA_DIRS": os.path.join(tmp, "sys"), "XDG_CONFIG_HOME": os.path.join(tmp, "conf"), "GSETTINGS_BACKEND": "memory"}
+
+            def run(what):
+                return subprocess.run([sys.executable, "-I", os.path.join(ROOT, "app", "system", "ownapps.py"), what], env=env, capture_output=True, text=True, check=True).stdout
+            for _twice in range(2):
+                run("on")
+            self.assertEqual(json.loads(run("state"))["hidden"], ["org.gnome.eog"])
+            self.assertIn("NoDisplay=true", pathlib.Path(mine, "org.gnome.eog.desktop").read_text(encoding="utf-8"))
+            run("off")
+            self.assertEqual([n for n in sorted(os.listdir(mine)) if n != "mimeinfo.cache"], before)
+        undo = re.search(r"^    undo\)$.*?^        ;;$", read("app", "aiw"), re.M | re.S).group()
+        self.assertLess(undo.index('ownapps.py" off >'), undo.index('"$APPS"/aiworkspace-*.desktop'))
+        self.assertIn('alarms.py" remove-all', undo)
+
     def test_updates(self):
         """Settings › Updates: the published latest.txt is the version and then the news, and "off" stays off after an update."""
         news = read("app", "news.txt")
@@ -913,8 +984,8 @@ console.log(JSON.stringify([s, wordsAt(s, 2.5), wordsAt(s, 70), w, parseSubs('WE
         """One app in the app menu (Settings); the other entries are hidden, those of older versions are removed."""
         setup = read("app", "setup.sh")
         entries = re.findall(r'write_desktop "\$APPS/aiworkspace-(\w+)\.desktop"((?:\\\n|[^\n])*)', setup)
-        self.assertEqual({name for name, _ in entries}, {"home", "ask", "claude", "undo", "shots", "rename", "studio", "player", "mail"})
-        self.assertEqual([name for name, rest in entries if "$hidden" not in rest], ["home", "player", "mail"])  # and our own apps (the owner's wish for 1.0)
+        self.assertEqual({name for name, _ in entries}, {"home", "ask", "claude", "undo", "shots", "rename", "studio", "player", "mail", "photos", "documents", "notes", "calculator", "clock", "camera"})
+        self.assertEqual([name for name, rest in entries if "$hidden" not in rest], ["home", "player", "mail", "photos", "documents", "notes", "calculator", "clock", "camera"])  # and our own apps (the owner's wish for 1.0)
         for old in ("taste", "health", "update"):
             self.assertIn(f'"$APPS/aiworkspace-{old}.desktop"', setup[setup.index("rm -f"):])
         # GNOME leaves a tile's menu behind when only the tile is destroyed: every off/on would leave one more

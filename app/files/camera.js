@@ -16,7 +16,7 @@ try {
     print(`The camera can’t be used here: ${e.message}`);
     imports.system.exit(1);
 }
-const app = new Gtk.Application({application_id: 'org.aiworkspace.Camera', flags: 32});
+const app = new Gtk.Application({application_id: 'org.aiworkspace.CameraBubble', flags: 32});
 app.connect('activate', () => {
     const css = new Gtk.CssProvider();
     css.load_from_string('window.aiw-camera { background: none; box-shadow: none; } .aiw-circle { border-radius: 999px; background: #202024; }');

@@ -91,11 +91,38 @@ CATEGORIES='AudioVideo;Audio;Video;Player;' write_desktop "$APPS/aiworkspace-pla
 StartupWMClass=org.aiworkspace.Player
 StartupNotify=true
 MimeType=audio/mpeg;audio/mp4;audio/x-m4a;audio/aac;audio/flac;audio/ogg;audio/x-vorbis+ogg;audio/x-opus+ogg;audio/opus;audio/x-wav;audio/vnd.wave;video/mp4;video/x-matroska;video/webm;video/quicktime;video/x-msvideo;video/mpeg;video/ogg;video/3gpp;"
-CATEGORIES='Network;Email;' write_desktop "$APPS/aiworkspace-mail.desktop" 'Mail' 'Your email' "$LOCALBIN/aiw mail %u" \
-    org.aiworkspace.Mail false "Keywords=email;mail;inbox;message;letter;gmail;
+CATEGORIES='Network;Email;' write_desktop "$APPS/aiworkspace-mail.desktop" 'Mail' 'Your email and contacts' "$LOCALBIN/aiw mail %u" \
+    org.aiworkspace.Mail false "Keywords=email;mail;inbox;message;letter;gmail;contacts;address book;people;
 StartupWMClass=org.aiworkspace.Mail
 StartupNotify=true
-MimeType=x-scheme-handler/mailto;"
+MimeType=x-scheme-handler/mailto;text/vcard;text/x-vcard;"
+CATEGORIES='Graphics;Viewer;' write_desktop "$APPS/aiworkspace-photos.desktop" 'Photos' 'Your pictures' "$LOCALBIN/aiw photos %F" \
+    org.aiworkspace.Photos false "Keywords=picture;image;photo;gallery;album;crop;
+StartupWMClass=org.aiworkspace.Photos
+StartupNotify=true
+MimeType=image/jpeg;image/png;image/gif;image/webp;image/svg+xml;image/bmp;image/tiff;image/avif;image/heif;"
+CATEGORIES='Office;Viewer;' write_desktop "$APPS/aiworkspace-documents.desktop" 'Documents' 'Read and mark PDFs' "$LOCALBIN/aiw documents %f" \
+    org.aiworkspace.Documents false "Keywords=pdf;book;read;document;paper;
+StartupWMClass=org.aiworkspace.Documents
+StartupNotify=true
+MimeType=application/pdf;"
+write_desktop "$APPS/aiworkspace-notes.desktop" 'Notes' 'Notes and text files' "$LOCALBIN/aiw notes %f" \
+    org.aiworkspace.Notes false "Keywords=note;text;write;editor;list;memo;txt;
+StartupWMClass=org.aiworkspace.Notes
+StartupNotify=true
+MimeType=text/plain;text/markdown;"
+write_desktop "$APPS/aiworkspace-calculator.desktop" 'Calculator' 'Sums, units and money' "$LOCALBIN/aiw calculator" \
+    org.aiworkspace.Calculator false "Keywords=calculate;sum;math;convert;units;currency;
+StartupWMClass=org.aiworkspace.Calculator
+StartupNotify=true"
+write_desktop "$APPS/aiworkspace-clock.desktop" 'Clock' 'Alarms, timers and other cities' "$LOCALBIN/aiw clock" \
+    org.aiworkspace.Clock false "Keywords=alarm;timer;stopwatch;time;world;
+StartupWMClass=org.aiworkspace.Clock
+StartupNotify=true"
+CATEGORIES='AudioVideo;Video;Recorder;' write_desktop "$APPS/aiworkspace-camera.desktop" 'Camera' 'Photos, videos and sound recordings' "$LOCALBIN/aiw camera" \
+    org.aiworkspace.Camera false "Keywords=photo;video;webcam;selfie;record;sound;microphone;
+StartupWMClass=org.aiworkspace.Camera
+StartupNotify=true"
 # the name of Chromium's own entry: links and the dock find it there, and there is only one icon
 CATEGORIES='Network;WebBrowser;' write_desktop "$APPS/io.github.ungoogled_software.ungoogled_chromium.desktop" 'Browser' 'Websites, with Claude beside the page' \
     "$LOCALBIN/aiw browse %U" org.aiworkspace.Browser false "Keywords=web;internet;website;chromium;chrome;browser;
@@ -128,6 +155,8 @@ if favs=$(gsettings get org.gnome.shell favorite-apps 2>/dev/null) &&
     gsettings set org.gnome.shell favorite-apps "${favs//"'org.gnome.Settings.desktop', "/}" 2>/dev/null
 fi
 update-desktop-database "$APPS" >/dev/null 2>&1
+# our own apps in the place of the system's (Settings › 4lii's Taste › Look; off brings them back)
+if [ "$(setting ownapps)" = on ]; then python3 -I "$APP/system/ownapps.py" on; fi
 # Claude lives in the desktop now, not as icons on it (older versions put two there)
 desk=$(desktop_dir)
 rm -f "$desk/aiworkspace-ask.desktop" "$desk/aiworkspace-claude.desktop"

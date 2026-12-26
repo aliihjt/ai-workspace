@@ -278,7 +278,7 @@
   real screenshots; take them again when the desktop's look changes. Only claims that are true in the app: README and page say the same.
 - Towards 1.0 (owner's wish, 2026-12-26; base in all texts: Zorin OS, not Ubuntu): app/VERSION is the version; when it is a plain number (no RC) for the first time, main also publishes
   the release v<number> with releases/<number>.md. Only on the owner's word. Stock apps: app/system/stockapps.py + app/home/apps.js (Flathub --user or a website; no office app, no
-  Photoshop copy: the owner's link had a ready-made archive from strangers). Three apps of our own may have an icon in the app menu (the owner's wish): Player, Browser, Mail; their signs are in
+  Photoshop copy: the owner's link had a ready-made archive from strangers). Our own apps may have an icon in the app menu (the owner's wish): Player, Browser, Mail and the six in app/apps; their signs are in
   app/assets/apps (app_signs), icons.js puts them on a tile.
 - Browser: app/browser (`aiw browse`): browser.py gets ungoogled Chromium (Flathub --user) and uBlock Origin Lite (pinned + sha256), starts it with --load-extension=extension/ (copied to $DATA/browser/app
   with the theme's colour; its "key" fixes the ID) and writes colour and search engine into the profile only while it is closed. The panel's question goes out of the sandbox by host.py (native messaging) › the socket
@@ -288,6 +288,11 @@
   with switches in the code. In a gjs app never use top-level `await`: app.run() would then block every promise.
 - Player: app/player (`aiw play`): library.py (tags read without other programs), player.js (Gtk.MediaFile, MPRIS as aiworkspace_player), subs.js (Node-tested), codecs.py (gstreamer1.0-libav by unpack.py
   after a click), spotify.js (only controls Spotify's own app over MPRIS). `aiplayer` = quick.py songs. MovieJavan (owner's wish) was left out: a free archive of films without a licence that could be found.
+- The six everyday apps (owner's wish, 2026-12-26; instead of Zorin's): app/apps (`aiw photos|documents|notes|calculator|clock|camera`; kit.js = the shared parts), photolib.py (EXIF, small pictures), pdf.py (poppler
+  and Ghostscript, marks saved in a copy), calc.js + clocklist.js (no screen, tests/apps.mjs in Node), alarms.py (`aiw alarm`, $DATA/clock.json, one systemd user timer each). Notes are .md files in ~/Documents/Notes. Claude: `aiphotos`,
+  `aidocuments`, `ainotes`, `aicalc`, `airecordings`; quick.py photo / paper / sums. Contacts live in Mail (contacts.js, cards.js, $DATA/contacts.json, oldcards.py reads the system's). The action names are `gallery` (Photos; `photos` is the photo search).
+  Camera: pictures through gdkpixbufsink and System.gc(), as big arrays per frame make GJS drop timers. Setting `ownapps` = app/system/ownapps.py (from Setup): hides Zorin's app only when ours is there (a NoDisplay copy with the mark
+  X-4lii-Own), makes ours the default, changes the dock; `off` gives all back and runs first in `aiw undo`. The browser counts only once Chromium is installed.
 - Fast mode for now (the owner's choice, 2026-12-24, while many options are added): each change the owner asks for is
   merged to main and published at once; the owner tests it on the PC. CI does only the quick check; the whole setup and
   desktop test (try-it) runs by hand (workflow_dispatch). Go back to testing first when the owner says so.

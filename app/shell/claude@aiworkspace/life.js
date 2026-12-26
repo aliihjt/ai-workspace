@@ -78,6 +78,12 @@ export class Island {
                 this._watch.connect('changed', (_w, f, other, event) => this._file(f, other, event));
             } catch {}  // no such folder yet
         }
+        // the timers of Clock
+        this._clockFile = Gio.File.new_for_path(GLib.build_filenamev([GLib.get_user_data_dir(), 'aiworkspace', 'clock.json']));
+        this._timers = [];
+        this._clockWatch = this._clockFile.monitor_file(Gio.FileMonitorFlags.WATCH_MOVES, null);
+        this._clockWatch.connect('changed', () => this._readClock());
+        this._readClock(true);
         this._timer = 0;
         this._look();
     }
@@ -129,6 +135,18 @@ export class Island {
     }
 
     // what goes on, the most important first: {icon, words, about, keys: [[icon, words, run]]}
+    _readClock(first = false) {
+        this._clockFile.load_contents_async(null, (f, res) => {
+            if (this._gone) return;
+            try {
+                this._timers = JSON.parse(new TextDecoder().decode(f.load_contents_finish(res)[1])).timers ?? [];
+            } catch {
+                this._timers = [];
+            }
+            if (!first || this._timers.length) this.sync();
+        });
+    }
+
     _items() {
         const ext = this._ext, list = [];
         const call = ext._part_phone?._state?.call;
@@ -143,6 +161,8 @@ export class Island {
         const timer = ext._part_widgets?._state?.timer;
         if (timer && timer.end > now()) list.push({icon: 'alarm-symbolic', words: clock(Math.ceil(timer.end - now())), about: 'Timer', moves: true,
             keys: [['media-playback-stop-symbolic', 'Stop the timer', () => ext._part_widgets?._stopTimer()]]});
+        for (const t of this._timers.filter(x => x.end > now())) list.push({icon: 'alarm-symbolic', words: clock(Math.ceil(t.end - now())), about: t.name || 'Timer', moves: true,
+            keys: [['media-playback-stop-symbolic', 'Stop the timer', () => ext.runAiw(['alarm', 'remove', t.id])]]});
         const next = ext._part_plans?.next;
         if (next) list.push({icon: 'x-office-calendar-symbolic', words: next.text.length > 24 ? `${next.text.slice(0, 23)}…` : next.text, about: `${next.time}, in ${next.left} min`, slow: true,
             keys: [['object-select-symbolic', 'Done', () => ext._part_plans?.tick(next.id)]]});
@@ -227,6 +247,7 @@ export class Island {
         this._gone = true;
         if (this._timer) GLib.source_remove(this._timer);
         this._watch?.cancel();
+        this._clockWatch.cancel();
         this._listIds.forEach(id => this._list.disconnect(id));
         for (const [p, ids] of this._players) ids.forEach(id => p.disconnect(id));
         this._button.destroy();

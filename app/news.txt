@@ -1,4 +1,6 @@
 2026-12-26
+- Six new apps in your theme’s colour: Photos, Documents, Notes, Calculator, Clock (with alarms) and Camera. Zorin’s own apps for the same work leave the app menu; nothing is deleted, and Settings › 4lii’s Taste brings them back
+- Contacts are in Mail: from a .vcf file of your phone, from this PC or from an email, and names appear while you write an address
 - Mail: our own email app for Gmail, iCloud, Yahoo and your own address. Pictures that tell the sender you read it stay off, and Claude can sum up a message or write the answer; only you send
 - Browser: our own browser, built on Chromium without Google’s parts, in your theme’s colour, with ads blocked and Claude beside the page: sum it up, read it in Persian, or ask. The first click gets it (about 450 MB)
 - Player: a new app for your music and videos, with subtitles, song words, a Spotify page and lists of songs by Claude
@@ -14,5 +16,3 @@
 - Show me how: say what you want to do, and Claude puts a frame around the button to press, one step at a time. And English practice: talk with Claude, and he corrects you gently
 - One Settings app: Wi-Fi networks, Bluetooth devices, sound, screens, languages, printers and notifications are now inside Settings, and the second settings app is gone
 - A screen recorder: the red dot in the Control Center. With your voice, the PC’s sound and you in a small circle; then cut it or add subtitles
-- Ready to post or send: right-click pictures, a video or a PDF › Scripts. Take the background away, Instagram sizes, your logo, subtitles, smaller files, and Claude writes the text of the post
-- Replies to customers: write your prices and rules in Settings › Tools, select a message anywhere and click Reply. Claude gives three answers, you choose

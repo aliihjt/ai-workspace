@@ -389,9 +389,15 @@ def hear(path, english=False):
     hearing = conf.get("hearing", "accurate")
     if not assistant.voice_files(hearing):
         raise Failed("Voice isn't installed. Update 4lii OS (Settings › Updates).")
-    if not ffmpeg():
+    if path.endswith(".wav"):  # a recording of the Camera app, already in the right form
+        with wave.open(path) as w:
+            if (w.getnchannels(), w.getsampwidth(), w.getframerate()) != (1, 2, RATE):
+                raise Failed("This recording can't be read.")
+            got = w.readframes(w.getnframes())
+    elif not ffmpeg():
         raise Failed("The video tools are not here yet.")
-    got = subprocess.run([ffmpeg(), "-hide_banner", "-nostdin", "-loglevel", "error", "-i", path, "-vn", "-ac", "1", "-ar", str(RATE), "-f", "s16le", "-"], capture_output=True).stdout
+    else:
+        got = subprocess.run([ffmpeg(), "-hide_banner", "-nostdin", "-loglevel", "error", "-i", path, "-vn", "-ac", "1", "-ar", str(RATE), "-f", "s16le", "-"], capture_output=True).stdout
     audio = array.array("h", got[: len(got) // 2 * 2])
     pieces, lines = spoken(audio), []
     if not pieces:
