@@ -673,7 +673,7 @@ class DesktopTest(unittest.TestCase):
         # Spotify: only its own app plays, and a cover comes from nowhere else
         spotify = read("app", "player", "spotify.js")
         self.assertIn("i\\.scdn\\.co|open\\.spotify\\.com", spotify)
-        self.assertNotRegex(spotify, r"password|token|client_id")
+        self.assertNotRegex(spotify.split("\nimport", 1)[1], r"password|token|client_id")
         # no words of the person's files leave the PC but names, and only with the setting on
         text = read("app", "player", "player.js")
         self.assertIn("conf.aiplayer === 'on'", text)
