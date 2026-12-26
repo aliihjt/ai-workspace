@@ -165,7 +165,7 @@ def main():
     pc.click(0.706, 0.563)  # "Install 4lii OS"
     pc.run(12, 4)
     for _ in range(8):  # the installer's pages, for their look: "Next" (it stops by itself where something must be typed)
-        pc.click(0.843, 0.898)
+        pc.click(0.815, 0.788)
         pc.run(5, 4)
     pc.logs()
     pc.stop()
