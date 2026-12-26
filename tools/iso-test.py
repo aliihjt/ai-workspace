@@ -36,6 +36,11 @@ d-i passwd/auto-login boolean true
 d-i user-setup/allow-password-weak boolean true
 d-i user-setup/encrypt-home boolean false
 d-i preseed/early_command string cp /after.sh /check.sh /root/root/
+ubiquity ubiquity/use_nonfree boolean true
+ubiquity ubiquity/install_oem boolean false
+ubiquity ubiquity/secureboot_key password
+ubiquity ubiquity/download_updates boolean false
+ubiquity ubiquity/minimal_install boolean false
 ubiquity ubiquity/summary note
 ubiquity ubiquity/success_command string sh /root/after.sh
 """
