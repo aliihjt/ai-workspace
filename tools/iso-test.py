@@ -187,8 +187,8 @@ def main():
     # not -cdrom: the firmware does not wake up an old (IDE) drive when it gets the kernel from outside
     drive = ["-device", "virtio-scsi-pci", "-device", "scsi-cd,drive=cd", "-drive", f"id=cd,if=none,media=cdrom,readonly=on,format=raw,file={ISO}"]
     pc = PC("install", *firmware, *disk, *drive, "-kernel", f"{OUT}/vmlinuz", "-initrd", f"{OUT}/initrd",
-            "-append", "automatic-ubiquity debug-ubiquity quiet splash ---")
-    done = pc.run(1500, 20)
+            "-append", "automatic-ubiquity debug-ubiquity noprompt quiet splash ---")
+    done = pc.run(1200, 10)
     if done != 0:
         pc.logs()
         pc.stop()
