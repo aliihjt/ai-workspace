@@ -19,7 +19,7 @@ It installs on top of Zorin OS 18, for your user only, and you can undo it.
 
 ## 🚀 Install
 
-**You need:** a PC with **Zorin OS 18** (Ubuntu 24.04 with GNOME works too). For Claude you also need a Claude account that includes
+**You need:** a PC with **Zorin OS 18**. For Claude you also need a Claude account that includes
 Claude Code; the desktop works without one.
 
 **1. Open Terminal** with **Ctrl+Alt+T**.<br>
@@ -102,7 +102,7 @@ It updates itself every day; Settings › **Updates** shows what is new and can 
   or «جلسه شنبه ساعت ۱۰» and it reminds you; select a text and Claude finds what is to do in it; **Your week** looks back.
 - **Desktop feel:** drag files to the right edge and they wait on a shelf; hold the right button on a title bar and draw a line
   to go back, close or put away; scroll on the top bar for the sound; shake the mouse to find it; windows that open softly.
-- **Widgets:** clock, weather, notes, timer, today's plans, days until, currency and gold in toman, music, a photo frame.
+- **Widgets:** clock, weather, as many as a dozen notes, timer, today's plans, days until, currency and gold in toman, music, a photo frame.
 - **Locked folder:** its own password, encrypted with gocryptfs; it locks itself with the screen. Right-click files › Scripts › Lock away.
 - **Guest mode:** lend the PC for a moment: a clean browser, a calculator and games, and nothing of yours on the screen. Your password ends it.
 - **Show me how:** say what you want to do; Claude puts a frame around the button to press, step by step.
@@ -113,7 +113,6 @@ It updates itself every day; Settings › **Updates** shows what is new and can 
 - **Replies to customers:** select a message, click *Reply*, and choose one of three answers Claude wrote from your own prices and rules.
 - **One Settings app:** Wi-Fi, Bluetooth, sound, screens, printers and the rest are inside *Settings*, next to everything of 4lii OS.
 - **Clipboard history:** the last 30 things you copied.
-- **Desktop widgets:** the time, the weather, a timer, and as many as a dozen notes.
 - **Carry on after a restart:** your open apps come back in their places.
 
 <br clear="right">
@@ -408,5 +407,5 @@ Some parts belong to others and keep their own licences: the emoji names ([MIT a
 font ([Inter](docs/fonts/LICENSE.txt)). Programs, voices, models and themes that 4lii OS downloads on your PC are not part of this repo and have
 their own licences too. The models for signing in with the face are for non-commercial use only.
 
-4lii OS is an independent project. It is not made or endorsed by Zorin, Ubuntu, GNOME or Anthropic; their names belong to them.
+4lii OS is an independent project. It is not made or endorsed by Zorin, GNOME or Anthropic; their names belong to them.
 The dark app style is [WhiteSur](https://github.com/vinceliuice/WhiteSur-gtk-theme) by Vince Liu.

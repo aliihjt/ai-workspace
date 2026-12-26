@@ -25,6 +25,7 @@ import {FilesPage, sensorsGroup} from './files.js';
 import {InternetPage} from './internet.js';
 import {ScreenTimePage} from './screentime.js';
 import {PlansPage} from './plans.js';
+import {appsGroup} from './apps.js';
 import {shopGroup} from './shop.js';
 import {snippetsGroup} from './snippets.js';
 import {VaultGroup} from './vault.js';
@@ -721,6 +722,7 @@ class HomeWindow {
     // ---- Tools: what Claude can do anywhere on the desktop, each with its shortcut
     _toolsPage() {
         const page = new Adw.PreferencesPage();
+        page.add(appsGroup());
         const group = new Adw.PreferencesGroup({title: 'Tools', description: 'Click one to use it. They are also in the dock, and appear by themselves where you type, select text or move a window.'});
         const action = (name, away) => () => {
             if (away) this.window.minimize();  // out of the way: the tool is about what is behind this window

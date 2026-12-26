@@ -1,3 +1,5 @@
+2026-12-26
+- Stock apps: Telegram, VS Code and Photopea (edits photos and PSD files like Photoshop), one click each at the top of Settings › Tools
 2026-12-25
 - A new lock screen: the clock higher and bigger, the password page in the same look and your theme’s colour, and Ask Claude at the bottom for short questions. The log-in screen after a restart can have your theme’s picture too: Settings › About 4lii OS › Boot logo and log-in screen (if it is on already, turn it off and on)
 - More help at the right moment: copy “$250” and see it in toman, copy a paper with a private name and lock it away, copy the same text often and make it a short word, and a rest for your eyes after two hours
@@ -10,4 +12,3 @@
 - A screen recorder: the red dot in the Control Center. With your voice, the PC’s sound and you in a small circle; then cut it or add subtitles
 - Ready to post or send: right-click pictures, a video or a PDF › Scripts. Take the background away, Instagram sizes, your logo, subtitles, smaller files, and Claude writes the text of the post
 - Replies to customers: write your prices and rules in Settings › Tools, select a message anywhere and click Reply. Claude gives three answers, you choose
-- A keyboard on the screen, in the Control Center: move it anywhere, three sizes, Persian and English, speak instead of typing, and Claude shows three ways to finish your sentence

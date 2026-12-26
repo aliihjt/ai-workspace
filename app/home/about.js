@@ -130,7 +130,7 @@ export function aboutPage(run, updates) {
     tell();
     start.add(boot);
     page.add(start);
-    page.add(new Adw.PreferencesGroup({description: `${OS_NAME} is an independent project. It is not made or endorsed by Zorin, Ubuntu, ` +
+    page.add(new Adw.PreferencesGroup({description: `${OS_NAME} is an independent project. It is not made or endorsed by Zorin, ` +
         'GNOME or Anthropic; their names and signs belong to them.'}));
     return page;
 }

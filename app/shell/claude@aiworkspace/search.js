@@ -45,6 +45,7 @@ export const FEATURES = [
     ['note', 'widgets', 'New note', 'On the desktop', 'accessories-text-editor-symbolic', 'sticky note notes write down memo reminder paper'],
     ['stage', '', 'Stage Manager', 'One window at a time', 'view-dual-symbolic', 'stage manager focus one window too many windows tidy messy'],
     ['snap', 'snap', 'Windows side by side', 'Pick a place for a window', 'view-dual-symbolic', 'split screen two windows side by side half layout snap'],
+    [['home', 'tools'], '', 'Get the stock apps', 'Telegram, VS Code and a photo editor, one click each', 'system-software-install-symbolic', 'install apps app store telegram vscode code editor photoshop photopea photo editing get download software'],
     ['clipboard', 'clipboard', 'Things you copied', 'Paste one again', 'edit-paste-symbolic', 'copied copy paste clipboard history before old'],
     ['dictate', 'dictation', 'Speak instead of typing', 'Your words are typed', 'audio-input-microphone-symbolic', 'voice typing speak dictate dictation write talk microphone'],
     ['controls', 'maccc', 'Change the Control Center', 'Move, size, add and take away its controls', 'emblem-system-symbolic', 'control center centre quick settings toggles switches customize arrange move add buttons top right menu'],

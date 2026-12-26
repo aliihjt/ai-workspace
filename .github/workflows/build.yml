@@ -220,7 +220,7 @@ jobs:
           df -h /
       - name: Make the ISO
         run: |
-          echo "$(date -u +%Y-%m-%d) ($(git rev-parse --short HEAD))" > app/version.txt
+          echo "$(cat app/VERSION) · $(date -u +%Y-%m-%d) ($(git rev-parse --short HEAD))" > app/version.txt
           WORK=$HOME/work-iso OUT=$HOME/test.iso bash app/iso/make-iso.sh || { tail -20 $HOME/work-iso/log; exit 1; }
           rm -rf $HOME/work-iso
       - name: Try it, install it, start it
@@ -265,13 +265,21 @@ jobs:
       - uses: actions/checkout@v4
       - name: Make AI-Workspace.tar.gz
         run: |
-          echo "$(date -u +%Y-%m-%d) ($(git rev-parse --short HEAD))" > app/version.txt
+          echo "$(cat app/VERSION) · $(date -u +%Y-%m-%d) ($(git rev-parse --short HEAD))" > app/version.txt
           { cat app/version.txt app/news.txt; } > latest.txt
           mkdir AI-Workspace
           cp -a Setup.sh app README.md LICENSE AI-Workspace/
           rm -rf AI-Workspace/app/assistant/__pycache__
           tar -czf AI-Workspace.tar.gz AI-Workspace
           tar -tzvf AI-Workspace.tar.gz
+      # until the first numbered release is out, this one is what GitHub shows as "Latest"
+      - id: numbered
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          v=$(cat app/VERSION)
+          out=$(gh release list --limit 100 --json tagName -q '.[].tagName')
+          if [[ $v =~ ^[0-9]+(\.[0-9]+)+$ ]] && ! grep -qx "v$v" <<<"$out"; then echo "new=$v" >>"$GITHUB_OUTPUT"; fi
+          if grep -q '^v[0-9]' <<<"$out"; then echo "latest=false" >>"$GITHUB_OUTPUT"; else echo "latest=true" >>"$GITHUB_OUTPUT"; fi
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: linux-latest
@@ -280,7 +288,14 @@ jobs:
             In Terminal (Ctrl+Alt+T) paste:
             `cd ~/Downloads && wget -O AI-Workspace.tar.gz https://github.com/aliihjt/ai-workspace/releases/download/linux-latest/AI-Workspace.tar.gz && tar -xzf AI-Workspace.tar.gz && bash AI-Workspace/Setup.sh`
             Installed PCs update themselves from here every day. Built from ${{ github.sha }}.
-          make_latest: true
+          make_latest: ${{ steps.numbered.outputs.latest }}
           files: |
             AI-Workspace.tar.gz
             latest.txt
+      # app/VERSION is a plain number for the first time ("1.0", not "1.0 RC1"): its own release, which stays as it is
+      - if: steps.numbered.outputs.new
+        env: {GH_TOKEN: "${{ github.token }}", V: "${{ steps.numbered.outputs.new }}"}
+        run: |
+          cp AI-Workspace.tar.gz "4lii-OS-$V.tar.gz"
+          sha256sum "4lii-OS-$V.tar.gz" > "4lii-OS-$V.tar.gz.sha256"
+          gh release create "v$V" "4lii-OS-$V.tar.gz" "4lii-OS-$V.tar.gz.sha256" --target "$GITHUB_SHA" --title "4lii OS $V" --notes-file "releases/$V.md" --latest

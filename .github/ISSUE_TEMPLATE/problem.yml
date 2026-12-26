@@ -1,0 +1,27 @@
+name: Something does not work
+description: Tell what went wrong. English or Persian, both are fine.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What did you do, and what happened?
+      placeholder: I held the Windows key and said "open my files". The edges glowed, but nothing opened.
+    validations: {required: true}
+  - type: textarea
+    id: state
+    attributes:
+      label: What does Terminal say?
+      description: Open Terminal, paste `aiw status` and press Enter. Copy what it says here. It has your versions only, nothing personal.
+      render: text
+    validations: {required: true}
+  - type: input
+    id: pc
+    attributes:
+      label: Your PC and graphics card
+      placeholder: Lenovo laptop, NVIDIA RTX 3050
+  - type: textarea
+    id: picture
+    attributes:
+      label: A picture or video of it
+      description: Everyone can see it here. Hide names, messages and passwords first.
