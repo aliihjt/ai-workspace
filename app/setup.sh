@@ -85,6 +85,12 @@ write_desktop "$APPS/aiworkspace-rename.desktop" 'Rename files' 'Many names at o
     document-edit false "$hidden"$'\nStartupWMClass=org.aiworkspace.Rename'
 write_desktop "$APPS/aiworkspace-studio.desktop" 'Ready to post' 'Pictures and videos ready to post or send' "$LOCALBIN/aiw studio %F" \
     image-x-generic false "$hidden"$'\nStartupWMClass=org.aiworkspace.Studio'
+app_signs
+CATEGORIES='AudioVideo;Audio;Video;Player;' write_desktop "$APPS/aiworkspace-player.desktop" 'Player' 'Your music and videos' "$LOCALBIN/aiw play %F" \
+    org.aiworkspace.Player false "Keywords=music;video;song;film;movie;mp3;album;play;
+StartupWMClass=org.aiworkspace.Player
+StartupNotify=true
+MimeType=audio/mpeg;audio/mp4;audio/x-m4a;audio/aac;audio/flac;audio/ogg;audio/x-vorbis+ogg;audio/x-opus+ogg;audio/opus;audio/x-wav;audio/vnd.wave;video/mp4;video/x-matroska;video/webm;video/quicktime;video/x-msvideo;video/mpeg;video/ogg;video/3gpp;"
 write_desktop "$APPS/aiworkspace-undo.desktop" 'Undo 4lii OS' 'Remove 4lii OS from this PC' \
     "$LOCALBIN/aiw undo --wait" "$APP/assets/4lii.svg" true "$hidden"
 # GNOME's own Settings leaves the app menu; its button in the top-right menu opens ours too (aiw undo brings it back)

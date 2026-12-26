@@ -31,7 +31,7 @@ const START = [
     ['Connections', 'network-wireless-symbolic', [['wifi', 'm'], ['bluetooth', 'm'], ['wired', 'm'], ['vpn', 'm'], ['airplane', 'm'], ['modem', 'm'], ['dns', 'm'], ['lowdata', 'm'], ['netuse', 'm'], ['location', 's'], ['sensors', 's']]],
     ['iPhone', 'phone-symbolic', [['phone', 'w'], ['hotspot', 'm'], ['phonescreen', 'm'], ['phonephotos', 'm'], ['set:phonelock', 'm'], ['set:phonenotify', 's'], ['set:phonecalls', 's'],
         ['set:phonemedia', 's'], ['set:phonesound', 's'], ['set:phonecode', 's'], ['set:phonebattery', 's'], ['set:phonepause', 's']]],
-    ['Tools', 'applications-utilities-symbolic', [['ai', 'b'], ['claude', 'm'], ['missed', 'm'], ['dictate', 's'], ['area', 's'], ['translate', 's'], ['whatserror', 's'], ['keyboard', 's'], ['readaloud', 's'], ['studio', 's'], ['shop', 's'], ['week', 's'], ['guide', 'm'], ['practice', 'm'], ['shelf', 's'], ['locked', 's'], ['guest', 's'], ['askfolder', 's'], ['seen', 's'], ['emoji', 's'], ['note', 's'], ['arrange', 's'], ['snap', 's'], ['clipboard', 's'],
+    ['Tools', 'applications-utilities-symbolic', [['ai', 'b'], ['claude', 'm'], ['missed', 'm'], ['dictate', 's'], ['area', 's'], ['translate', 's'], ['whatserror', 's'], ['keyboard', 's'], ['readaloud', 's'], ['studio', 's'], ['shop', 's'], ['week', 's'], ['guide', 'm'], ['practice', 'm'], ['shelf', 's'], ['locked', 's'], ['guest', 's'], ['player', 's'], ['askfolder', 's'], ['seen', 's'], ['emoji', 's'], ['note', 's'], ['arrange', 's'], ['snap', 's'], ['clipboard', 's'],
         ['screenshot', 's'], ['words', 's'], ['colour', 's'], ['ontop', 's'], ['mini', 's'], ['snippets', 's'], ['photos', 's'], ['tidy', 's'], ['twice', 's'], ['sets', 'm'], ['awake', 'm'], ['focus', 'm'], ['standby', 's'], ['screentime', 's'], ['stage', 'm'], ['sysmon', 'm'], ['game', 'm'], ['power', 'm'], ['plans', 's'], ['set:widgets', 's'], ['set:floating', 's'], ['set:corners', 's'], ['set:suggest', 's']]],
 ];
 
@@ -72,6 +72,7 @@ const FACES = {
     locked: ['system-lock-screen', 'Locked folder'],
     guest: ['avatar-default', 'Guest mode'],
     asklock: ['system-lock-screen', 'Ask when locked'],
+    aiplayer: ['starred', 'Song lists'],
     readaloud: ['audio-speakers', 'Read aloud button'], aitranslate: ['preferences-desktop-locale', 'Translate screen'], aierror: ['dialog-warning', 'Explain errors'], aifolder: ['folder-open', 'Ask folders'], recall: ['document-open-recent', 'Screen memory'],
     dns: ['network-server', 'DNS button'], lowdata: ['network-cellular-signal-weak', 'Low data'], netuse: ['network-transmit-receive', 'Count internet'], sensors: ['camera-web', 'Camera watch'], photosearch: ['image-x-generic', 'Photos in search'], tidy: ['folder-download', 'Tidy reminder'],
     island: ['view-more-horizontal', 'Live capsule'], standby: ['preferences-desktop-screensaver', 'Big clock'], sounds: ['weather-showers', 'Sounds'], focus: ['preferences-system-time', 'Focus timer'], eyebreaks: ['view-reveal', 'Eye breaks'], screentime: ['x-office-calendar', 'Screen time'], persiancal: ['x-office-calendar', 'Persian calendar'],
@@ -166,6 +167,7 @@ export class Controls {
         act('shelf', 'Shelf', 'folder-download-symbolic', 'Tools', 'shelf', 'shelf');
         act('locked', 'Locked folder', 'system-lock-screen-symbolic', 'Tools', 'locked', 'locked');
         act('guest', 'Guest mode', 'avatar-default-symbolic', 'Tools', 'guest', 'guest');
+        act('player', 'Player', 'multimedia-player-symbolic', 'Tools', 'player', null);
         act('seen', 'Seen before', 'document-open-recent-symbolic', 'Tools', 'seen');
         this.add('readaloud', {title: 'Read aloud', about: 'The text you selected', icon: 'audio-speakers-symbolic', group: 'Tools', closes: true, there: () => !!ext._part_readaloud,
             get: () => ({on: ext._part_readaloud.reading}), press: () => ext._part_readaloud.toggle()});

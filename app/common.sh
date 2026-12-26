@@ -247,6 +247,21 @@ EOF
     localsend_ready
 }
 
+# Our own apps have a sign of their own; icons.js puts it on a tile in the theme's colour
+app_signs() {  # [undo]
+    local to="${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor" sign kind
+    for sign in "$APP"/assets/apps/*.svg; do
+        kind=scalable
+        if [[ $sign == *-symbolic.svg ]]; then kind=symbolic; fi
+        if [ "${1:-}" = undo ]; then
+            rm -f "$to/$kind/apps/${sign##*/}"
+        else
+            mkdir -p "$to/$kind/apps"
+            cp --remove-destination "$sign" "$to/$kind/apps/"
+        fi
+    done
+}
+
 write_desktop() {  # file name comment exec icon terminal [extra lines]   (CATEGORIES=… for another menu group)
     cat >"$1" <<EOF
 [Desktop Entry]

@@ -1,5 +1,6 @@
 2026-12-26
-- Stock apps: Telegram, VS Code and Photopea (edits photos and PSD files like Photoshop), one click each at the top of Settings › Tools
+- Player: a new app for your music and videos, with subtitles, song words, a Spotify page and lists of songs by Claude
+- Stock apps: Telegram, VS Code, Spotify and Photopea (edits photos and PSD files like Photoshop), one click each at the top of Settings › Tools
 2026-12-25
 - A new lock screen: the clock higher and bigger, the password page in the same look and your theme’s colour, and Ask Claude at the bottom for short questions. The log-in screen after a restart can have your theme’s picture too: Settings › About 4lii OS › Boot logo and log-in screen (if it is on already, turn it off and on)
 - More help at the right moment: copy “$250” and see it in toman, copy a paper with a private name and lock it away, copy the same text often and make it a short word, and a rest for your eyes after two hours

@@ -21,7 +21,7 @@ export const DEFAULTS = {
     phone: 'on', phonenotify: 'on', phonecalls: 'on', phonemedia: 'on', phonesound: 'off', dns: 'on', lowdata: 'on', netuse: 'on', sensors: 'on', photosearch: 'on', tidy: 'on', island: 'on', standby: 'on', sounds: 'on', focus: 'on', eyebreaks: 'off', screentime: 'on', persiancal: 'on', screentools: 'on', windowtools: 'on', awake: 'on', sets: 'on', snippets: 'on', phonecode: 'on', phonelock: 'off', phonebattery: 'on', phonepause: 'on', aiphone: 'on', aikeys: 'on', readaloud: 'on', aitranslate: 'on', aierror: 'on', aifolder: 'on', recall: 'off',
     aiwriting: 'on', aishots: 'on', aisystem: 'on', aimodes: 'on', aicontrol: 'on', ainote: 'on', airestore: 'on',
     aifind: 'on', ainames: 'on', aicaptions: 'on', aigames: 'on',
-    recorder: 'on', studio: 'on', aireply: 'on', aistudio: 'on', plans: 'on', aiplans: 'on', aiguide: 'on', aipractice: 'on', shelf: 'on', gestures: 'on', softwindows: 'on', scrolllevels: 'on', findpointer: 'on', livewall: 'off', wplans: 'on', wcountdown: 'on', wprices: 'on', wmusic: 'on', wphoto: 'off', locked: 'on', guest: 'on', asklock: 'on', aibuttons: 'on', aicenter: 'on', aiwindows: 'on', aipreview: 'on', ailock: 'on',
+    recorder: 'on', studio: 'on', aireply: 'on', aistudio: 'on', plans: 'on', aiplans: 'on', aiguide: 'on', aipractice: 'on', shelf: 'on', gestures: 'on', softwindows: 'on', scrolllevels: 'on', findpointer: 'on', livewall: 'off', wplans: 'on', wcountdown: 'on', wprices: 'on', wmusic: 'on', wphoto: 'off', locked: 'on', guest: 'on', asklock: 'on', aiplayer: 'on', aibuttons: 'on', aicenter: 'on', aiwindows: 'on', aipreview: 'on', ailock: 'on',
     holdtime: 'normal', voice: 'auto', answers: 'short', iconshape: 'rounded', hearing: 'accurate', hearlang: 'auto',
     access: 'smart', wakeword: 'hey', wakesense: 'normal',
 };
@@ -60,6 +60,7 @@ export const PAGES = [
             ['history', 'Keep history', 'The last 30 questions and answers, between log-ins'],
         ]},
         {title: 'Inside the desktop', rows: [
+            ['aiplayer', 'Lists of songs', 'In Player’s search: “calm songs for working”. Claude chooses from the names of your songs, never the songs themselves.'],
             ['asklock', 'Ask Claude on the lock screen', 'Short questions: the time, the weather, anything general. It sees nothing of yours there, and what needs the PC waits until you unlock.'],
             ['aiguide', 'Show me how', 'Say what you want to do, and Claude puts a frame around the button to press, step by step. You press it yourself'],
             ['aipractice', 'English practice', 'Speak English with Claude: he talks at your level and corrects you gently'],

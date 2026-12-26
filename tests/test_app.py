@@ -466,7 +466,7 @@ class DesktopTest(unittest.TestCase):
                                  "aibuttons", "aicenter", "aiwindows", "aipreview", "ailock",
                                  "aiwriting", "aishots", "aisystem", "aimodes", "aicontrol", "ainote", "airestore", "aifind", "ainames", "aicaptions", "aigames",
                                  "phone", "phonenotify", "phonecalls", "phonemedia", "phonesound", "phonecode", "phonelock",
-                                 "screenkeys", "recorder", "studio", "aireply", "aistudio", "plans", "aiplans", "aiguide", "aipractice", "shelf", "gestures", "softwindows", "scrolllevels", "findpointer", "livewall", "wplans", "wcountdown", "wprices", "wmusic", "wphoto", "locked", "guest", "asklock", "aikeys", "readaloud", "aitranslate", "aierror", "aifolder", "recall", "dns", "lowdata", "netuse", "sensors", "photosearch", "tidy", "island", "standby", "sounds", "focus", "eyebreaks", "screentime", "persiancal", "screentools", "windowtools", "awake", "sets", "snippets",
+                                 "screenkeys", "recorder", "studio", "aireply", "aistudio", "plans", "aiplans", "aiguide", "aipractice", "shelf", "gestures", "softwindows", "scrolllevels", "findpointer", "livewall", "wplans", "wcountdown", "wprices", "wmusic", "wphoto", "locked", "guest", "asklock", "aiplayer", "aikeys", "readaloud", "aitranslate", "aierror", "aifolder", "recall", "dns", "lowdata", "netuse", "sensors", "photosearch", "tidy", "island", "standby", "sounds", "focus", "eyebreaks", "screentime", "persiancal", "screentools", "windowtools", "awake", "sets", "snippets",
                                  "phonebattery", "phonepause", "aiphone"})
         for name in names:
             self.assertIn(name, aiw)
@@ -629,6 +629,70 @@ class DesktopTest(unittest.TestCase):
             self.assertEqual(call("get", "code")[1]["here"], True)  # it is there: nothing is loaded
             self.assertNotEqual(call("get", "../x")[0], 0)
 
+    def test_player(self):
+        """Player: names, lengths and covers from the files' own tags; subtitles and song words; the lists of Claude"""
+        def frame(name, body):
+            return name + len(body).to_bytes(4, "big") + b"\x00\x00" + body
+
+        def id3(*frames):
+            body = b"".join(frames)
+            return b"ID3\x03\x00\x00" + bytes((len(body) >> s) & 0x7f for s in (21, 14, 7, 0)) + body
+        png = b"\x89PNG\r\n\x1a\n" + b"x" * 40
+        sound = (b"\xff\xfb\x90\x00" + b"\x00" * 413) * 100  # 128 kbit/s, 44.1 kHz
+        with tempfile.TemporaryDirectory() as home:
+            env = dict(os.environ, HOME=home, XDG_DATA_HOME=os.path.join(home, "data"), PATH="/usr/bin:/bin")
+            music = os.path.join(home, "Music")
+            os.makedirs(os.path.join(music, ".hidden"))
+            os.makedirs(os.path.join(home, "Videos"))
+            files = {
+                "a.mp3": id3(frame(b"TIT2", b"\x01" + "گل یخ".encode("utf-16")), frame(b"TPE1", b"\x00Nila"), frame(b"TRCK", b"\x003/9"), frame(b"APIC", b"\x00image/png\x00\x03\x00" + png)) + sound,
+                "old.mp3": id3(frame(b"TIT2", b"\x00" + "سلام".encode("cp1256"))) + sound,
+                "Mina - Blue_door [320kbps].mp3": sound,
+                "broken.flac": b"fLaC\x84\xff", "broken.m4a": b"\x00\x00\x00\x18ftypM4A \x00\x00\x00\x01moov", "broken.ogg": b"OggS\x00", "empty.mp3": b"",
+                ".hidden/no.mp3": sound, "notes.txt": b"no", "../Videos/Trip - Kish.mkv": b"x",
+            }
+            for name, data in files.items():
+                with open(os.path.join(music, name), "wb") as f:
+                    f.write(data)
+            script = os.path.join(ROOT, "app", "player", "library.py")
+
+            def scan():
+                return json.loads(subprocess.run([sys.executable, "-I", script, "scan"], env=env, capture_output=True, text=True, check=True).stdout)
+            got = scan()
+            songs = {os.path.basename(s["path"]): s for s in got["songs"]}
+            self.assertEqual(set(songs), {"a.mp3", "old.mp3", "Mina - Blue_door [320kbps].mp3", "broken.flac", "broken.m4a", "broken.ogg", "empty.mp3"})
+            a = songs["a.mp3"]
+            self.assertEqual((a["title"], a["artist"], a["track"], a["seconds"]), ("گل یخ", "Nila", 3, 3))
+            with open(a["cover"], "rb") as f:
+                self.assertEqual(f.read(), png)
+            self.assertEqual(songs["old.mp3"]["title"], "سلام")  # the letters of an old Windows
+            blue = songs["Mina - Blue_door [320kbps].mp3"]
+            self.assertEqual((blue["title"], blue["artist"]), ("Blue door", "Mina"))
+            self.assertEqual([v["title"] for v in got["videos"]], ["Trip - Kish"])
+            self.assertEqual(scan()["songs"], got["songs"])  # from what it remembers
+        # Spotify: only its own app plays, and a cover comes from nowhere else
+        spotify = read("app", "player", "spotify.js")
+        self.assertIn("i\\.scdn\\.co|open\\.spotify\\.com", spotify)
+        self.assertNotRegex(spotify, r"password|token|client_id")
+        # no words of the person's files leave the PC but names, and only with the setting on
+        text = read("app", "player", "player.js")
+        self.assertIn("conf.aiplayer === 'on'", text)
+        self.assertIn("songs.map(s => [s.title, s.artist, s.album])", text)
+        node = shutil.which("node")
+        if node:
+            with tempfile.TemporaryDirectory() as tmp:
+                shutil.copy(os.path.join(ROOT, "app", "player", "subs.js"), os.path.join(tmp, "subs.mjs"))
+                with open(os.path.join(tmp, "t.mjs"), "w", encoding="utf-8") as f:
+                    f.write("""import {parseSubs, parseWords, wordsAt, long} from './subs.mjs';
+const s = parseSubs('\\ufeff1\\r\\n00:00:01,500 --> 00:00:03,000\\r\\n<i>سلام</i>\\r\\n\\r\\n2\\r\\n00:00:02,000 --> 00:01:04,000\\r\\nTwo\\r\\nlines\\r\\n\\r\\nbroken');
+const w = parseWords('[ar:x]\\n[00:01.50][00:09.00]again\\n[00:04.00]next');
+console.log(JSON.stringify([s, wordsAt(s, 2.5), wordsAt(s, 70), w, parseSubs('WEBVTT\\n\\n00:01.000 --> 00:02.000 line:80%\\nhi')[0], long(3725), long(65)]));""")
+                out = json.loads(subprocess.run([node, os.path.join(tmp, "t.mjs")], capture_output=True, text=True, check=True).stdout)
+            self.assertEqual(out[0], [[1.5, 3, "سلام"], [2, 64, "Two\nlines"]])
+            self.assertEqual(out[1:3], ["سلام\nTwo\nlines", ""])
+            self.assertEqual(out[3], [[1.5, 4, "again"], [4, 9, "next"], [9, 19, "again"]])
+            self.assertEqual(out[4:], [[1, 2, "hi"], "1:02:05", "1:05"])
+
     def test_updates(self):
         """Settings › Updates: the published latest.txt is the version and then the news, and "off" stays off after an update."""
         news = read("app", "news.txt")
@@ -671,8 +735,8 @@ class DesktopTest(unittest.TestCase):
         """One app in the app menu (Settings); the other entries are hidden, those of older versions are removed."""
         setup = read("app", "setup.sh")
         entries = re.findall(r'write_desktop "\$APPS/aiworkspace-(\w+)\.desktop"((?:\\\n|[^\n])*)', setup)
-        self.assertEqual({name for name, _ in entries}, {"home", "ask", "claude", "undo", "shots", "rename", "studio"})
-        self.assertEqual([name for name, rest in entries if "$hidden" not in rest], ["home"])
+        self.assertEqual({name for name, _ in entries}, {"home", "ask", "claude", "undo", "shots", "rename", "studio", "player"})
+        self.assertEqual([name for name, rest in entries if "$hidden" not in rest], ["home", "player"])  # and our own apps (the owner's wish for 1.0)
         for old in ("taste", "health", "update"):
             self.assertIn(f'"$APPS/aiworkspace-{old}.desktop"', setup[setup.index("rm -f"):])
         # GNOME leaves a tile's menu behind when only the tile is destroyed: every off/on would leave one more

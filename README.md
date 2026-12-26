@@ -108,6 +108,9 @@ It updates itself every day; Settings › **Updates** shows what is new and can 
 - **Show me how:** say what you want to do; Claude puts a frame around the button to press, step by step.
 - **English practice:** a spoken conversation at your level, with gentle corrections.
 - **Screen recorder:** the screen, a part or a window, with your voice, the PC's sound and you in a small circle.
+- **Player:** an app for the music and videos on this PC, in your theme's colour. Albums, a Liked list, subtitles (`.srt`, `.vtt`), song words (`.lrc`); videos go on
+  where you stopped. For files the PC can't play yet, it gets the missing part with one click. The Spotify page searches and controls Spotify's own app, with your account.
+- **Stock apps:** Telegram, VS Code, Spotify and Photopea, one click each in Settings › Tools. Nothing is loaded before you click.
 - **Ready to post or send:** right-click pictures, a video or a PDF › Scripts. Take the background away, Instagram sizes, your logo, cutting,
   Persian or English subtitles, smaller files. All on this PC (the first use loads 29 MB for videos, about 210 MB for backgrounds).
 - **Replies to customers:** select a message, click *Reply*, and choose one of three answers Claude wrote from your own prices and rules.
@@ -171,6 +174,7 @@ Open **Settings › 4lii's Taste**. Start with **Simple**, **Balanced** or **Eve
 | Sensitivity | Easy: wakes even when you say it quietly, sometimes by mistake. Strict: only when it’s clear. |
 | Length | Short: a sentence or two. Detailed: with the reasons and steps. |
 | Keep history | The last 30 questions and answers, between log-ins |
+| Lists of songs | In Player’s search: “calm songs for working”. Claude chooses from the names of your songs, never the songs themselves. |
 | Ask Claude on the lock screen | Short questions: the time, the weather, anything general. It sees nothing of yours there, and what needs the PC waits until you unlock. |
 | Show me how | Say what you want to do, and Claude puts a frame around the button to press, step by step. You press it yourself |
 | English practice | Speak English with Claude: he talks at your level and corrects you gently |

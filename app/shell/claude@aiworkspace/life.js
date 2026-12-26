@@ -246,7 +246,7 @@ export class Standby {
     // not while a film runs, or anything else keeps the screen on by itself
     _away() {
         if (fullscreen() || Main.sessionMode.isLocked || Main.overview.visible) return;
-        if (this._ext._part_awake?.on || players().some(p => p.status === 'Playing' && !/firefox|chrom|brave|edge|vlc|mpv|totem|celluloid|video/i.test(p._busName ?? ''))) {
+        if (this._ext._part_awake?.on || players().some(p => p.status === 'Playing' && !/firefox|chrom|brave|edge|vlc|mpv|totem|aiworkspace_player|celluloid|video/i.test(p._busName ?? ''))) {
             this.show();
             return;
         }
