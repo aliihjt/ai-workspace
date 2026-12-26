@@ -69,6 +69,7 @@ echo "CHECK not hers: $(find $h -not -user sara | wc -l)"
 as() { runuser -u sara -- env XDG_RUNTIME_DIR=/run/user/$(id -u sara) DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u sara)/bus XDG_CURRENT_DESKTOP=zorin:GNOME "$@"; }
 echo "CHECK claude $(as $h/.local/bin/claude --version)"
 echo "CHECK extension $(as gnome-extensions info claude@aiworkspace | tr '\\n' ' ')"
+echo "CHECK sound $(as bash -c ". $d/app/common.sh; pactl info 2>&1 | grep 'Server Name'; command -v parecord" | tr '\\n' ' ')"
 echo "CHECK taskbar $(as gnome-extensions info zorin-taskbar@zorinos.com | grep -i state)"
 echo "CHECK boot $(update-alternatives --query default.plymouth | grep Value) $(lsinitramfs /boot/initrd.img | grep -c themes/4lii/)"
 echo "CHECK upgrade offer $(grep Prompt /etc/update-manager/release-upgrades)"
@@ -210,8 +211,8 @@ def main():
     for f in (DISK, VARS, f"{OUT}/vmlinuz", f"{OUT}/initrd"):
         os.unlink(f)
     text = "\n".join(checks)
-    good = "CHECK end" in text and "missing" not in text and "still there:;" in text and "broken: 0 0" in text and re.search(r"browser Chromium \d+", text) and "not hers: 0" in text and re.search(r"extension .*State: (ACTIVE|ENABLED)", text) \
-        and re.search(r"boot .*4lii.plymouth [1-9]", text) and "Prompt=never" in text
+    good = "CHECK end" in text and "missing" not in text and "still there:;" in text and "broken: 0 0" in text and re.search(r"browser (Ungoogled )?Chromium \d+", text) and "not hers: 0" in text and re.search(r"extension .*State: (ACTIVE|ENABLED)", text) \
+        and re.search(r"boot .*4lii.plymouth [1-9]", text) and "Prompt=never" in text and re.search(r"sound .*Server Name.*/parecord", text)
     sys.exit(0 if good else "Something is not right on the installed PC.")
 
 

@@ -2,6 +2,7 @@
 # shellcheck shell=bash disable=SC2034  # the variables are used by the scripts that source it
 
 DATA="${XDG_DATA_HOME:-$HOME/.local/share}/aiworkspace"
+PATH="$PATH:$DATA/sound/bin"  # install_sound_tools
 AUTO_OFF="$DATA/auto-update-off"
 APP="$DATA/app"
 BIN="$DATA/bin"
@@ -651,6 +652,15 @@ fetch_sherpa() {  # path-in-releases folder
     local rc=$?
     rm -f "$tmp"
     return $rc
+}
+
+# pactl, paplay and parecord, at the end of PATH (the system's own come first)
+install_sound_tools() {  # [always]: also when this PC has them (for the ISO)
+    local to="$DATA/sound/bin"
+    if [ -x "$to/paplay" ] || { [ "${1:-}" != always ] && command -v pactl >/dev/null && command -v parecord >/dev/null; }; then ok 'Sound tools'; return 0; fi
+    if python3 "$(dirname "${BASH_SOURCE[0]}")/system/soundtools.py" "$to"; then ok 'Sound tools'; return 0; fi
+    warn 'The sound tools could not be downloaded (Settings › Sound needs them). Update the system once and start this again.'
+    return 1
 }
 
 # Voice, all on this PC (no Google, works offline), from sherpa-onnx's GitHub releases:

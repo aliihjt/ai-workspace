@@ -45,6 +45,7 @@ elif command -v firefox >/dev/null; then
 fi
 
 step '4/8  Voice: Claude hears you, talks back, and answers to "Hey Claude"'
+install_sound_tools || problems+=('sound tools')
 install_voice || problems+=('voice')
 
 step '5/8  App menu and the Ctrl+Alt+A shortcut'

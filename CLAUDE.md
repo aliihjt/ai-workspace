@@ -268,7 +268,7 @@
   AIW_FROM_ISO=1, no internet needed; the boot theme and log-in logo) and zz-4lii-live (only the live system; app/iso/live). Zorin's installer is Ubiquity: it copies /rofs, which is only Zorin's, so
   4lii-layer.service puts zz-4lii on it; its hook 60-4lii copies the Browser's Flatpak folder at the end (Ubiquity writes hard links twice). Never patch the installer: slides (installer.py, one html file), the name in
   .disk/info and the package list are its own ways. Zorin's apps that ours replace: leave-out.txt goes into casper/filesystem.manifest-remove (Brave only when our Browser's Chromium is in the ISO); a new own
-  app that replaces one of Zorin's = a line there and in ownapps.py. Copies onto files that may be links of the first log-in need `cp --remove-destination`. Updates are the usual ones. Test: build.yml with
+  app that replaces one of Zorin's = a line there and in ownapps.py. Copies onto files that may be links of the first log-in need `cp --remove-destination`. Updates are the usual ones. Zorin has no pactl, paplay or parecord: app/system/soundtools.py puts them in $DATA/sound/bin (end of PATH, also in the shell). Test: build.yml with
   input iso=true (tools/iso-test.py: live system, an install on a virtual disk, its first log-in; uploads pictures only).
 - Licence: GPL-3.0 (the owner's choice, 2026-12-25). LICENSE is also in app/ (installed PCs and the ISO carry it; a test keeps them the same).
   Code or pictures from others only with a licence that fits GPL-3.0, noted in README › Licence.

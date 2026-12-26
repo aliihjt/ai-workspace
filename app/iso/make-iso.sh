@@ -74,7 +74,7 @@ done
     unset XDG_DATA_HOME XDG_CONFIG_HOME
     # shellcheck source=app/common.sh
     . "$SRC/common.sh"
-    install_claude_code && install_voice && install_mac_look && install_vazirmatn
+    install_claude_code && install_sound_tools always && install_voice && install_mac_look && install_vazirmatn
 ) || stop 'Some files could not be downloaded. Check the internet and start this again.'
 # our Browser's Chromium, put into Zorin's own Flatpak folder. Without it Zorin's browser stays, so that there is always one.
 export FLATPAK_USER_DIR="$WORK/flatpak"
@@ -116,7 +116,7 @@ cp -r "$SRC" "$root/opt/4lii-os/app"
 rm -rf "$root/opt/4lii-os/app/assistant/__pycache__"
 chmod +x "$root"/opt/4lii-os/app/{aiw,setup.sh,browser/chromium.sh,iso/*.sh}
 mkdir -p "$root/opt/4lii-os/seed/.local/share"
-for part in aiworkspace/voice aiworkspace/bin aiworkspace/mac themes icons fonts; do
+for part in aiworkspace/voice aiworkspace/sound aiworkspace/bin aiworkspace/mac themes icons fonts; do
     mkdir -p "$(dirname "$root/opt/4lii-os/seed/.local/share/$part")"
     cp -rl "$seed/.local/share/$part" "$root/opt/4lii-os/seed/.local/share/$part"
 done
@@ -140,8 +140,9 @@ python3 - "$WORK/base/$alternatives" "$root/$alternatives" <<'EOF'
 import sys
 lines = open(sys.argv[1], encoding="utf-8").read().split("\n")
 lines[0] = "manual"
-end = lines.index("", 3)  # the themes end at an empty line
-lines[end:end] = ["/usr/share/plymouth/themes/4lii/4lii.plymouth", "50"]
+# state, link, a name and a link for each file that goes along, an empty line; then each theme: file, number, a line for each of those
+head = lines.index("")
+lines[head + 1:head + 1] = ["/usr/share/plymouth/themes/4lii/4lii.plymouth", "50"] + [""] * ((head - 2) // 2)
 open(sys.argv[2], "w", encoding="utf-8").write("\n".join(lines))
 EOF
 ln -s /usr/share/plymouth/themes/4lii/4lii.plymouth "$root/etc/alternatives/default.plymouth"
