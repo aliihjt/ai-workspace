@@ -7,7 +7,7 @@ import Gtk from 'gi://Gtk?version=4.0';
 
 import {MONEY_NAMES, UNITS, convert} from '../shell/claude@aiworkspace/search.js';
 import {count, plain, say} from './calc.js';
-import {DATA, ask, box, button, canAI, clear, column, copy, label, menu, path, python, readJson, start, words, write} from './kit.js';
+import {DATA, GUEST, ask, box, button, canAI, clear, column, copy, label, menu, path, python, readJson, start, words, write} from './kit.js';
 
 const STATE = path(DATA, 'calculator.json');
 const CSS = `
@@ -25,7 +25,7 @@ const NAMES = {length: 'Length', weight: 'Weight', volume: 'Volume', time: 'Time
 class Calculator {
     constructor(app) {
         this.app = app;
-        this.state = {deg: true, more: false, old: [], ...readJson(STATE, {})};
+        this.state = {deg: true, more: false, old: [], ...GUEST ? {} : readJson(STATE, {})};
         this.last = this.state.old[0]?.value ?? 0;
         this._build();
     }
@@ -148,7 +148,7 @@ class Calculator {
     }
 
     _keep() {
-        write(STATE, JSON.stringify(this.state));
+        if (!GUEST) write(STATE, JSON.stringify(this.state));
         this._fillOld();
     }
 

@@ -18,7 +18,7 @@ case "$cmd" in
         if [ -f "$APP/version.txt" ]; then echo "4lii OS $(cat "$APP/version.txt")"; else echo '4lii OS (local copy)'; fi
         if [ -x "$BIN/claude" ]; then echo "Claude Code $("$BIN/claude" --version 2>/dev/null)"; else echo 'Claude Code: not installed'; fi
         if [ "$(systemctl --user is-enabled "$TIMER" 2>/dev/null)" = enabled ]; then echo 'Daily updates: on'; else echo 'Daily updates: off'; fi
-        if b=$(app_browser); then echo "Claude app: window ($b)"
+        if b=$(app_browser); then echo "Claude app: window ($(basename "$b" .sh))"
         elif command -v firefox >/dev/null; then echo 'Claude app: window (Firefox)'
         else echo 'Claude app: web browser'; fi
         if extension_on; then echo 'Claude in the desktop: on (hold the Windows key)'; else echo 'Claude in the desktop: off'; fi

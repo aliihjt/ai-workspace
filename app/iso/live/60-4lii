@@ -1,0 +1,11 @@
+#!/bin/sh
+# Only in the live system of our ISO: the installer runs this near its end (/usr/lib/ubiquity/target-config), with the new system
+# in /target. Our Browser comes now and not with all other files, because the installer would write each of its files twice.
+apps=/run/4lii/live/var/lib/flatpak
+if [ -d "$apps/app" ]; then
+    rm -rf /target/var/lib/flatpak
+    cp -a "$apps" /target/var/lib/flatpak
+fi
+# never a PC without 4lii OS from this ISO
+[ -d /target/opt/4lii-os ] || cp -a --remove-destination /run/4lii/layer/. /target/
+exit 0

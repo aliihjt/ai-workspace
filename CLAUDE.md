@@ -261,16 +261,15 @@
   in the system's own logo icons; Claude keeps his sparkle. On the screen always write "4lii OS", never "AI Workspace". Inside, the old name stays:
   folders, file names, the repo, the download, the marks in people's files ("AI Workspace colours", "# AI Workspace"), or updates and undo break.
   Say it is built on Zorin OS and independent.
-- The ISO (owner's wish, 2026-12-24; a test, only for the owner: never upload the file, the repo and its artifacts are public; before
-  sharing one, settle Ubuntu's trademark rules and where to host it): `aiw iso` = app/iso/make-iso.sh, run on the owner's PC without sudo.
-  Ubuntu 24.04 desktop's ISO + the layer casper/minimal.standard.4lii.squashfs (layers go by name; edit-iso.py renames what comes on top,
-  the live layer too, and makes it the installer's one choice). In the layer: /opt/4lii-os (app, seed = voice, Claude Code, themes, fonts),
-  the user service 4lii-first-login (before GNOME starts: links the seed into the home, then app/setup.sh with AIW_FROM_ISO=1, no internet
-  needed), the boot theme and log-in logo. Copies onto files that may be such links need `cp --remove-destination`. The installer has the look of 4lii OS
-  (installer.py writes /usr/share/desktop-provision: Ubuntu's own way for a colour, pictures, slides and a window title; `.disk/info` gives the
-  name, FLAVOUR in the initrd keeps the live user "ubuntu"); sentences like "Welcome to Ubuntu" are inside Ubuntu's signed app: never patch it.
-  Updates are the usual ones. Ubuntu's dock steps aside like Zorin's taskbar (TASKBARS). Test: build.yml with input iso=true (tools/iso-test.py: live system, an
-  install on a virtual disk, its first log-in; uploads pictures only).
+- The ISO (owner's wish, 2026-12-24; on Zorin OS's ISO instead of Ubuntu's since 2026-12-26; a test, only for the owner: never upload the file, the repo and its artifacts are public;
+  before sharing one, Zorin's trademarks: their policy (zorin.com/press) allows the brand only for non-commercial use, never in a competing product without written permission, and asks for a
+  notice): `aiw iso` = app/iso/make-iso.sh, run on the owner's PC without sudo. Zorin's casper/filesystem.squashfs stays as it is; casper puts every other casper/*.squashfs on top by name:
+  zz-4lii (goes on the disk too: /opt/4lii-os with app, seed = voice, Claude Code, themes, fonts, copy = what may not be a link; the user service 4lii-first-login, before GNOME starts: app/setup.sh with
+  AIW_FROM_ISO=1, no internet needed; the boot theme and log-in logo) and zz-4lii-live (only the live system; app/iso/live). Zorin's installer is Ubiquity: it copies /rofs, which is only Zorin's, so
+  4lii-layer.service puts zz-4lii on it; its hook 60-4lii copies the Browser's Flatpak folder at the end (Ubiquity writes hard links twice). Never patch the installer: slides (installer.py, one html file), the name in
+  .disk/info and the package list are its own ways. Zorin's apps that ours replace: leave-out.txt goes into casper/filesystem.manifest-remove (Brave only when our Browser's Chromium is in the ISO); a new own
+  app that replaces one of Zorin's = a line there and in ownapps.py. Copies onto files that may be links of the first log-in need `cp --remove-destination`. Updates are the usual ones. Test: build.yml with
+  input iso=true (tools/iso-test.py: live system, an install on a virtual disk, its first log-in; uploads pictures only).
 - Licence: GPL-3.0 (the owner's choice, 2026-12-25). LICENSE is also in app/ (installed PCs and the ISO carry it; a test keeps them the same).
   Code or pictures from others only with a licence that fits GPL-3.0, noted in README › Licence.
 - The website (docs/, plain HTML; GitHub Pages from main › /docs, https://aliihjt.github.io/ai-workspace/): nothing from other servers (no

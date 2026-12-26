@@ -38,7 +38,7 @@ else
     warn 'Could not add Claude to the desktop (no GNOME Shell settings found).'
 fi
 if b=$(app_browser); then
-    ok "Claude chat window ($b)"
+    ok "Claude chat window ($(basename "$b" .sh))"
 elif command -v firefox >/dev/null; then
     firefox_profile >/dev/null
     ok 'Claude chat window (Firefox)'

@@ -1,0 +1,44 @@
+# Zorin's apps that our own apps replace. The ISO's installer does not put these on the disk (they go in its own list for
+# that, casper/filesystem.manifest-remove). Everything else of Zorin OS stays: Files, Terminal, Software, Disks, Backups,
+# LibreOffice, Zorin Connect, … The list to compare with is OURS in app/system/ownapps.py.
+
+# Photos
+eog
+# Documents
+evince
+# Notes
+gnome-text-editor
+# Calculator
+gnome-calculator
+# Clock
+gnome-clocks
+# Camera
+gnome-snapshot
+gnome-sound-recorder
+# Player
+rhythmbox
+rhythmbox-plugins
+rhythmbox-plugin-alternative-toolbar
+totem
+totem-plugins
+# Mail and contacts
+evolution
+evolution-ews
+evolution-plugins
+evolution-plugin-bogofilter
+evolution-plugin-pstimport
+gnome-contacts
+# Settings (plans, weather, letters and signs, storage, this PC, websites as apps)
+gnome-calendar
+gnome-weather
+gnome-characters
+baobab
+gnome-system-monitor
+webapp-manager
+# our own welcome tour is there
+zorin-gnome-tour-autostart
+gnome-tour
+zorin-os-tour-video
+# Browser: only when our Browser is in the ISO (make-iso.sh takes these two out of the list when it could not be fetched)
+brave-origin
+brave-keyring

@@ -80,7 +80,7 @@ latest_tag() {  # owner/repo
 install_app_from() {  # folder that holds the new app/
     rm -rf "$APP.new" "$APP.old"
     cp -a "$1" "$APP.new" || return 1
-    chmod +x "$APP.new/aiw" "$APP.new/setup.sh"
+    chmod +x "$APP.new/aiw" "$APP.new/setup.sh" "$APP.new/browser/chromium.sh"
     if [ -d "$APP" ]; then mv "$APP" "$APP.old"; fi
     mv "$APP.new" "$APP"
     rm -rf "$APP.old"
@@ -161,9 +161,12 @@ init_ai_folder() {
 # A browser that can open Claude as its own app window (Chromium family), if there is one
 app_browser() {
     local b
-    for b in chromium chromium-browser brave-browser microsoft-edge vivaldi google-chrome; do
+    for b in chromium chromium-browser brave-browser brave-origin-stable microsoft-edge vivaldi google-chrome; do
         if command -v "$b" >/dev/null; then printf '%s\n' "$b"; return 0; fi
     done
+    # our own Browser's Chromium
+    b=io.github.ungoogled_software.ungoogled_chromium
+    if [ -d "$HOME/.local/share/flatpak/app/$b" ] || [ -d "/var/lib/flatpak/app/$b" ]; then printf '%s\n' "$APP/browser/chromium.sh"; return 0; fi
     return 1
 }
 

@@ -595,18 +595,65 @@ class DesktopTest(unittest.TestCase):
         self.assertNotRegex(make, r"/dev/(?!null)|\bdd |mkfs|mount ")
         self.assertIn("setup.sh", read("app", "iso", "first-login.sh"))
         self.assertIn("ExecStart=/opt/4lii-os/app/iso/first-login.sh", read("app", "iso", "first-login.service"))
-        self.assertIn("Prompt=never", make)  # a newer Ubuntu has a newer GNOME, which the desktop is not made for
-        with tempfile.TemporaryDirectory() as d:  # the installer's look: every picture is there, and no colour of Ubuntu
-            subprocess.run([sys.executable, os.path.join(ROOT, "app", "iso", "installer.py"), os.path.join(ROOT, "app", "assets"), d, "#2b8fd6"], check=True)
-            with open(os.path.join(d, "whitelabel.yaml"), encoding="utf-8") as f:
-                look = f.read()
-            for picture in re.findall(r'image(?:-dark)?: "([^"]+)"', look):
-                ET.parse(os.path.join(d, "images", picture))
-            slides = sorted(os.listdir(os.path.join(d, "slides")))
-            self.assertEqual(slides, [str(n + 1) for n in range(len(slides))])  # the installer stops at the first gap
-            for n in slides:
-                with open(os.path.join(d, "slides", n, "slide_en_US.html"), encoding="utf-8") as f:
-                    self.assertTrue(os.path.isfile(os.path.join(d, "slides", n, re.search(r'src="([^"]+)"', f.read())[1])))
+        self.assertIn("Prompt=never", make)  # a newer system has a newer GNOME, which the desktop is not made for
+        self.assertIn("zorinos-isos", make)
+        self.assertNotIn("releases.ubuntu.com", make)
+        with tempfile.TemporaryDirectory() as d:  # the installer's slides: one page with all pictures in it, nothing from other places
+            page = os.path.join(d, "a", "index.html")
+            subprocess.run([sys.executable, os.path.join(ROOT, "app", "iso", "installer.py"), os.path.join(ROOT, "app", "assets"), page, "#2b8fd6"], check=True)
+            with open(page, encoding="utf-8") as f:
+                html = f.read()
+            self.assertEqual(html.count("<section>"), 5)
+            self.assertEqual(html.count('src="data:image/'), 5)
+            self.assertNotRegex(html, r'(src|href)="(?!data:)|Ubuntu(?!, sans)')
+
+    def test_iso_leaves_out(self):
+        """Zorin's apps that ours replace go in the installer's own list; the start menu and the name are ours."""
+        def packages(text):
+            return [line for line in text.splitlines() if line and not line.startswith("#")]
+        leave = packages(read("app", "iso", "leave-out.txt"))
+        self.assertEqual(len(leave), len(set(leave)))
+        # every app that ownapps.py hides on a PC with Zorin OS has its package here
+        names = {"eog": "org.gnome.eog", "evince": "org.gnome.Evince", "gnome-text-editor": "org.gnome.TextEditor", "gnome-calculator": "org.gnome.Calculator",
+                 "gnome-clocks": "org.gnome.clocks", "gnome-snapshot": "org.gnome.Snapshot", "gnome-sound-recorder": "org.gnome.SoundRecorder",
+                 "rhythmbox": "org.gnome.Rhythmbox3", "totem": "org.gnome.Totem", "evolution": "org.gnome.Evolution", "gnome-contacts": "org.gnome.Contacts",
+                 "gnome-calendar": "org.gnome.Calendar", "gnome-weather": "org.gnome.Weather", "gnome-characters": "org.gnome.Characters", "baobab": "org.gnome.baobab",
+                 "gnome-system-monitor": "org.gnome.SystemMonitor", "webapp-manager": "webapp-manager", "brave-origin": "brave-origin"}
+        own = read("app", "system", "ownapps.py")
+        for package, app in names.items():
+            self.assertIn(package, leave)
+            self.assertIn(f'"{app}"', own)
+        for stays in ("nautilus", "gnome-terminal", "gnome-software", "gnome-disk-utility", "gnome-shell", "evolution-data-server", "libreoffice-writer", "zorin-os-desktop"):
+            self.assertNotIn(stays, leave)
+        with tempfile.TemporaryDirectory() as d:
+            def put(name, text):
+                with open(os.path.join(d, name), "w", encoding="utf-8") as f:
+                    f.write(text)
+
+            def got(name):
+                with open(os.path.join(d, name), encoding="utf-8") as f:
+                    return f.read()
+            entry = 'menuentry "Try or Install Zorin OS" --class zorin {\n\tinitrd\t/casper/initrd.zstd\n}\n'
+            for menu in ("grub.cfg", "loopback.cfg", "menuentries.cfg"):
+                put(menu, entry)
+            put("info", "Zorin-OS 18.2 Core 64bit\n")
+            put("filesystem.manifest", "".join(f"{p}\t1.0\n" for p in leave if p != "gnome-weather") + "nautilus\t46\n")
+            put("filesystem.manifest-remove", "casper\nubiquity\n")
+            put("filesystem.size", "1000")
+            put("md5sum.txt", "aa  ./casper/filesystem.squashfs\nbb  ./casper/filesystem.size\ncc  ./boot/grub/grub.cfg\n")
+            subprocess.run([sys.executable, os.path.join(ROOT, "app", "iso", "edit-iso.py"), d, "50", os.path.join(ROOT, "app", "iso", "leave-out.txt"), "--keep", "brave-origin", "brave-keyring"],
+                           check=True, capture_output=True)
+            removed = got("filesystem.manifest-remove").split()
+            self.assertEqual(removed[:2], ["casper", "ubiquity"])
+            self.assertIn("evince", removed)
+            for no in ("brave-origin", "gnome-weather", "nautilus"):  # kept, not in this ISO, never asked for
+                self.assertNotIn(no, removed)
+            self.assertEqual(got("filesystem.size").strip(), "1050")
+            self.assertEqual(got("info"), "4lii-OS 18.2 Core 64bit\n")
+            self.assertEqual(got("md5sum.txt"), "aa  ./casper/filesystem.squashfs\n")
+            self.assertIn('"Try or install 4lii OS" --class 4lii', got("grub.cfg"))
+
+    def test_iso_is_not_shared(self):
         build = read(".github", "workflows", "build.yml")
         self.assertNotIn("path: test.iso", build)  # the ISO itself is not shared
         self.assertNotRegex(build, r"upload[^\n]*\.iso")
@@ -939,6 +986,13 @@ console.log(JSON.stringify([s, wordsAt(s, 2.5), wordsAt(s, 70), w, parseSubs('WE
             self.assertIn("NoDisplay=true", pathlib.Path(mine, "org.gnome.eog.desktop").read_text(encoding="utf-8"))
             run("off")
             self.assertEqual([n for n in sorted(os.listdir(mine)) if n != "mimeinfo.cache"], before)
+        # an app that was never installed (our ISO) still leaves the dock for ours, but is not remembered as something to bring back
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.multiple(own, APPS=tmp, DATA=tmp, KEPT=os.path.join(tmp, "kept.json"), folders=lambda: [], ours=lambda name: name == "browser",
+                                                                       kinds=lambda name: [], favourites=mock.DEFAULT) as fake:
+            own.on()
+            self.assertIn(("brave-origin.desktop", f"{own.ENTRY['browser']}.desktop"), fake["favourites"].call_args[0][0].items())
+            with open(os.path.join(tmp, "kept.json"), encoding="utf-8") as f:
+                self.assertEqual(json.load(f)["dock"], {})
         undo = re.search(r"^    undo\)$.*?^        ;;$", read("app", "aiw"), re.M | re.S).group()
         self.assertLess(undo.index('ownapps.py" off >'), undo.index('"$APPS"/aiworkspace-*.desktop'))
         self.assertIn('alarms.py" remove-all', undo)

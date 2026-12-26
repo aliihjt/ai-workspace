@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tries an ISO of make-iso.sh in virtual PCs, with a picture every few seconds. Needs qemu, ovmf, cloud-image-utils (and /dev/kvm).
+"""Tries an ISO of make-iso.sh in virtual PCs, with a picture every few seconds. Needs qemu, ovmf, xorriso, cpio (and /dev/kvm).
 
 iso-test.py ISO FOLDER   1) the live system from the start menu, 2) an install without questions on an empty virtual disk,
                          3) that disk starts, the new person is logged in by itself, and what the first log-in did is checked.
@@ -14,50 +14,71 @@ import time
 
 ISO, OUT = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2])
 DISK, VARS = f"{OUT}/disk.qcow2", f"{OUT}/vars.fd"
-USER_DATA = """#cloud-config
-autoinstall:
-  version: 1
-  source: {id: ubuntu-desktop}
-  locale: en_US.UTF-8
-  keyboard: {layout: us}
-  timezone: Asia/Tehran
-  identity: {hostname: test-pc, username: sara, realname: Sara, password: "%s"}
-  storage: {layout: {name: direct}}
-  updates: security
-  late-commands:
-    - sed -i 's/^\\[daemon\\]/[daemon]\\nAutomaticLoginEnable=true\\nAutomaticLogin=sara/' /target/etc/gdm3/custom.conf
-    - |
-      cat > /target/etc/systemd/system/check.service <<'EOF'
-      [Unit]
-      After=graphical.target
-      [Service]
-      ExecStart=/bin/bash /root/check.sh
-      [Install]
-      WantedBy=graphical.target
-      EOF
-    - |
-      cat > /target/root/check.sh <<'EOF'
-      sleep 100
-      exec >/dev/ttyS0 2>&1
-      h=/home/sara; d=$h/.local/share/aiworkspace
-      echo "CHECK version $(cat $d/app/version.txt)"
-      for p in $d/app/aiw $d/voice/whisper/base-encoder.int8.onnx $d/bin/claude $h/.local/share/themes/WhiteSur-Dark/index.theme \\
-          $h/.local/bin/aiw $h/AI/CLAUDE.md $h/.config/systemd/user/aiworkspace-update.timer; do
-          if [ -e $p ]; then echo "CHECK ok $p"; else echo "CHECK missing $p"; fi; done
-      echo "CHECK not hers: $(find $h -not -user sara | wc -l)"
-      as() { runuser -u sara -- env XDG_RUNTIME_DIR=/run/user/$(id -u sara) DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u sara)/bus "$@"; }
-      echo "CHECK claude $(as $h/.local/bin/claude --version)"
-      echo "CHECK extension $(as gnome-extensions info claude@aiworkspace | tr '\\n' ' ')"
-      echo "CHECK dock $(as gnome-extensions info ubuntu-dock@ubuntu.com | grep -i state)"
-      echo "CHECK boot $(update-alternatives --query default.plymouth | grep Value) $(lsinitramfs /boot/initrd.img | grep -c themes/4lii/)"
-      echo "CHECK upgrade offer $(grep Prompt /etc/update-manager/release-upgrades)"
-      echo "CHECK problems $(grep -a 'had problems' $d/setup-log.txt)"
-      as journalctl --user -b -u 4lii-first-login.service --no-pager | tail -5 | sed 's/^/CHECK log /'
-      journalctl -b --no-pager | grep -a "JS ERROR\\|Claude (AI" | head -8 | sed 's/^/CHECK js /'
-      as $h/.local/bin/aiw home about & sleep 25; echo "CHECK end"
-      EOF
-    - curtin in-target -- systemctl enable check.service
-  shutdown: poweroff
+# the answers for Zorin's installer, so that it asks nothing
+ANSWERS = """d-i debian-installer/locale string en_US.UTF-8
+d-i keyboard-configuration/layoutcode string us
+d-i keyboard-configuration/xkb-keymap select us
+d-i time/zone string Asia/Tehran
+d-i clock-setup/utc boolean true
+d-i partman-auto/disk string /dev/vda
+d-i partman-auto/method string regular
+d-i partman-auto/choose_recipe select atomic
+d-i partman-partitioning/confirm_write_new_label boolean true
+d-i partman/choose_partition select finish
+d-i partman/confirm boolean true
+d-i partman/confirm_nooverwrite boolean true
+d-i netcfg/get_hostname string test-pc
+d-i passwd/user-fullname string Sara
+d-i passwd/username string sara
+d-i passwd/user-password password test
+d-i passwd/user-password-again password test
+d-i passwd/auto-login boolean true
+d-i user-setup/allow-password-weak boolean true
+d-i user-setup/encrypt-home boolean false
+d-i preseed/early_command string cp /after.sh /check.sh /root/root/
+ubiquity ubiquity/summary note
+ubiquity ubiquity/success_command string sh /root/after.sh
+"""
+AFTER = """cp /root/check.sh /target/root/check.sh
+cat > /target/etc/systemd/system/check.service <<'EOF'
+[Unit]
+After=graphical.target
+[Service]
+ExecStart=/bin/bash /root/check.sh
+EOF
+mkdir -p /target/etc/systemd/system/graphical.target.wants
+ln -s ../check.service /target/etc/systemd/system/graphical.target.wants/
+grep -h . /var/log/syslog /var/log/installer/debug 2>/dev/null | tail -400 > /dev/ttyS0
+journalctl -b --no-pager | grep -a "ubiquity\\|4lii" | tail -200 > /dev/ttyS0
+sync
+systemd-run --on-active=15 systemctl poweroff
+"""
+CHECK = """sleep 100
+exec >/dev/ttyS0 2>&1
+h=/home/sara; d=$h/.local/share/aiworkspace; app=/opt/4lii-os/app
+echo "CHECK version $(cat $d/app/version.txt)"
+for p in $d/app/aiw $d/voice/whisper/base-encoder.int8.onnx $d/bin/claude $h/.local/share/themes/WhiteSur-Dark/index.theme \\
+    $h/.local/bin/aiw $h/AI/CLAUDE.md $h/.config/systemd/user/aiworkspace-update.timer $d/browser/ublock/manifest.json; do
+    if [ -e $p ]; then echo "CHECK ok $p"; else echo "CHECK missing $p"; fi; done
+echo "CHECK not hers: $(find $h -not -user sara | wc -l)"
+as() { runuser -u sara -- env XDG_RUNTIME_DIR=/run/user/$(id -u sara) DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u sara)/bus XDG_CURRENT_DESKTOP=zorin:GNOME "$@"; }
+echo "CHECK claude $(as $h/.local/bin/claude --version)"
+echo "CHECK extension $(as gnome-extensions info claude@aiworkspace | tr '\\n' ' ')"
+echo "CHECK taskbar $(as gnome-extensions info zorin-taskbar@zorinos.com | grep -i state)"
+echo "CHECK boot $(update-alternatives --query default.plymouth | grep Value) $(lsinitramfs /boot/initrd.img | grep -c themes/4lii/)"
+echo "CHECK upgrade offer $(grep Prompt /etc/update-manager/release-upgrades)"
+echo "CHECK problems $(grep -a 'had problems' $d/setup-log.txt)"
+left=; for p in $(grep -v '^#' $app/iso/leave-out.txt); do dpkg-query -W -f '${Status}' $p 2>/dev/null | grep -q 'ok installed' && left="$left $p"; done
+echo "CHECK still there:$left;"
+echo "CHECK packages broken: $(dpkg --audit | wc -l) $(apt-get check 2>&1 | grep -c '^E:')"
+echo "CHECK only live: $(ls -d /usr/lib/4lii-os /usr/share/ubiquity-slideshow /usr/lib/ubiquity 2>/dev/null | tr '\\n' ' ')"
+echo "CHECK browser $(as timeout 60 flatpak run io.github.ungoogled_software.ungoogled_chromium --version 2>&1 | tail -1) in $(du -sm /var/lib/flatpak | cut -f1) MB"
+for k in image/png application/pdf text/plain x-scheme-handler/https x-scheme-handler/mailto audio/mpeg; do echo "CHECK opens $k $(as xdg-mime query default $k)"; done
+echo "CHECK dock list $(as gsettings get org.gnome.shell favorite-apps)"
+echo "CHECK disk $(df -m / | tail -1)"
+as journalctl --user -b -u 4lii-first-login.service --no-pager | tail -5 | sed 's/^/CHECK log /'
+journalctl -b --no-pager | grep -a "JS ERROR\\|Claude (AI" | head -8 | sed 's/^/CHECK js /'
+as $h/.local/bin/aiw home about & sleep 25; echo "CHECK end"
 """
 
 
@@ -112,12 +133,12 @@ class PC:
                 say("input-send-event", events=[{"type": "btn", "data": {"button": "left", "down": down}}])
 
     def logs(self):
-        """The logs of the live system, on the serial port (its person "ubuntu" has no password)."""
+        """The logs of the live system, on the serial port (its person "zorin" has no password)."""
         self.keys("ctrl-alt-f3")
         time.sleep(5)
-        self.type("ubuntu\n")
+        self.type("zorin\n")
         time.sleep(6)
-        self.type('sudo sh -c "cat /proc/cmdline /var/log/installer/*log; journalctl -b --no-pager" > /tmp/l; sudo cp /tmp/l /dev/ttyS0\n')
+        self.type('sudo sh -c "cat /proc/cmdline /proc/mounts; ls /rofs/opt; cat /var/log/installer/*; journalctl -b --no-pager" > /tmp/l; sudo cp /tmp/l /dev/ttyS0\n')
         time.sleep(40)
         self.picture()
 
@@ -145,17 +166,19 @@ def main():
     print("2) install", flush=True)
     subprocess.run(["cp", "/usr/share/OVMF/OVMF_VARS_4M.fd", VARS], check=True)
     subprocess.run(["qemu-img", "create", "-q", "-f", "qcow2", DISK, "40G"], check=True)
-    password = subprocess.run(["openssl", "passwd", "-6", "test"], capture_output=True, text=True, check=True).stdout.strip()
-    with open(f"{OUT}/user-data", "w", encoding="utf-8") as f:
-        f.write(USER_DATA % password)
-    subprocess.run(["cloud-localds", f"{OUT}/seed.img", f"{OUT}/user-data"], check=True)
     disk = ["-drive", f"file={DISK},if=virtio,format=qcow2,cache=unsafe"]
-    pc = PC("install", *firmware, *disk, "-cdrom", ISO, "-drive", f"file={OUT}/seed.img,if=virtio,format=raw")
-    time.sleep(12)  # the start menu: "e", then "autoinstall" at the end of the kernel's line, so that the installer asks nothing
-    pc.keys("e", "down", "down", "down", "ctrl-e")
-    pc.type(" autoinstall")
-    pc.picture()
-    pc.keys("ctrl-x")
+    # the ISO's own first files, with the answers at their end
+    extra = f"{OUT}/extra"
+    os.makedirs(extra, exist_ok=True)
+    for name, text in (("preseed.cfg", ANSWERS), ("after.sh", AFTER), ("check.sh", CHECK)):
+        with open(f"{extra}/{name}", "w", encoding="utf-8") as f:
+            f.write(text)
+    subprocess.run(["xorriso", "-osirrox", "on", "-indev", ISO, "-extract", "/casper/vmlinuz", f"{OUT}/vmlinuz", "-extract", "/casper/initrd.zstd", f"{OUT}/initrd"],
+                   check=True, stderr=subprocess.DEVNULL)
+    subprocess.run(["chmod", "u+w", f"{OUT}/vmlinuz", f"{OUT}/initrd"], check=True)
+    subprocess.run(f"truncate -s %4 '{OUT}/initrd' && cd '{extra}' && find . | cpio -o -H newc -R 0:0 --quiet >> '{OUT}/initrd'", shell=True, check=True)
+    pc = PC("install", *firmware, *disk, "-cdrom", ISO, "-kernel", f"{OUT}/vmlinuz", "-initrd", f"{OUT}/initrd",
+            "-append", "automatic-ubiquity debug-ubiquity quiet splash ---")
     done = pc.run(1500, 20)
     if done != 0:
         pc.logs()
@@ -175,10 +198,10 @@ def main():
     pc.stop()
     checks = re.findall(r"CHECK .*", said())
     print("\n".join(checks))
-    for f in (DISK, VARS, f"{OUT}/seed.img", f"{OUT}/user-data"):
+    for f in (DISK, VARS, f"{OUT}/vmlinuz", f"{OUT}/initrd"):
         os.unlink(f)
     text = "\n".join(checks)
-    good = "CHECK end" in text and "missing" not in text and "not hers: 0" in text and re.search(r"extension .*State: (ACTIVE|ENABLED)", text) \
+    good = "CHECK end" in text and "missing" not in text and "still there:;" in text and "broken: 0 0" in text and re.search(r"browser Chromium \d+", text) and "not hers: 0" in text and re.search(r"extension .*State: (ACTIVE|ENABLED)", text) \
         and re.search(r"boot .*4lii.plymouth [1-9]", text) and "Prompt=never" in text
     sys.exit(0 if good else "Something is not right on the installed PC.")
 

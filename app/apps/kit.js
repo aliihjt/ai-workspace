@@ -144,7 +144,10 @@ export const trash = file => {
         return false;
     }
 };
+// guest mode of the desktop: nothing of the person, and no Claude
+export const GUEST = GLib.getenv('AIW_GUEST') === '1';
 export const canAI = key => {
+    if (GUEST) return false;
     const conf = readSettings();
     return conf.enabled === 'on' && conf[key] === 'on';
 };
@@ -213,7 +216,7 @@ export {ask};
 
 // one window for each app; asked again with other files, the same window takes them
 export function start({id, name, make, css = ''}) {
-    const app = new Adw.Application({application_id: id, flags: Gio.ApplicationFlags.HANDLES_COMMAND_LINE});
+    const app = new Adw.Application({application_id: id, flags: Gio.ApplicationFlags.HANDLES_COMMAND_LINE | (GUEST ? Gio.ApplicationFlags.NON_UNIQUE : 0)});
     let main = null;
     app.connect('startup', () => {
         const style = new Gtk.CssProvider();

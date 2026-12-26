@@ -1,4 +1,5 @@
 2026-12-26
+- Zorin’s newest browser, Brave Origin, also makes room for our Browser once you have it, and guest mode has our calculator when Zorin’s is not there
 - Six new apps in your theme’s colour: Photos, Documents, Notes, Calculator, Clock (with alarms) and Camera. Zorin’s own apps for the same work leave the app menu; nothing is deleted, and Settings › 4lii’s Taste brings them back
 - Contacts are in Mail: from a .vcf file of your phone, from this PC or from an email, and names appear while you write an address
 - Mail: our own email app for Gmail, iCloud, Yahoo and your own address. Pictures that tell the sender you read it stay off, and Claude can sum up a message or write the answer; only you send

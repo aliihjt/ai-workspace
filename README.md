@@ -405,7 +405,7 @@ Something else? [Report it here](https://github.com/aliihjt/ai-workspace/issues)
 | Mac dock | [`dock.js`](app/shell/claude@aiworkspace/dock.js) in the extension; Zorin's taskbar extension is turned off while it's on and back on after |
 | Mac look | [WhiteSur](https://github.com/vinceliuice/WhiteSur-gtk-theme) dark (ready-made release files, no installer script) in `~/.local/share/themes`, the WhiteSur cursors in `~/.local/share/icons`; the look before is saved and put back by turning it off or **Undo** |
 | Daily updates | a systemd user timer, `aiworkspace-update.timer` |
-| Test ISO | [`app/iso/make-iso.sh`](app/iso/make-iso.sh) (`aiw iso`): Ubuntu's own ISO with 4lii OS as one more layer; [`first-login.sh`](app/iso/first-login.sh) runs Setup at a person's first log-in, without internet. The ISO is not published. |
+| Test ISO | [`app/iso/make-iso.sh`](app/iso/make-iso.sh) (`aiw iso`): Zorin OS's own ISO with 4lii OS on top and without the apps ours replace ([`leave-out.txt`](app/iso/leave-out.txt)), our Browser included; [`first-login.sh`](app/iso/first-login.sh) runs Setup at a person's first log-in, without internet. The ISO is not published. |
 | Build | Every push gets a quick check (ShellCheck, the JavaScript, unit tests), and `main` publishes `AI-Workspace.tar.gz`. The full test installs everything on Ubuntu 24.04 (Zorin OS 18's base), tries the voice and takes pictures of a real GNOME Shell; it is started by hand (Actions › Run workflow). |
 | Website | [`docs/`](docs), plain HTML on GitHub Pages |
 

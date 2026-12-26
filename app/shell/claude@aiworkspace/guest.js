@@ -132,6 +132,15 @@ export class GuestMode {
             this._allowed.add(id);
             button(app.create_icon_texture(36), app.get_name(), () => app.activate());
         }
+        const calculator = GioUnix.DesktopAppInfo.new('aiworkspace-calculator.desktop');
+        if (calculator && !APPS.slice(0, 2).some(id => this._allowed.has(id))) {  // ours, without your sums and without Claude
+            this._allowed.add('aiworkspace-calculator.desktop');
+            button(new St.Icon({gicon: calculator.get_icon(), icon_size: 36}), 'Calculator', () => {
+                const context = global.create_app_launch_context(0, -1);
+                context.setenv('AIW_GUEST', '1');
+                calculator.launch([], context);
+            });
+        }
         const mixer = Volume.getMixerControl(), step = by => {
             const out = mixer.get_default_sink();
             if (!out) return;
