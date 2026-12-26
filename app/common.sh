@@ -248,7 +248,7 @@ EOF
 }
 
 # Our own apps have a sign of their own; icons.js puts it on a tile in the theme's colour
-app_signs() {  # [undo]
+app_signs() {  # on|undo
     local to="${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor" sign kind
     for sign in "$APP"/assets/apps/*.svg; do
         kind=scalable

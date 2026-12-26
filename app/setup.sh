@@ -85,7 +85,7 @@ write_desktop "$APPS/aiworkspace-rename.desktop" 'Rename files' 'Many names at o
     document-edit false "$hidden"$'\nStartupWMClass=org.aiworkspace.Rename'
 write_desktop "$APPS/aiworkspace-studio.desktop" 'Ready to post' 'Pictures and videos ready to post or send' "$LOCALBIN/aiw studio %F" \
     image-x-generic false "$hidden"$'\nStartupWMClass=org.aiworkspace.Studio'
-app_signs
+app_signs on
 CATEGORIES='AudioVideo;Audio;Video;Player;' write_desktop "$APPS/aiworkspace-player.desktop" 'Player' 'Your music and videos' "$LOCALBIN/aiw play %F" \
     org.aiworkspace.Player false "Keywords=music;video;song;film;movie;mp3;album;play;
 StartupWMClass=org.aiworkspace.Player
