@@ -82,6 +82,7 @@ figcaption { margin-top: 14px; }
 #privacy h2 { margin-bottom: clamp(28px, 4vw, 50px); }
 #privacy .split p { margin: 1.2rem 0 0; color: var(--soft); }
 #install .split { grid-template-columns: 5fr 7fr; }
+#iso { margin-top: 3.5rem; }
 #install h3:not(:first-child) { margin-top: 2rem; }
 ol { margin: 0; padding-left: 1.6rem; }
 ol li { margin-bottom: 1.4rem; padding-left: .5rem; }

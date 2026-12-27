@@ -43,6 +43,13 @@ It updates itself every day; Settings › **Updates** shows what is new and can 
 
 **Changed your mind?** Settings › 4lii's Taste › **Remove 4lii OS…** Your old wallpaper, icons and shortcuts come back, and your files stay where they are.
 
+### No Zorin OS on the PC? The whole system (beta)
+
+There is also an ISO: one download with the system and 4lii OS together, for a USB stick. You can try it from the stick
+without changing the PC. **Installing it can erase the disk, so copy your files to another place first.**
+
+**[Download the ISO and see the steps](https://github.com/aliihjt/ai-workspace/releases/tag/iso-1.0-beta)** (about 5 GB, in three parts)
+
 ## ✨ What you get
 
 ### Claude, part of the desktop
@@ -407,7 +414,7 @@ Something else? [Report it here](https://github.com/aliihjt/ai-workspace/issues)
 | Mac dock | [`dock.js`](app/shell/claude@aiworkspace/dock.js) in the extension; Zorin's taskbar extension is turned off while it's on and back on after |
 | Mac look | [WhiteSur](https://github.com/vinceliuice/WhiteSur-gtk-theme) dark (ready-made release files, no installer script) in `~/.local/share/themes`, the WhiteSur cursors in `~/.local/share/icons`; the look before is saved and put back by turning it off or **Undo** |
 | Daily updates | a systemd user timer, `aiworkspace-update.timer` |
-| ISO | [`app/iso/make-iso.sh`](app/iso/make-iso.sh) (`aiw iso`): Zorin OS's own ISO with 4lii OS on top and without the apps ours replace ([`leave-out.txt`](app/iso/leave-out.txt)), our Browser included. The system's name and signs are 4lii OS's ([`names.py`](app/iso/names.py)), also after updates, and Zorin's signs are not inside the file any more ([`rebuild.py`](app/iso/rebuild.py)). Claude Code is not in it: the new PC gets it from Anthropic's npm package; the licences, the inner names of packages and themes, and the update servers stay Zorin's and Ubuntu's; [`first-login.sh`](app/iso/first-login.sh) runs Setup at a person's first log-in, without internet. The ISO is not published. |
+| ISO | [`app/iso/make-iso.sh`](app/iso/make-iso.sh) (`aiw iso`): Zorin OS's own ISO with 4lii OS on top and without the apps ours replace ([`leave-out.txt`](app/iso/leave-out.txt)), our Browser included. The system's name and signs are 4lii OS's ([`names.py`](app/iso/names.py)), also after updates, and Zorin's signs are not inside the file any more ([`rebuild.py`](app/iso/rebuild.py)). Claude Code is not in it: the new PC gets it from Anthropic's npm package; the licences, the inner names of packages and themes, and the update servers stay Zorin's and Ubuntu's; [`first-login.sh`](app/iso/first-login.sh) runs Setup at a person's first log-in, without internet. It is shared as a [beta](https://github.com/aliihjt/ai-workspace/releases/tag/iso-1.0-beta), by [`share-iso.sh`](tools/share-iso.sh), only after its install test passed. |
 | Build | Every push gets a quick check (ShellCheck, the JavaScript, unit tests), and `main` publishes `AI-Workspace.tar.gz`. The full test installs everything on Ubuntu 24.04 (Zorin OS 18's base), tries the voice and takes pictures of a real GNOME Shell; it is started by hand (Actions › Run workflow). |
 | Website | [`docs/`](docs), plain HTML on GitHub Pages |
 

@@ -1,4 +1,5 @@
 2026-12-27
+- 4lii OS for a PC without Zorin OS: the whole system for a USB stick, as a beta, on our website. Tell your friends
 - 4lii OS 1.0 is here: the first full version. Thank you for testing
 - One menu less: Zorin’s own menu button leaves the top bar while our smart menu is on (4lii’s Taste › Desktop › Smart menu; off brings it back)
 2026-12-26
