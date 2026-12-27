@@ -187,7 +187,7 @@ export const PAGES = [
             ['phonelock', 'Lock when it goes away', 'You leave with the iPhone: this PC warns, then locks. It comes back unlocked only with your password.'],
         ]},
         {title: 'Windows and the mouse', rows: [
-            ['snap', 'Window layouts', 'Move a window and buttons for its place appear; or drag it to the top. When Zorin’s own tiling is on, it does the dragging.'],
+            ['snap', 'Window layouts', 'Move a window and buttons for its place appear; or drag it to the top. When the system’s own tiling is on, it does the dragging.'],
             ['windowtools', 'On top, or small in a corner', 'Move a window: buttons keep it above the others, or show a live copy in a corner. A browser’s small video stays on top by itself.'],
             ['softwindows', 'Soft windows', 'Windows open gently, and go into their icon in the dock when you put them away'],
             ['gestures', 'Draw with the right button', 'Hold the right button on a window’s title bar and draw a line: back, forward, full size, put away, close. Hold it still to see them all.'],
@@ -238,9 +238,9 @@ export const PAGES = [
             ['cornerbr', 'Bottom right', 'What it does; show the desktop: the second time, the windows come back'],
         ]},
         {title: 'Dock, bar and menu', rows: [
-            ['macdock', 'Dock at the bottom', 'Right-click an app in the dock to keep it there or remove it. Zorin’s taskbar steps aside while it’s on.'],
+            ['macdock', 'Dock at the bottom', 'Right-click an app in the dock to keep it there or remove it. The system’s taskbar steps aside while it’s on.'],
             ['macbar', 'Top bar like macOS', 'The 4lii menu and the name of the app you are using, at the top left'],
-            ['smartmenu', 'Smart menu', 'Tap the Windows key. Off: the tap opens Zorin’s menu'],
+            ['smartmenu', 'Smart menu', 'Tap the Windows key. Off: the tap opens the system’s own menu'],
         ]},
     ]},
     {id: 'look', title: 'Look', about: 'Themes, app icons, Mac style, edges', icon: 'applications-graphics-symbolic', groups: [
@@ -251,7 +251,7 @@ export const PAGES = [
             ['maclook', 'Mac look', 'A dark macOS-style look for apps, and the Mac cursor'],
         ]},
         {title: 'Apps', rows: [
-            ['ownapps', 'Our apps instead of Zorin’s', 'Photos, Documents, Notes, Calculator, Clock, Camera, Player, Mail and Browser. Zorin’s own leave the app menu; off brings them back.'],
+            ['ownapps', 'Our apps instead of the system’s', 'Photos, Documents, Notes, Calculator, Clock, Camera, Player, Mail and Browser. The system’s own leave the app menu; off brings them back.'],
             ['appicons', 'One design for all app icons', 'Rounded icons in the colour of the theme. New apps get one too.'],
             ['iconshape', 'Shape of the icons', 'Rounded corners, or full circles'],
             ['rainbowapps', 'Apps match the desktop', 'Files, Contacts, Calculator and the others: the theme’s colour, soft tint and round corners. They pick it up the next time they open.'],

@@ -1,4 +1,5 @@
 2026-12-26
+- One menu less: Zorin’s own menu button leaves the top bar while our smart menu is on (4lii’s Taste › Desktop › Smart menu; off brings it back)
 - Sound works on a fresh Zorin OS too: the Sound page of Settings, the sound of screen recordings, background sounds and talking on the lock screen needed a small tool that Zorin does not bring. And the top bar no longer shows a microphone called “aplay”
 - Zorin’s newest browser, Brave Origin, also makes room for our Browser once you have it, and guest mode has our calculator when Zorin’s is not there
 - Six new apps in your theme’s colour: Photos, Documents, Notes, Calculator, Clock (with alarms) and Camera. Zorin’s own apps for the same work leave the app menu; nothing is deleted, and Settings › 4lii’s Taste brings them back

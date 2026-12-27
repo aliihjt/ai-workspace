@@ -289,7 +289,7 @@ Open **Settings › 4lii's Taste**. Start with **Simple**, **Balanced** or **Eve
 | Pause for calls | What plays on this PC stops for a call, and goes on after it |
 | Say when its battery is low | Once, at 20% |
 | Lock when it goes away | You leave with the iPhone: this PC warns, then locks. It comes back unlocked only with your password. |
-| Window layouts | Move a window and buttons for its place appear; or drag it to the top. When Zorin’s own tiling is on, it does the dragging. |
+| Window layouts | Move a window and buttons for its place appear; or drag it to the top. When the system’s own tiling is on, it does the dragging. |
 | On top, or small in a corner | Move a window: buttons keep it above the others, or show a live copy in a corner. A browser’s small video stays on top by itself. |
 | Soft windows | Windows open gently, and go into their icon in the dock when you put them away |
 | Draw with the right button | Hold the right button on a window’s title bar and draw a line: back, forward, full size, put away, close. Hold it still to see them all. |
@@ -326,9 +326,9 @@ Open **Settings › 4lii's Taste**. Start with **Simple**, **Balanced** or **Eve
 | Top right | What it does |
 | Bottom left | What it does |
 | Bottom right | What it does; show the desktop: the second time, the windows come back |
-| Dock at the bottom | Right-click an app in the dock to keep it there or remove it. Zorin’s taskbar steps aside while it’s on. |
+| Dock at the bottom | Right-click an app in the dock to keep it there or remove it. The system’s taskbar steps aside while it’s on. |
 | Top bar like macOS | The 4lii menu and the name of the app you are using, at the top left |
-| Smart menu | Tap the Windows key. Off: the tap opens Zorin’s menu |
+| Smart menu | Tap the Windows key. Off: the tap opens the system’s own menu |
 
 **Look**
 
@@ -338,7 +338,7 @@ Open **Settings › 4lii's Taste**. Start with **Simple**, **Balanced** or **Eve
 | Light by day, dark by night | Changes at sunrise and sunset of your city. The Mac look, which is dark, is then for the night. |
 | Start screen | The sign of 4lii OS after you log in, while the desktop gets ready |
 | Mac look | A dark macOS-style look for apps, and the Mac cursor |
-| Our apps instead of Zorin’s | Photos, Documents, Notes, Calculator, Clock, Camera, Player, Mail and Browser. Zorin’s own leave the app menu; off brings them back. |
+| Our apps instead of the system’s | Photos, Documents, Notes, Calculator, Clock, Camera, Player, Mail and Browser. The system’s own leave the app menu; off brings them back. |
 | One design for all app icons | Rounded icons in the colour of the theme. New apps get one too. |
 | Shape of the icons | Rounded corners, or full circles |
 | Apps match the desktop | Files, Contacts, Calculator and the others: the theme’s colour, soft tint and round corners. They pick it up the next time they open. |
@@ -407,7 +407,7 @@ Something else? [Report it here](https://github.com/aliihjt/ai-workspace/issues)
 | Mac dock | [`dock.js`](app/shell/claude@aiworkspace/dock.js) in the extension; Zorin's taskbar extension is turned off while it's on and back on after |
 | Mac look | [WhiteSur](https://github.com/vinceliuice/WhiteSur-gtk-theme) dark (ready-made release files, no installer script) in `~/.local/share/themes`, the WhiteSur cursors in `~/.local/share/icons`; the look before is saved and put back by turning it off or **Undo** |
 | Daily updates | a systemd user timer, `aiworkspace-update.timer` |
-| Test ISO | [`app/iso/make-iso.sh`](app/iso/make-iso.sh) (`aiw iso`): Zorin OS's own ISO with 4lii OS on top and without the apps ours replace ([`leave-out.txt`](app/iso/leave-out.txt)), our Browser included; [`first-login.sh`](app/iso/first-login.sh) runs Setup at a person's first log-in, without internet. The ISO is not published. |
+| Test ISO | [`app/iso/make-iso.sh`](app/iso/make-iso.sh) (`aiw iso`): Zorin OS's own ISO with 4lii OS on top and without the apps ours replace ([`leave-out.txt`](app/iso/leave-out.txt)), our Browser included. The system's name and signs are 4lii OS's ([`names.py`](app/iso/names.py)), also after updates; the licences, the inner names of packages and themes, and the update servers stay Zorin's and Ubuntu's; [`first-login.sh`](app/iso/first-login.sh) runs Setup at a person's first log-in, without internet. The ISO is not published. |
 | Build | Every push gets a quick check (ShellCheck, the JavaScript, unit tests), and `main` publishes `AI-Workspace.tar.gz`. The full test installs everything on Ubuntu 24.04 (Zorin OS 18's base), tries the voice and takes pictures of a real GNOME Shell; it is started by hand (Actions › Run workflow). |
 | Website | [`docs/`](docs), plain HTML on GitHub Pages |
 

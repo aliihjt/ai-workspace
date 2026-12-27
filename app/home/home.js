@@ -1117,7 +1117,7 @@ class HomeWindow {
         group.add(open);
         if (!hasApp) {
             const get = new Adw.ActionRow({title: 'Get the Claude app for Linux',
-                subtitle: 'The official app (beta) for Ubuntu and Debian, which Zorin is built on. Installing it needs your ' +
+                subtitle: 'The official app (beta) for Ubuntu and Debian, which this system is built on. Installing it needs your ' +
                     'password once; Settings then opens it instead.', activatable: true});
             get.add_suffix(new Gtk.Image({icon_name: 'adw-external-link-symbolic'}));
             get.connect('activated', () => Gio.AppInfo.launch_default_for_uri(CLAUDE_LINUX, null));

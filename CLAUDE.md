@@ -270,6 +270,10 @@
   .disk/info and the package list are its own ways. Zorin's apps that ours replace: leave-out.txt goes into casper/filesystem.manifest-remove (Brave only when our Browser's Chromium is in the ISO); a new own
   app that replaces one of Zorin's = a line there and in ownapps.py. Copies onto files that may be links of the first log-in need `cp --remove-destination`. Updates are the usual ones. Zorin has no pactl, paplay or parecord: app/system/soundtools.py puts them in $DATA/sound/bin (end of PATH, also in the shell). Test: build.yml with
   input iso=true (tools/iso-test.py: live system, an install on a virtual disk, its first log-in; uploads pictures only).
+- No Zorin brand in the ISO (owner's wish, 2026-12-27: "Remove all of their branding"): app/iso/names.py has every place (texts, pictures, GNOME Settings' program by equal length) and runs around each update (/etc/apt/apt.conf.d/90-4lii-os: `before`
+  gives /etc files back so dpkg asks nothing, `after` writes ours again). A changed Zorin ISO prints what no longer fits. leave-out.txt also has Zorin's census, upgrader, appearance app, Zorin Connect and handbook. What stays on purpose: licences, NOTICE and About
+  ("built on Zorin OS"), names of packages / themes / extensions / the session (`zorin`), update servers. GRUB_DISTRIBUTOR must be "Ubuntu" for grub-install and shim (the signed GRUB looks in EFI/ubuntu), 4lii OS only for the menu. ID=4lii needs
+  python-apt's 4lii.info. The owner's own PC keeps its Zorin files. In our texts write "the system's own", not "Zorin's".
 - Licence: GPL-3.0 (the owner's choice, 2026-12-25). LICENSE is also in app/ (installed PCs and the ISO carry it; a test keeps them the same).
   Code or pictures from others only with a licence that fits GPL-3.0, noted in README › Licence.
 - The website (docs/, plain HTML; GitHub Pages from main › /docs, https://aliihjt.github.io/ai-workspace/): nothing from other servers (no

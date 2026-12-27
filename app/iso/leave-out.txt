@@ -1,6 +1,6 @@
 # Zorin's apps that our own apps replace. The ISO's installer does not put these on the disk (they go in its own list for
 # that, casper/filesystem.manifest-remove). Everything else of Zorin OS stays: Files, Terminal, Software, Disks, Backups,
-# LibreOffice, Zorin Connect, … The list to compare with is OURS in app/system/ownapps.py.
+# LibreOffice, … The list to compare with is OURS in app/system/ownapps.py.
 
 # Photos
 eog
@@ -39,6 +39,31 @@ webapp-manager
 zorin-gnome-tour-autostart
 gnome-tour
 zorin-os-tour-video
+# Zorin's own services and what is only about Zorin: the count of its users, its paid versions, its look and layouts (4lii's Taste
+# does that), its phone link (under Zorin's name; Settings › Phone is for the iPhone), its handbook, its pages and boot picture
+zorin-os-census
+zorin-os-census-live
+zorin-os-upgrader
+zorin-appearance
+zorin-appearance-layouts-shell-core
+zorin-appearance-layouts-support
+zorin-auto-theme
+zorin-connect
+gnome-shell-extension-zorin-connect
+gnome-shell-extension-zorin-connect-browsers
+zorin-os-docs
+gnome-user-docs
+gnome-user-docs-de
+gnome-user-docs-es
+gnome-user-docs-fr
+gnome-user-docs-it
+gnome-user-docs-ja
+gnome-user-docs-pt
+gnome-user-docs-ru
+gnome-user-docs-zh-hans
+zorin-os-printer-test-page
+network-manager-config-connectivity-zorin
+plymouth-theme-zorin-logo
 # Browser: only when our Browser is in the ISO (make-iso.sh takes these two out of the list when it could not be fetched)
 brave-origin
 brave-keyring

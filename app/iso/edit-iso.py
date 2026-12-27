@@ -12,7 +12,19 @@ import sys
 
 # in the ISO: these files are changed or new, and make-iso.sh adds their checksums
 CHANGED = ("casper/filesystem.manifest-remove", "casper/filesystem.size", "casper/initrd.zstd", "boot/grub/grub.cfg", "boot/grub/loopback.cfg",
-           "isolinux/menuentries.cfg", ".disk/info")
+           "isolinux/menuentries.cfg", ".disk/info", "HOW_TO_INSTALL.txt", "README.diskdefines",
+           "boot/grub/themes/zorin/icons/zorin.png", "boot/grub/themes/zorin/icons/zorinos.png")
+
+HOW_TO = """4lii OS
+
+1. Start the PC from this USB stick (or start a virtual PC with this file).
+2. Choose "Try or install 4lii OS".
+3. Look around, then start the installer. It can erase the disk: copy your files to another place first.
+
+https://aliihjt.github.io/ai-workspace/
+
+4lii OS is an independent, free project. It is built on Zorin OS and Ubuntu, and is not made or endorsed by Zorin or Canonical.
+"""
 
 
 def packages(text):
@@ -45,6 +57,8 @@ def main():
     if not re.match(r"Zorin-OS \d+(\.\d+)* \S", info):
         sys.exit("The name of this ISO looks different.")
     write("info", info.replace("Zorin-OS", "4lii-OS", 1))
+    write("README.diskdefines", read("README.diskdefines").replace("Zorin OS", "4lii OS"))
+    write("HOW_TO_INSTALL.txt", HOW_TO)
 
     there = set(packages(read("filesystem.manifest")))
     with open(leave, encoding="utf-8") as f:

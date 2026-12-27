@@ -82,9 +82,16 @@ echo "CHECK browser $(as timeout 60 flatpak run io.github.ungoogled_software.ung
 for k in image/png application/pdf text/plain x-scheme-handler/https x-scheme-handler/mailto audio/mpeg; do echo "CHECK opens $k $(as xdg-mime query default $k)"; done
 echo "CHECK dock list $(as gsettings get org.gnome.shell favorite-apps)"
 echo "CHECK disk $(df -m / | tail -1)"
+echo "CHECK name $(lsb_release -is) / $(lsb_release -ds) / $(head -1 /etc/issue) / $(dpkg-query -W -f '${Version}' base-files)"
+echo "CHECK menu $(grep -o "^menuentry '[^']*'" /boot/grub/grub.cfg | tr '\\n' ' ') EFI: $(ls /boot/efi/EFI | tr '\\n' ' ')"
+echo "CHECK old names: $(grep -rlE '^(Name|Comment|GenericName)[^=]*=.*Zorin' /usr/share/applications /usr/share/wayland-sessions /usr/share/xsessions /etc/xdg/autostart /etc/skel $h/.config/autostart 2>/dev/null | tr '\\n' ' ')$(grep -l 'Zorin OS' /etc/issue* /etc/legal /etc/lsb-release /etc/os-release /boot/grub/grub.cfg | tr '\\n' ' ');"
+echo "CHECK sources $(python3 -c 'from aptsources import distro, sourceslist; d = distro.get_distro(); d.get_sources(sourceslist.SourcesList()); print(d.id, d.source_template.name)' 2>&1 | tail -1)"
+(apt-get update -q && apt-get install -y -q --reinstall base-files) >/tmp/apt.txt 2>&1; echo "CHECK after an update: $? $(grep PRETTY /etc/os-release) $(head -1 /etc/issue) asked: $(grep -c 'Configuration file' /tmp/apt.txt)"
+echo "CHECK security updates $(timeout 90 unattended-upgrade --dry-run -v 2>&1 | grep -ao 'Allowed origins are.*' | head -1)"
+echo "CHECK net $(nmcli -t -f CONNECTIVITY general)"
 as journalctl --user -b -u 4lii-first-login.service --no-pager | tail -5 | sed 's/^/CHECK log /'
 journalctl -b --no-pager | grep -a "JS ERROR\\|Claude (AI" | head -8 | sed 's/^/CHECK js /'
-as $h/.local/bin/aiw home about & sleep 25; echo "CHECK end"
+as $h/.local/bin/aiw home about & sleep 25; as gnome-control-center system about & sleep 12; echo "CHECK end"
 """
 
 
@@ -139,10 +146,10 @@ class PC:
                 say("input-send-event", events=[{"type": "btn", "data": {"button": "left", "down": down}}])
 
     def logs(self):
-        """The logs of the live system, on the serial port (its person "zorin" has no password)."""
+        """The logs of the live system, on the serial port (its person "live" has no password)."""
         self.keys("ctrl-alt-f3")
         time.sleep(5)
-        self.type("zorin\n")
+        self.type("live\n")
         time.sleep(6)
         self.type('sudo sh -c "cat /proc/cmdline /proc/mounts; ls /rofs/opt; cat /var/log/installer/*; journalctl -b --no-pager" > /tmp/l; sudo cp /tmp/l /dev/ttyS0\n')
         time.sleep(40)
@@ -202,7 +209,7 @@ def main():
     def said():
         with open(serial, encoding="utf-8", errors="replace") as f:
             return f.read()
-    pc.run(420, 4, lambda: "CHECK end" in said())
+    pc.run(540, 4, lambda: "CHECK end" in said())
     pc.picture()
     time.sleep(1)
     pc.stop()
@@ -212,7 +219,9 @@ def main():
         os.unlink(f)
     text = "\n".join(checks)
     good = "CHECK end" in text and "missing" not in text and "still there:;" in text and "broken: 0 0" in text and re.search(r"browser (Ungoogled )?Chromium \d+", text) and "not hers: 0" in text and re.search(r"extension .*State: (ACTIVE|ENABLED)", text) \
-        and re.search(r"boot .*4lii.plymouth [1-9]", text) and "Prompt=never" in text and re.search(r"sound .*Server Name.*/parecord", text)
+        and re.search(r"boot .*4lii.plymouth [1-9]", text) and "Prompt=never" in text and re.search(r"sound .*Server Name.*/parecord", text) \
+        and "old names: ;" in text and re.search(r"menu menuentry .4lii OS.* EFI: .*ubuntu", text) and "sources 4lii noble" in text \
+        and re.search(r"after an update: 0 PRETTY_NAME=.4lii OS.*asked: 0", text) and re.search(r"security updates .*noble-security", text)
     sys.exit(0 if good else "Something is not right on the installed PC.")
 
 

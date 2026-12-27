@@ -2,6 +2,8 @@
 // gjs -m draw.js FOLDER #colour   → sign, spinner, the password field for encrypted disks, and 4lii.plymouth
 // gjs -m draw.js FOLDER #colour menu   → only the sign as 4lii.png, small, for the start menu of the ISO (make-iso.sh)
 
+// gjs -m draw.js FOLDER #colour signs  → sign.svg, the sign in all sizes and the name, for the system's own places (names.py)
+
 import Cairo from 'cairo';
 import System from 'system';
 
@@ -47,6 +49,17 @@ GLib.file_set_contents(sign, logo(new TextDecoder().decode(GLib.file_get_content
 if (ONLY === 'menu') {
     picture('4lii', 32, 32, cr => place(cr, sign, 16, 0, 32));
     GLib.unlink(sign);
+    System.exit(0);
+}
+if (ONLY === 'signs') {
+    for (const size of [16, 24, 32, 48, 64, 96, 512, 1024]) picture(`sign-${size}`, size, size, cr => place(cr, sign, size / 2, 0, size));
+    const white = new TextDecoder().decode(GLib.file_get_contents(asset('4lii-login.svg'))[1]);
+    for (const [name, colour] of [['name-light', '#ffffff'], ['name-dark', '#1d2a3a']]) {
+        const file = GLib.build_filenamev([OUT, 'name.svg']);
+        GLib.file_set_contents(file, white.replaceAll('#fff', colour));
+        picture(name, 254, 128, cr => place(cr, file, 127, 26, 220));
+        GLib.unlink(file);
+    }
     System.exit(0);
 }
 picture('watermark', 200, 202, cr => {

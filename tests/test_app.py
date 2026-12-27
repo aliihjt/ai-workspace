@@ -637,6 +637,7 @@ class DesktopTest(unittest.TestCase):
             for menu in ("grub.cfg", "loopback.cfg", "menuentries.cfg"):
                 put(menu, entry)
             put("info", "Zorin-OS 18.2 Core 64bit\n")
+            put("README.diskdefines", "#define DISKNAME  Zorin OS 18.2 Core 64bit\n")
             put("filesystem.manifest", "".join(f"{p}\t1.0\n" for p in leave if p != "gnome-weather") + "nautilus\t46\n")
             put("filesystem.manifest-remove", "casper\nubiquity\n")
             put("filesystem.size", "1000")
@@ -652,6 +653,50 @@ class DesktopTest(unittest.TestCase):
             self.assertEqual(got("info"), "4lii-OS 18.2 Core 64bit\n")
             self.assertEqual(got("md5sum.txt"), "aa  ./casper/filesystem.squashfs\n")
             self.assertIn('"Try or install 4lii OS" --class 4lii', got("grub.cfg"))
+            self.assertIn("4lii OS 18.2", got("README.diskdefines"))
+            self.assertIn("not made or endorsed by Zorin", got("HOW_TO_INSTALL.txt"))
+
+    def test_iso_names(self):
+        """The ISO has our name in the system's files, also after an update; and dpkg finds its settings files as they were."""
+        tool = os.path.join(ROOT, "app", "iso", "names.py")
+        spec = importlib.util.spec_from_file_location("names", tool)
+        names = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(names)
+        for rules in names.PROGRAMS.values():
+            for old, new in rules:
+                self.assertEqual(len(old), len(new))
+        make = read("app", "iso", "make-iso.sh")
+        self.assertIn("*) GRUB_DISTRIBUTOR='Ubuntu' ;;", make)  # another name and the PC does not start: the signed GRUB looks in EFI/ubuntu
+        with tempfile.TemporaryDirectory() as d:
+            def put(name, text):
+                os.makedirs(os.path.dirname(os.path.join(d, name)), exist_ok=True)
+                with open(os.path.join(d, name), "w", encoding="utf-8") as f:
+                    f.write(text)
+
+            def got(name):
+                with open(os.path.join(d, name), encoding="utf-8") as f:
+                    return f.read()
+
+            def run(what):
+                subprocess.run([sys.executable, "-I", tool, what, d], check=True)
+            put(names.OWN + "/version", "1\n")
+            put("usr/lib/os-release", 'PRETTY_NAME="Zorin OS 18.2"\nNAME="Zorin OS"\nID=zorin\nID_LIKE="ubuntu debian"\nUBUNTU_CODENAME=noble\n')
+            put("etc/issue", "Zorin OS 18.2 \\n \\l\n")
+            put("etc/legal", "changed by the person\n")
+            run("after")
+            run("after")
+            self.assertEqual(got("usr/lib/os-release"), 'PRETTY_NAME="4lii OS 1"\nNAME="4lii OS"\nID=4lii\nID_LIKE="ubuntu debian"\nUBUNTU_CODENAME=noble\n')
+            self.assertEqual(got("etc/issue"), "4lii OS 1 \\n \\l\n")
+            run("before")
+            self.assertEqual(got("etc/issue"), "Zorin OS 18.2 \\n \\l\n")
+            put("etc/issue", "Zorin OS 18.3 \\n \\l\n")  # the update
+            run("after")
+            run("before")
+            self.assertEqual(got("etc/issue"), "Zorin OS 18.3 \\n \\l\n")
+            put("etc/issue", "mine\n")
+            run("before")
+            run("after")
+            self.assertEqual((got("etc/issue"), got("etc/legal")), ("mine\n", "changed by the person\n"))
 
     def test_iso_is_not_shared(self):
         build = read(".github", "workflows", "build.yml")
