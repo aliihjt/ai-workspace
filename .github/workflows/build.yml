@@ -14,6 +14,10 @@ on:
         description: Only build the test ISO, install it in a virtual PC and take pictures
         type: boolean
         default: false
+      share:
+        description: With iso, from main - put the tested ISO on its own release page, for everyone (name like 1.0-beta; empty = no)
+        type: string
+        default: ""
       face:
         description: Only try signing in with the face, in a virtual PC with a pretend camera
         type: boolean
@@ -37,7 +41,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: ShellCheck
-        run: shellcheck -x Setup.sh app/setup.sh app/aiw app/common.sh app/boot/boot.sh app/face/face.sh app/iso/make-iso.sh app/iso/first-login.sh app/iso/live/layer.sh app/iso/live/60-4lii app/browser/chromium.sh tools/desktop-test.sh
+        run: shellcheck -x Setup.sh app/setup.sh app/aiw app/common.sh app/boot/boot.sh app/face/face.sh app/iso/make-iso.sh app/iso/first-login.sh app/iso/live/layer.sh app/iso/live/60-4lii app/browser/chromium.sh tools/desktop-test.sh tools/share-iso.sh
       - name: The JavaScript of the desktop and its apps parses
         run: |
           for f in app/shell/claude@aiworkspace/*.js app/home/*.js app/files/*.js app/theme/*.js app/preview/*.js app/shots/*.js app/boot/*.js; do
@@ -225,7 +229,11 @@ jobs:
           rm -rf $HOME/work-iso
       - name: Try it, install it, start it
         run: python3 tools/iso-test.py $HOME/test.iso iso-shots
-      - name: Pictures only, the ISO itself is not shared
+      - name: For everyone, only when asked for and after the test
+        if: inputs.share && github.ref == 'refs/heads/main'
+        env: {GH_TOKEN: "${{ github.token }}", NAME: "${{ inputs.share }}", RUN_URL: "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"}
+        run: rm -f iso-shots/*.qcow2 && bash tools/share-iso.sh "$HOME/test.iso" "$NAME" "releases/iso-$NAME.md"
+      - name: The pictures of the test
         if: always()
         run: cd iso-shots && mogrify -format jpg -quality 80 *.ppm && rm -rf *.ppm *.mon* *.fd *.qcow2 vmlinuz initrd extra && ls
       - uses: actions/upload-artifact@v4

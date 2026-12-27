@@ -64,6 +64,8 @@ for part in voice mac/gtk4 mac/VERSION; do
     from="$mine/aiworkspace/$part" to="$seed/.local/share/aiworkspace/$part"
     if [ -e "$from" ] && [ ! -e "$to" ]; then mkdir -p "$(dirname "$to")"; cp -rL "$from" "$to"; fi
 done
+# the English voice from before 2026-12-27 has no clear licence, so it may not be in an ISO for others: install_voice gets the new one
+[ -f "$seed/.local/share/aiworkspace/voice/tts/en-voice" ] || rm -f "$seed"/.local/share/aiworkspace/voice/tts/en{.onnx,-tokens.txt}
 for part in themes/WhiteSur-Dark icons/WhiteSur-cursors fonts/vazirmatn; do
     if [ -e "$mine/$part" ] && [ ! -e "$seed/.local/share/$part" ]; then
         mkdir -p "$(dirname "$seed/.local/share/$part")"
@@ -200,6 +202,7 @@ cp "$brand/pictures/sign-32.png" "$root/usr/share/grub/themes/zorin/icons/4lii.p
 printf '%s\n' '4lii OS is an independent, free project (GPL-3.0): https://aliihjt.github.io/ai-workspace/' \
     'It is built on Zorin OS and Ubuntu, and is not made or endorsed by Zorin or Canonical, nor connected with them.' \
     'Zorin and Zorin OS are registered trademarks of Zorin Technology Group Ltd. Ubuntu is a registered trademark of Canonical Ltd.' \
+    'Voices: amir (CC0) and kristin (public domain) from Piper. Hearing: Whisper by OpenAI (MIT), sherpa-onnx by the k2-fsa project (Apache 2.0).' \
     'The licence of each package is in /usr/share/doc. Their source code: https://packages.zorinos.com and https://archive.ubuntu.com/ubuntu ("apt source NAME"), and for' \
     '4lii OS itself: https://github.com/aliihjt/ai-workspace. How this system was made from them: app/iso in that place.' >"$root/usr/share/4lii-os/NOTICE"
 rm -rf "$WORK"/*.squashfs

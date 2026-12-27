@@ -707,9 +707,9 @@ install_voice() {
             failed=1
         fi
     fi
-    if ! speak_ready; then
-        echo '    Downloading the Persian and English voices (about 135 MB, once)...'
-        mkdir -p "$VOICE/tts"
+    mkdir -p "$VOICE/tts"
+    if ! [ -f "$VOICE/tts/fa.onnx" ] || ! [ -d "$VOICE/tts/espeak-ng-data" ]; then
+        echo '    Downloading the Persian voice (about 70 MB, once)...'
         if fetch_sherpa tts-models/vits-piper-fa_IR-amir-medium.tar.bz2 "$tmp"; then
             cp --remove-destination "$tmp/fa_IR-amir-medium.onnx" "$VOICE/tts/fa.onnx"
             cp --remove-destination "$tmp/tokens.txt" "$VOICE/tts/fa-tokens.txt"
@@ -718,9 +718,14 @@ install_voice() {
         else
             failed=1
         fi
-        if fetch_sherpa tts-models/vits-piper-en_US-amy-medium.tar.bz2 "$tmp"; then
-            cp --remove-destination "$tmp/en_US-amy-medium.onnx" "$VOICE/tts/en.onnx"
+    fi
+    # "kristin" is in the public domain, so it may be in our ISO. A PC that has the voice from before ("amy", its licence is not clear) keeps it.
+    if ! [ -f "$VOICE/tts/en.onnx" ]; then
+        echo '    Downloading the English voice (about 70 MB, once)...'
+        if fetch_sherpa tts-models/vits-piper-en_US-kristin-medium.tar.bz2 "$tmp"; then
+            cp --remove-destination "$tmp/en_US-kristin-medium.onnx" "$VOICE/tts/en.onnx"
             cp --remove-destination "$tmp/tokens.txt" "$VOICE/tts/en-tokens.txt"
+            echo kristin >"$VOICE/tts/en-voice"
         else
             failed=1
         fi
