@@ -1321,6 +1321,7 @@ export default class ClaudeExtension extends Extension {
         this._startEdges();
         this._macbar = new MacBar(this);
         this._syncMacBar();
+        this._leftId = Main.panel._leftBox.connect('child-added', () => this._syncSystemMenu());
         this._syncAiIndicator();
         this._syncSmartMenu();
 
@@ -1853,6 +1854,16 @@ export default class ClaudeExtension extends Extension {
         } else {
             this._smart?.close();
         }
+        this._syncSystemMenu();
+    }
+
+    // Two menus next to each other in the top bar are one too many: the system's own has its button there only while ours is off
+    _syncSystemMenu(away = false) {
+        const button = Main.panel.statusArea['zorin-menu']?.container;
+        const hide = !away && !!this._macbar?._inGnomeBar && this.conf.macbar === 'on' && this.conf.smartmenu === 'on' && this.conf.enabled === 'on';
+        if (hide) button?.hide();
+        else if (this._systemMenuHidden) button?.show();
+        this._systemMenuHidden = hide;
     }
 
     // the dock's Apps button: the same menu as a tap of the Windows key (GNOME's app grid when that menu is off)
@@ -1890,6 +1901,7 @@ export default class ClaudeExtension extends Extension {
             this._macbar.setLight(this._card?.has_style_class_name('aiw-light'));
             this._macbar.enable();
         }
+        this._syncSystemMenu();
     }
 
     // 4lii's Taste is a page of Settings; page: 'customize', or one of its tabs ('look', 'privacy'…)
@@ -2712,6 +2724,9 @@ export default class ClaudeExtension extends Extension {
         if (this._acceleratorId) global.display.disconnect(this._acceleratorId);
         this._acceleratorId = null;
         this._stopTourPoll();
+        if (this._leftId) Main.panel._leftBox.disconnect(this._leftId);
+        this._leftId = 0;
+        this._syncSystemMenu(true);
         this._macbar?.disable();
         this._macbar = null;
         Main.wm.removeKeybinding('clipboard-history');

@@ -93,7 +93,7 @@ export const SYSTEM = [
     ], open: [['privacy', 'All privacy settings', '']]},
     {id: 'more', title: 'Apps, printers, accounts', icon: 'view-more-symbolic', about: 'Everything else of the system', rows: [],
         open: [['applications', 'What each app may do', 'Permissions and storage of an app'], ['online-accounts', 'Online accounts', 'Mail, calendar and files in the cloud'], ['sharing', 'Sharing', 'Files and media with other devices'],
-            ['system users', 'Password and other people', 'Change your password, add someone'], ['multitasking', 'Workspaces', 'How many, and on which screens'], ['search', 'Search', 'What GNOME’s own search looks in'], ['=zorin-appearance', 'Zorin’s look and layouts', 'Its taskbar and menu, while 4lii’s dock is off']]},
+            ['system users', 'Password and other people', 'Change your password, add someone'], ['multitasking', 'Workspaces', 'How many, and on which screens'], ['search', 'Search', 'What GNOME’s own search looks in'], ['=zorin-appearance', 'The system’s own look and layouts', 'Its taskbar and menu, while 4lii’s dock is off']]},
 ];
 
 const schemas = {};

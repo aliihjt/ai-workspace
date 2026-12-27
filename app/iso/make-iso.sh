@@ -1,7 +1,7 @@
 #!/bin/bash
 # Makes an ISO with 4lii OS in it, from Zorin OS's own ISO (aiw iso). For trying it out: do not share the file yet.
 #   make-iso.sh [ZORIN.iso]      the ISO goes to ~/Downloads/4lii-OS-test.iso (or $OUT)
-# Nothing of this PC is changed and no password is needed. Zorin's system stays as it is (casper/filesystem.squashfs). On top come
+# Nothing of this PC is changed and no password is needed. Zorin's file casper/filesystem.squashfs stays as it is. On top come
 #   casper/zz-4lii.squashfs        what a new PC gets too: /opt/4lii-os, the first-log-in service, the boot theme, the log-in logo
 #   casper/zz-4lii-live.squashfs   only for the live system: our Browser, and what the installer needs to put it all on the disk (live/)
 # and the apps of Zorin that ours replace are not put on the disk (leave-out.txt).
@@ -107,7 +107,7 @@ iso="$WORK/iso" root="$WORK/root" live="$WORK/live"
 rm -rf "$iso" "$root" "$live" "$WORK/base"
 mkdir -p "$iso" "$root"/{opt/4lii-os,usr/share/4lii-os,usr/share/gdm/dconf,etc/alternatives}
 files=(casper/filesystem.manifest casper/filesystem.manifest-remove casper/filesystem.size casper/initrd.zstd boot/grub/grub.cfg
-    boot/grub/loopback.cfg isolinux/menuentries.cfg .disk/info md5sum.txt)
+    boot/grub/loopback.cfg isolinux/menuentries.cfg .disk/info HOW_TO_INSTALL.txt README.diskdefines md5sum.txt)
 extract=()
 for f in "${files[@]}"; do extract+=(-extract "/$f" "$iso/$(basename "$f")"); done
 xorriso -osirrox on -indev "$base" "${extract[@]}" >>"$WORK/log" 2>&1 || stop "This is not an ISO of Zorin OS 18. Details: $WORK/log"
@@ -153,18 +153,66 @@ printf "%s\n" '[org/gnome/login-screen]' "logo='/usr/share/4lii-os/login.svg'" '
 # no "Upgrade to a newer system" window: 4lii OS is made for this one's GNOME
 mkdir -p "$root/etc/update-manager"
 printf '[DEFAULT]\nPrompt=never\n' >"$root/etc/update-manager/release-upgrades"
+# the name and the signs of the system are ours (names.py: what, and what stays). An update of a system package can not bring Zorin's back.
+brand="$root/usr/share/4lii-os/brand"
+version=$(cut -d. -f1 "$SRC/VERSION")
+gjs -m "$SRC/boot/draw.js" "$brand/pictures" "$BLUE" signs
+cp "$SRC/assets/4lii-login.svg" "$brand/pictures/login.svg"
+cp "$SRC/assets/4lii-symbolic.svg" "$brand/pictures/symbolic.svg"
+cp "$SRC/assets/wallpapers/ocean.jpg" "$brand/pictures/wallpaper.jpg"
+install -m 755 "$HERE/names.py" "$brand/names.py"
+echo "$version" >"$brand/version"
+mapfile -t theirs < <(python3 "$HERE/names.py" paths)
+from_zorin "$WORK/base" "${theirs[@]}"
+left=$(python3 "$HERE/names.py" build "$WORK/base" "$root" "$live" "$version") || stop "Zorin's names could not be changed in this ISO."
+[ "$left" = '[]' ] || printf '\033[33m    Not changed, as this ISO is different there: %s\033[0m\n' "$left"
+mkdir -p "$root"/{etc/apt/apt.conf.d,etc/default/grub.d,usr/bin,usr/lib/NetworkManager/conf.d,usr/share/applications,usr/share/pixmaps} \
+    "$root"/usr/share/{icons/hicolor/scalable/apps,icons/hicolor/symbolic/apps,grub/themes/zorin/icons}
+cat >"$root/etc/apt/apt.conf.d/90-4lii-os" <<'EOF'
+// around every update: the settings files of packages are as dpkg knows them, and afterwards the system has 4lii OS's name again
+DPkg::Pre-Invoke {"[ ! -f /usr/share/4lii-os/brand/names.py ] || python3 -I /usr/share/4lii-os/brand/names.py before || true";};
+DPkg::Post-Invoke {"[ ! -f /usr/share/4lii-os/brand/names.py ] || python3 -I /usr/share/4lii-os/brand/names.py after || true";};
+EOF
+# The start menu of the PC says 4lii OS. Everything else that asks (grub-install, shim) must get "Ubuntu": the signed start program
+# only looks in EFI/ubuntu, and with another folder the PC would not start.
+cat >"$root/etc/default/grub.d/4lii-os.cfg" <<'EOF'
+case "$0" in
+    *grub-mkconfig) GRUB_DISTRIBUTOR='4lii OS' ;;
+    *) GRUB_DISTRIBUTOR='Ubuntu' ;;
+esac
+EOF
+printf '[connectivity]\nuri=http://connectivity-check.ubuntu.com/\n' >"$root/usr/lib/NetworkManager/conf.d/21-connectivity-4lii-os.conf"
+# where Zorin's desktop opens its own look app, our Settings opens
+cat >"$root/usr/bin/4lii-os-settings" <<'EOF'
+#!/bin/sh
+[ -x "$HOME/.local/bin/aiw" ] && exec "$HOME/.local/bin/aiw" home "${1:-taste}"
+exec gnome-control-center
+EOF
+chmod 755 "$root/usr/bin/4lii-os-settings"
+printf '%s\n' '[Desktop Entry]' 'Type=Application' 'Name=4lii OS Settings' 'Exec=4lii-os-settings' 'Icon=4lii-os' 'NoDisplay=true' >"$root/usr/share/applications/4lii-os-settings.desktop"
+sed 's/^Exec=.*/& updates/' "$root/usr/share/applications/4lii-os-settings.desktop" >"$root/usr/share/applications/org.aiworkspace.os.updates.desktop"
+cp "$brand/pictures/sign.svg" "$root/usr/share/icons/hicolor/scalable/apps/4lii-os.svg"
+cp "$brand/pictures/sign.svg" "$root/usr/share/pixmaps/4lii-os.svg"
+cp "$SRC/assets/4lii-symbolic.svg" "$root/usr/share/icons/hicolor/symbolic/apps/4lii-os-settings-symbolic.svg"
+cp "$brand/pictures/sign-32.png" "$root/usr/share/grub/themes/zorin/icons/4lii.png"
+printf '%s\n' '4lii OS is an independent, free project (GPL-3.0): https://aliihjt.github.io/ai-workspace/' \
+    'It is built on Zorin OS and Ubuntu, and is not made or endorsed by Zorin or Canonical. Their names belong to them.' \
+    'The licence of each package is in /usr/share/doc.' >"$root/usr/share/4lii-os/NOTICE"
 rm -rf "$WORK"/*.squashfs
 pack() { mksquashfs "$1" "$WORK/$2" -all-root -comp zstd -no-xattrs -quiet -no-progress >>"$WORK/log"; echo "    $2: $(du -h "$WORK/$2" | cut -f1)"; }
 pack "$root" zz-4lii.squashfs
 
 say '4/5  The live system, the installer and the start menu'
-mkdir -p "$live"/{usr/lib/4lii-os,usr/lib/ubiquity/target-config,usr/lib/systemd/system/graphical.target.wants,usr/share/backgrounds,var/lib}
+mkdir -p "$live"/{usr/share/applications,usr/lib/4lii-os,usr/lib/ubiquity/target-config,usr/lib/systemd/system/graphical.target.wants,var/lib}
 install -m 755 "$HERE/live/layer.sh" "$live/usr/lib/4lii-os/layer.sh"
 install -m 755 "$HERE/live/60-4lii" "$live/usr/lib/ubiquity/target-config/60-4lii"
 install -m 644 "$HERE/live/4lii-layer.service" "$live/usr/lib/systemd/system/4lii-layer.service"
 ln -s ../4lii-layer.service "$live/usr/lib/systemd/system/graphical.target.wants/"
 python3 "$HERE/installer.py" "$SRC/assets" "$live/usr/share/ubiquity-slideshow/slides/index.html" "$BLUE"
-cp "$SRC/assets/wallpapers/ocean.jpg" "$live/usr/share/backgrounds/Zorin.jpg"  # behind the installer
+# not on the disk later (leave-out.txt), so not in the app menu of the live system
+for app in zorin-appearance zorin-connect com.zorin.desktop.upgrader org.gnome.Shell.Extensions.ZorinConnect org.gnome.Shell.Extensions.ZorinConnect.Preferences; do
+    printf '[Desktop Entry]\nType=Application\nName=-\nExec=true\nNoDisplay=true\n' >"$live/usr/share/applications/$app.desktop"
+done
 if [ ${#keep[@]} = 0 ]; then cp -al "$FLATPAK_USER_DIR" "$live/var/lib/flatpak"; fi
 pack "$live" zz-4lii-live.squashfs
 python3 "$HERE/edit-iso.py" "$iso" "$(($(du -sb "$root" | cut -f1) + $(du -sb "$live" | cut -f1)))" "$HERE/leave-out.txt" "${keep[@]}"
@@ -172,7 +220,8 @@ gjs -m "$SRC/boot/draw.js" "$WORK/menu" "$BLUE" menu
 # the first files of the live system get the boot theme
 early="$WORK/early"
 rm -rf "$early"
-mkdir -p "$early/usr/share/plymouth/themes"
+mkdir -p "$early/usr/share/plymouth/themes" "$early/etc"
+cp "$live/etc/casper.conf" "$early/etc/"  # the name of the live person and PC is read here
 cp -r "$theme" "$early/usr/share/plymouth/themes/"
 ln -s /usr/share/plymouth/themes/4lii/4lii.plymouth "$early/usr/share/plymouth/themes/default.plymouth"
 truncate -s %4 "$iso/initrd.zstd"
@@ -180,9 +229,9 @@ truncate -s %4 "$iso/initrd.zstd"
 
 say '5/5  The ISO'
 mv "$WORK"/zz-4lii*.squashfs "$iso/"
-mv "$WORK/menu/4lii.png" "$iso/4lii.png"
+for f in 4lii zorin zorinos; do cp "$WORK/menu/4lii.png" "$iso/$f.png"; done
 map=(-map "$iso/md5sum.txt" /md5sum.txt)
-for f in "${files[@]}" casper/zz-4lii.squashfs casper/zz-4lii-live.squashfs boot/grub/themes/zorin/icons/4lii.png; do
+for f in "${files[@]}" casper/zz-4lii.squashfs casper/zz-4lii-live.squashfs boot/grub/themes/zorin/icons/{4lii,zorin,zorinos}.png; do
     case "$f" in md5sum.txt | casper/filesystem.manifest) continue ;; esac
     printf '%s  ./%s\n' "$(md5sum "$iso/$(basename "$f")" | cut -d' ' -f1)" "$f" >>"$iso/md5sum.txt"
     map+=(-map "$iso/$(basename "$f")" "/$f")
