@@ -185,11 +185,12 @@ printf '[connectivity]\nuri=http://connectivity-check.ubuntu.com/\n' >"$root/usr
 # where Zorin's desktop opens its own look app, our Settings opens
 cat >"$root/usr/bin/4lii-os-settings" <<'EOF'
 #!/bin/sh
-[ -x "$HOME/.local/bin/aiw" ] && exec "$HOME/.local/bin/aiw" home taste
+[ -x "$HOME/.local/bin/aiw" ] && exec "$HOME/.local/bin/aiw" home "${1:-taste}"
 exec gnome-control-center
 EOF
 chmod 755 "$root/usr/bin/4lii-os-settings"
 printf '%s\n' '[Desktop Entry]' 'Type=Application' 'Name=4lii OS Settings' 'Exec=4lii-os-settings' 'Icon=4lii-os' 'NoDisplay=true' >"$root/usr/share/applications/4lii-os-settings.desktop"
+sed 's/^Exec=.*/& updates/' "$root/usr/share/applications/4lii-os-settings.desktop" >"$root/usr/share/applications/org.aiworkspace.os.updates.desktop"
 cp "$brand/pictures/sign.svg" "$root/usr/share/icons/hicolor/scalable/apps/4lii-os.svg"
 cp "$brand/pictures/sign.svg" "$root/usr/share/pixmaps/4lii-os.svg"
 cp "$SRC/assets/4lii-symbolic.svg" "$root/usr/share/icons/hicolor/symbolic/apps/4lii-os-settings-symbolic.svg"

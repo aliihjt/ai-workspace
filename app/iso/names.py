@@ -77,7 +77,8 @@ TEXTS = {
 # a program: the same length, or it does not run any more
 PROGRAMS = {
     "usr/bin/gnome-control-center": [
-        (b"\0Zorin OS\0", b"\x004lii OS\0\0"), (b">Zorin Appearance<", b">4lii OS Settings<"), (b">Upgrade Zorin OS<", b">Upgrade 4lii OS <"),
+        (b"\0Zorin OS\0", b"\x004lii OS\0\0"), (b">Zorin Appearance<", b">4lii OS Settings<"), (b">Upgrade Zorin OS<", b">Update 4lii OS  <"),
+        (b"com.zorin.desktop.upgrader.desktop\0", b"org.aiworkspace.os.updates.desktop\0"),
         (b"zorin-appearance.desktop\0", b"4lii-os-settings.desktop\0"), (b">zorin-appearance-symbolic<", b">4lii-os-settings-symbolic<")],
 }
 # only the live system: its installer is not on the PC afterwards
