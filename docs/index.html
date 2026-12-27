@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>4lii OS: a desktop with Claude built in</title>
-<meta name="description" content="A free desktop for Zorin OS 18 with its own look and Claude built in. Installs without a password and can be undone at any time.">
+<meta name="description" content="A free desktop with its own look and Claude built in. Install it as a whole system, or add it to Zorin OS 18.">
 <meta name="theme-color" content="#2a1138">
 <meta property="og:title" content="4lii OS">
-<meta property="og:description" content="A free desktop for Zorin OS 18 with its own look and Claude built in.">
+<meta property="og:description" content="A free desktop with its own look and Claude built in.">
 <meta property="og:image" content="https://aliihjt.github.io/ai-workspace/img/share.jpg">
 <meta property="og:type" content="website">
 <link rel="icon" href="4lii-os.svg" type="image/svg+xml">
@@ -26,7 +26,7 @@
     <a href="#desktop">Desktop</a>
     <a href="#apps">Apps</a>
     <a href="#privacy">Privacy</a>
-    <a href="#install">Install</a>
+    <a href="#download">Download</a>
   </nav>
 </header>
 
@@ -35,8 +35,8 @@
   <div class="say">
     <h1>A desktop with Claude built in</h1>
     <div>
-      <p>4lii OS gives your PC its own look, its own tools, and an assistant that can do things on it. It is free and installs on top of Zorin OS 18.</p>
-      <p class="do"><a class="button" href="#install">Install it</a> <a href="https://github.com/aliihjt/ai-workspace">See the code on GitHub</a></p>
+      <p>4lii OS gives your PC its own look, its own tools, and an assistant that can do things on it. It is free. Install it as a whole system, or add it to Zorin OS 18.</p>
+      <p class="do"><a class="button" href="#download">Download 4lii OS</a> <a href="#install">Add it to Zorin OS 18</a> <a href="https://github.com/aliihjt/ai-workspace">See the code on GitHub</a></p>
     </div>
   </div>
   <fieldset class="themes">
@@ -146,10 +146,39 @@
   </div>
 </section>
 
-<section class="band field" id="install">
+<section class="band field" id="download">
   <div class="lead">
-    <h2>Install it in about 20 minutes</h2>
-    <p>It installs for your user only, so it needs no password. It downloads about 1.2 GB, most of it for voice.</p>
+    <h2>Download the whole system</h2>
+    <p>For a PC with Windows or any other system on it. This is a beta: it passed its test in a virtual PC, but few real PCs have run it yet.</p>
+  </div>
+  <div class="split">
+    <div>
+      <p><a class="button" href="https://sourceforge.net/projects/alii-os/files/1.0-beta/4lii-OS-1.0-beta.iso/download">Download the ISO</a></p>
+      <p class="small">Version 1.0 beta, about 5 GB, from SourceForge. If that site does not open for you, <a href="https://github.com/aliihjt/ai-workspace/releases/tag/iso-1.0-beta">get it from GitHub</a> in three parts, with a file that joins them on Windows.</p>
+      <h3>You need</h3>
+      <ul>
+        <li>A 64-bit Intel or AMD PC with 4 GB of memory and 40 GB of disk.</li>
+        <li>An empty USB stick of 8 GB or more. It will be erased.</li>
+        <li>For Claude: a Claude account that includes Claude Code, and internet. The desktop works without them.</li>
+      </ul>
+      <h3>Before you install</h3>
+      <p><b>Installing can erase the disk.</b> Copy your files to another place first. Trying it from the USB stick changes nothing on the PC.</p>
+    </div>
+    <ol>
+      <li><p><b>Check the download.</b> Get the small check file from <a href="https://sourceforge.net/projects/alii-os/files/1.0-beta/">the same folder</a> and put it beside the ISO. On Windows, double-click <b>check-on-windows.bat</b> and wait for OK. On Linux, open a terminal there and run:</p>
+        <div class="code"><pre tabindex="0"><code>sha256sum -c 4lii-OS-1.0-beta.iso.sha256</code></pre></div></li>
+      <li><p><b>Make the USB stick.</b> On Windows, open <a href="https://github.com/pbatard/rufus/releases">Rufus</a>, choose the stick and the ISO, and press Start. On Linux, open the ISO with <b>Disks</b> and restore it to the stick.</p></li>
+      <li><p><b>Start the PC from the stick.</b> Restart with it plugged in and open the start menu of the PC, often with F12, F9, F8 or Esc.</p></li>
+      <li><p><b>Try it, then install it.</b> Choose <b>Try or install 4lii OS</b>. When you like it, start the installer and follow its steps.</p></li>
+      <li><p><b>Connect to the internet.</b> Claude Code downloads by itself, and you can sign in.</p></li>
+    </ol>
+  </div>
+</section>
+
+<section class="band" id="install">
+  <div class="lead">
+    <h2>Or add it to Zorin OS 18</h2>
+    <p>It takes about 20 minutes and installs for your user only, so it needs no password. It downloads about 1.2 GB, most of it for voice.</p>
   </div>
   <div class="split">
     <div>
@@ -169,16 +198,6 @@
         <p class="small">The file is still called AI-Workspace, the first name of the project.</p></li>
       <li><p>When it says <b>All done</b>, log out and log in again. A short welcome helps you sign in to Claude and test your microphone.</p></li>
     </ol>
-  </div>
-  <div class="split" id="iso">
-    <div>
-      <h3>No Zorin OS on the PC?</h3>
-      <p>The ISO has the whole system with 4lii OS in it. Put it on a USB stick and try it without changing your PC.</p>
-    </div>
-    <div>
-      <p><b>This is a beta. Installing it can erase the disk, so copy your files to another place first.</b></p>
-      <p><a class="button" href="https://github.com/aliihjt/ai-workspace/releases/tag/iso-1.0-beta">Get the ISO, about 5 GB</a></p>
-    </div>
   </div>
 </section>
 </main>

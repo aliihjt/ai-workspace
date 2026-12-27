@@ -203,8 +203,16 @@ printf '%s\n' '4lii OS is an independent, free project (GPL-3.0): https://aliihj
     'It is built on Zorin OS and Ubuntu, and is not made or endorsed by Zorin or Canonical, nor connected with them.' \
     'Zorin and Zorin OS are registered trademarks of Zorin Technology Group Ltd. Ubuntu is a registered trademark of Canonical Ltd.' \
     'Voices: amir (CC0) and kristin (public domain) from Piper. Hearing: Whisper by OpenAI (MIT), sherpa-onnx by the k2-fsa project (Apache 2.0).' \
+    'Look: WhiteSur theme (MIT) and WhiteSur cursors (GPL-3.0) by Vince Liu, https://github.com/vinceliuice. Font: Vazirmatn by the Vazirmatn project (OFL 1.1).' \
+    'Browser: ungoogled-chromium (BSD-3-Clause; https://github.com/ungoogled-software/ungoogled-chromium), Chromium has its own list at chrome://credits.' \
+    'Ad blocker: uBlock Origin Lite by Raymond Hill (GPL-3.0, https://github.com/uBlockOrigin/uBOL-home). Speech parts: eSpeak NG (GPL-3.0, https://github.com/espeak-ng/espeak-ng), ONNX Runtime by Microsoft (MIT).' \
+    'The texts of these licences are in /usr/share/4lii-os/licenses.' \
     'The licence of each package is in /usr/share/doc. Their source code: https://packages.zorinos.com and https://archive.ubuntu.com/ubuntu ("apt source NAME"), and for' \
     '4lii OS itself: https://github.com/aliihjt/ai-workspace. How this system was made from them: app/iso in that place.' >"$root/usr/share/4lii-os/NOTICE"
+# what comes without its licence's text in its own folder has it here
+mkdir -p "$root/usr/share/4lii-os/licenses"
+cp "$HERE"/licenses/*.txt "$root/usr/share/4lii-os/licenses/"
+cp "$SRC/LICENSE" "$root/usr/share/4lii-os/licenses/GPL-3.0.txt"
 rm -rf "$WORK"/*.squashfs
 pack() { mksquashfs "$1" "$WORK/$2" -all-root -comp zstd -no-xattrs -quiet -no-progress >>"$WORK/log"; echo "    $2: $(du -h "$WORK/$2" | cut -f1)"; }
 pack "$root" zz-4lii.squashfs
