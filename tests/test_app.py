@@ -760,6 +760,17 @@ usr/lib/Local\\ State S 1 777 0 0 a\\ b""".split("\n")
         build = read(".github", "workflows", "build.yml")
         self.assertNotIn("path: test.iso", build)  # the ISO itself is not shared
         self.assertNotRegex(build, r"upload[^\n]*\.iso")
+        # only when asked for by name, from main, after the test
+        self.assertIn("if: inputs.share && github.ref == 'refs/heads/main'", build)
+        self.assertLess(build.index("tools/iso-test.py"), build.index("bash tools/share-iso.sh"))
+        with tempfile.TemporaryDirectory() as d:
+            iso = os.path.join(d, "test.iso")
+            with open(iso, "wb") as f:
+                f.write(b"4lii" * 1000)
+            out = subprocess.run(["bash", os.path.join(ROOT, "tools", "share-iso.sh"), iso, "1.0-beta", os.path.join(ROOT, "releases", "iso-1.0-beta.md"), "--dry"],
+                                 check=True, capture_output=True, text=True, env=dict(os.environ, TMPDIR=d)).stdout
+            self.assertNotRegex(out, "@(V|SUM|RUN)@")
+            self.assertIn('copy /b "4lii-OS-1.0-beta.iso.001" "4lii-OS-1.0-beta.iso"', out)
 
     def test_stock_apps(self):
         """Settings › Tools › Stock apps: only from Flathub or the app's own site, for this user, and never by itself."""
