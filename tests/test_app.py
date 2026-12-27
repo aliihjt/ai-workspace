@@ -767,10 +767,26 @@ usr/lib/Local\\ State S 1 777 0 0 a\\ b""".split("\n")
             iso = os.path.join(d, "test.iso")
             with open(iso, "wb") as f:
                 f.write(b"4lii" * 1000)
-            out = subprocess.run(["bash", os.path.join(ROOT, "tools", "share-iso.sh"), iso, "1.0-beta", os.path.join(ROOT, "releases", "iso-1.0-beta.md"), "--dry"],
-                                 check=True, capture_output=True, text=True, env=dict(os.environ, TMPDIR=d)).stdout
-            self.assertNotRegex(out, "@(V|SUM|RUN)@")
+            def dry(**env):
+                return subprocess.run(["bash", os.path.join(ROOT, "tools", "share-iso.sh"), iso, "1.0-beta", os.path.join(ROOT, "releases", "iso-1.0-beta.md"), "--dry"],
+                                      check=True, capture_output=True, text=True, env=dict(os.environ, TMPDIR=d, **env)).stdout
+            out = dry(SF_PROJECT="")
+            self.assertNotRegex(out, "@(V|SUM|RUN|SF)@")
+            self.assertNotIn("sourceforge.net", out)  # no link to a place where it is not
             self.assertIn('copy /b "4lii-OS-1.0-beta.iso.001" "4lii-OS-1.0-beta.iso"', out)
+            out = dry(SF_PROJECT="some-name")
+            self.assertNotRegex(out, "@(V|SUM|RUN|SF)@")
+            self.assertIn("https://sourceforge.net/projects/some-name/files/1.0-beta/", out)
+            self.assertIn("check-on-windows.bat", out)
+
+    def test_iso_licences(self):
+        """What the ISO carries is named in its NOTICE, with the text of its licence"""
+        make = read("app", "iso", "make-iso.sh")
+        for name in ("WhiteSur theme", "WhiteSur cursors", "Vazirmatn", "ungoogled-chromium", "uBlock Origin Lite", "eSpeak NG", "ONNX Runtime", "Whisper", "sherpa-onnx"):
+            self.assertIn(name, make)
+        for name, words in {"WhiteSur-gtk-theme": "WhiteSur Developers", "Vazirmatn": "SIL OPEN FONT LICENSE", "Whisper": "OpenAI", "ONNX-Runtime": "Microsoft",
+                            "Apache-2.0": "Apache License", "ungoogled-chromium": "ungoogled-chromium Authors"}.items():
+            self.assertIn(words, read("app", "iso", "licenses", name + ".txt"))
 
     def test_stock_apps(self):
         """Settings › Tools › Stock apps: only from Flathub or the app's own site, for this user, and never by itself."""
