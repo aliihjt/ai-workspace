@@ -5,7 +5,7 @@
 # 4lii OS
 
 **A free desktop with its own look and Claude built in.**<br>
-It installs on top of Zorin OS 18, for your user only, and you can undo it.
+Install it as a whole system, or add it to Zorin OS 18 for your user only and undo it when you like.
 
 ### [🌐 Visit the website](https://aliihjt.github.io/ai-workspace/)
 
@@ -20,6 +20,10 @@ It installs on top of Zorin OS 18, for your user only, and you can undo it.
 </div>
 
 ## 🚀 Install
+
+**No Zorin OS on the PC?** Get the whole system as an ISO (beta, about 5 GB): [download and guide](https://aliihjt.github.io/ai-workspace/#download). Installing it can erase the disk.
+
+**Have Zorin OS 18?** Add 4lii OS to it with the steps below.
 
 **You need:** a PC with **Zorin OS 18**. For Claude you also need a Claude account that includes
 Claude Code; the desktop works without one.

@@ -81,13 +81,15 @@ figcaption { margin-top: 14px; }
 .split { display: grid; grid-template-columns: 1fr 1fr; gap: 32px 6vw; }
 #privacy h2 { margin-bottom: clamp(28px, 4vw, 50px); }
 #privacy .split p { margin: 1.2rem 0 0; color: var(--soft); }
-#install .split { grid-template-columns: 5fr 7fr; }
-#install h3:not(:first-child) { margin-top: 2rem; }
+#download .split, #install .split { grid-template-columns: 5fr 7fr; }
+#download h3, #install h3:not(:first-child) { margin-top: 2rem; }
+#install .code { background: var(--field); }
 ol { margin: 0; padding-left: 1.6rem; }
 ol li { margin-bottom: 1.4rem; padding-left: .5rem; }
 ol li::marker { font: 600 1.3rem Display, sans-serif; }
 .code { background: var(--bg); border-radius: 18px; padding: 18px; margin-bottom: .8rem; }
 pre { margin: 0 0 14px; white-space: pre-wrap; overflow-wrap: anywhere; font: 15px/1.6 ui-monospace, "DejaVu Sans Mono", monospace; }
+.code pre:last-child { margin: 0; }
 .small { font-size: .94rem; color: var(--soft); }
 
 footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 18px 48px; padding-block: 44px; color: var(--soft); font-size: .97rem; }
@@ -95,7 +97,7 @@ footer p { margin: 0; }
 footer p:last-child a { display: inline-block; padding: 10px 20px 10px 0; }
 
 @media (max-width: 860px) {
-  .say, .two, .lead, .split, #install .split { grid-template-columns: 1fr; }
+  .say, .two, .lead, .split, #download .split, #install .split { grid-template-columns: 1fr; }
   .views { gap: 36px 20px; }
   figure, figure.wide, figure.mid, figure.half, .also, #apps .also { grid-column: 1 / -1; }
   figure:not(.wide, .mid, .half) img { aspect-ratio: auto; max-width: 420px; }
