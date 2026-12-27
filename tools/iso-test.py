@@ -86,7 +86,7 @@ echo "CHECK name $(lsb_release -is) / $(lsb_release -ds) / $(head -1 /etc/issue)
 echo "CHECK menu $(grep -o "^menuentry '[^']*'" /boot/grub/grub.cfg | tr '\\n' ' ') EFI: $(ls /boot/efi/EFI | tr '\\n' ' ')"
 echo "CHECK old names: $(grep -rlE '^(Name|Comment|GenericName)[^=]*=.*Zorin' /usr/share/applications /usr/share/wayland-sessions /usr/share/xsessions /etc/xdg/autostart /etc/skel $h/.config/autostart 2>/dev/null | tr '\\n' ' ')$(grep -l 'Zorin OS' /etc/issue* /etc/legal /etc/lsb-release /etc/os-release /boot/grub/grub.cfg | tr '\\n' ' ');"
 echo "CHECK sources $(python3 -c 'from aptsources import distro, sourceslist; d = distro.get_distro(); d.get_sources(sourceslist.SourcesList()); print(d.id, d.source_template.name)' 2>&1 | tail -1)"
-(apt-get update -q && apt-get install -y -q --reinstall base-files) >/tmp/apt.txt 2>&1; echo "CHECK after an update: $? $(grep PRETTY /etc/os-release) $(head -1 /etc/issue) asked: $(grep -c 'Configuration file' /tmp/apt.txt)"
+(apt-get update -q && apt-get install -y -q --reinstall base-files) >/tmp/apt.txt 2>&1; echo "CHECK after an update: $? $(grep PRETTY /etc/os-release) $(head -1 /etc/issue) asked: $(grep -c 'Configuration file' /tmp/apt.txt) warnings: $(grep -c '^[WE]:' /tmp/apt.txt);"
 echo "CHECK security updates $(timeout 90 unattended-upgrade --dry-run -v 2>&1 | grep -ao 'Allowed origins are.*' | head -1)"
 echo "CHECK net $(nmcli -t -f CONNECTIVITY general)"
 as journalctl --user -b -u 4lii-first-login.service --no-pager | tail -5 | sed 's/^/CHECK log /'
@@ -196,7 +196,7 @@ def main():
     drive = ["-device", "virtio-scsi-pci", "-device", "scsi-cd,drive=cd", "-drive", f"id=cd,if=none,media=cdrom,readonly=on,format=raw,file={ISO}"]
     pc = PC("install", *firmware, *disk, *drive, "-kernel", f"{OUT}/vmlinuz", "-initrd", f"{OUT}/initrd",
             "-append", "automatic-ubiquity debug-ubiquity noprompt quiet splash ---")
-    done = pc.run(1200, 10)
+    done = pc.run(2400, 20)  # it loads updates from the internet, and that can be slow
     if done != 0:
         pc.logs()
         pc.stop()
@@ -221,7 +221,7 @@ def main():
     good = "CHECK end" in text and "missing" not in text and "still there:;" in text and "broken: 0 0" in text and re.search(r"browser (Ungoogled )?Chromium \d+", text) and "not hers: 0" in text and re.search(r"extension .*State: (ACTIVE|ENABLED)", text) \
         and re.search(r"boot .*4lii.plymouth [1-9]", text) and "Prompt=never" in text and re.search(r"sound .*Server Name.*/parecord", text) \
         and "old names: ;" in text and re.search(r"menu menuentry .4lii OS.* EFI: .*ubuntu", text) and "sources 4lii noble" in text \
-        and re.search(r"after an update: 0 PRETTY_NAME=.4lii OS.*asked: 0", text) and re.search(r"security updates .*noble-security", text)
+        and re.search(r"after an update: 0 PRETTY_NAME=.4lii OS.*asked: 0 warnings: 0;", text) and re.search(r"security updates .*noble-security", text)
     sys.exit(0 if good else "Something is not right on the installed PC.")
 
 

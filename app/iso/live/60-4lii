@@ -5,6 +5,8 @@ apps=/run/4lii/live/var/lib/flatpak
 if [ -d "$apps/app" ]; then
     rm -rf /target/var/lib/flatpak
     cp -a "$apps" /target/var/lib/flatpak
+    # Brave is left out then, with the key of its updates: without this every update would warn about it
+    rm -f /target/etc/apt/sources.list.d/brave-browser-release.list
 fi
 # never a PC without 4lii OS from this ISO
 [ -d /target/opt/4lii-os ] || cp -a --remove-destination /run/4lii/layer/. /target/
