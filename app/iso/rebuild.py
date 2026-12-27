@@ -109,8 +109,12 @@ def entries(data, at=0):
         at = end
 
 
-def zstd(*args, data):
-    return subprocess.run(["zstd", "-q", "-c", *args], input=data, stdout=subprocess.PIPE, check=True).stdout
+# how the part with everything is packed: its first bytes, and the programs for it (Zorin 18's is gzip, whatever the file is called)
+PACKED = {b"\x1f\x8b": ("gzip", "-9n"), b"\x28\xb5\x2f\xfd": ("zstd", "-q", "-19", "-T0")}
+
+
+def run(*command, data):
+    return subprocess.run(command, input=data, stdout=subprocess.PIPE, check=True).stdout
 
 
 def initrd(path):
@@ -122,9 +126,10 @@ def initrd(path):
             pass
         while data[main:main + 1] == b"\0":
             main += 1
-    if data[main:main + 4] != b"\x28\xb5\x2f\xfd":
+    packer = next((command for first, command in PACKED.items() if data.startswith(first, main)), None)
+    if not packer:
         sys.exit("The first files of the live system are packed in another way in this ISO.")
-    inner = zstd("-d", data=data[main:])
+    inner = run(packer[0], "-dc", data=data[main:])
     out, gone = bytearray(), 0
     for name, start, end in entries(inner):
         if OUT.match(name.removeprefix("./")):
@@ -133,7 +138,8 @@ def initrd(path):
             out += inner[start:end]
     out += bytes(-len(out) % 512)
     with tempfile.NamedTemporaryFile(dir=os.path.dirname(path) or ".", delete=False) as f:
-        f.write(data[:main] + zstd("-12", "-T0", data=bytes(out)))
+        f.write(data[:main] + run(*packer, "-c", data=bytes(out)))
+    os.chmod(f.name, 0o644)
     os.replace(f.name, path)
     print(f"    the start: {gone} pictures of Zorin are taken out")
 

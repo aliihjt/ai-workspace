@@ -1,5 +1,8 @@
 """The Zorin OS app's files fit together (the scripts themselves run in CI on Ubuntu 24.04)."""
+import contextlib
+import gzip
 import importlib.util
+import io
 import json
 import os
 import pathlib
@@ -727,6 +730,23 @@ usr/lib/Local\\ State S 1 777 0 0 a\\ b""".split("\n")
         self.assertEqual(len(new), len(old) - 3 + 1)
         with self.assertRaises(SystemExit):  # a link to something that is taken out would stop mksquashfs
             rebuild.edit(["a L usr/share/x/zorin-logo.png", "usr/share/x/zorin-logo.png R 1 644 0 0 1 0 0"], lambda name: None)
+        # the first files of the live system: small archives, then a packed one
+        def archive(*names):
+            out = b""
+            for name in (*names, "TRAILER!!!"):
+                head = b"070701" + b"".join(b"%08x" % n for n in (1, 0o100644, 0, 0, 1, 0, 3, 0, 0, 0, 0, len(name) + 1, 0)) + name.encode() + b"\0"
+                out += head + bytes(-len(head) % 4) + b"abc\0"
+            return out + bytes(-len(out) % 512)
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "initrd")
+            with open(path, "wb") as f:
+                f.write(archive("early") + gzip.compress(archive("init", "usr/share/plymouth/themes/zorin-logo/entry.png")))
+            with contextlib.redirect_stdout(io.StringIO()):
+                rebuild.initrd(path)
+            with open(path, "rb") as f:
+                data = f.read()
+        self.assertTrue(data.startswith(archive("early")))
+        self.assertEqual([n for n, _, _ in rebuild.entries(gzip.decompress(data[len(archive("early")):]))], ["init", "TRAILER!!!"])
         make = read("app", "iso", "make-iso.sh")
         self.assertNotIn("install_claude_code", make)  # not free software: the new PC gets it from its maker
         self.assertNotRegex(make, r"for part in [^;]*\bbin\b")
