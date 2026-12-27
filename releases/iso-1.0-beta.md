@@ -5,7 +5,9 @@
 **You need:** a 64-bit Intel or AMD PC with 4 GB of memory and 40 GB of disk, and an empty USB stick of 8 GB or more (it will be erased).
 
 ### 1. Download
-All three parts (`.iso.001`, `.iso.002`, `.iso.003`) and `join-on-windows.bat` from **Assets** below, into one empty folder.
+**Easiest, one file:** the ISO from [SourceForge](@SF@), with `check-on-windows.bat` or the `.sha256` file to check it. Then go on with step 3.
+
+**From here, in parts:** all three parts (`.iso.001`, `.iso.002`, `.iso.003`) and `join-on-windows.bat` from **Assets** below, into one empty folder.
 
 ### 2. Join them
 - **Windows:** double-click `join-on-windows.bat`. It joins the parts and checks the result. If Windows warns about it, choose More info, then Run anyway.

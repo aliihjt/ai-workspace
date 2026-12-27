@@ -231,7 +231,14 @@ jobs:
         run: python3 tools/iso-test.py $HOME/test.iso iso-shots
       - name: For everyone, only when asked for and after the test
         if: inputs.share && github.ref == 'refs/heads/main'
-        env: {GH_TOKEN: "${{ github.token }}", NAME: "${{ inputs.share }}", RUN_URL: "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NAME: ${{ inputs.share }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          # SourceForge too, once the owner has set these (Settings › Secrets and variables › Actions)
+          SF_PROJECT: ${{ vars.SF_PROJECT }}
+          SF_USER: ${{ vars.SF_USER }}
+          SF_KEY: ${{ secrets.SF_KEY }}
         run: rm -f iso-shots/*.qcow2 && bash tools/share-iso.sh "$HOME/test.iso" "$NAME" "releases/iso-$NAME.md"
       - name: The pictures of the test
         if: always()
