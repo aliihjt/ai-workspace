@@ -92,8 +92,9 @@ install_app_from() {  # folder that holds the new app/
 install_claude_code() {
     local exe="$BIN/claude" v arch tgz tmp have
     mkdir -p "$BIN"
-    # the first log-in on a PC installed from our ISO: it is there already, and the internet may not be
-    if [ -n "${AIW_FROM_ISO:-}" ] && [ -x "$exe" ]; then ok 'Claude Code'; return 0; fi
+    # the first log-in on a PC installed from our ISO: Claude Code is not in the ISO (it is not free software), and nobody should wait
+    # for it now. "aiw get-claude" gets it right after (first-login.sh), or the first time somebody needs it
+    if [ -n "${AIW_FROM_ISO:-}" ]; then ok 'Claude Code comes after the log-in'; return 0; fi
     v=$(get 'https://registry.npmjs.org/@anthropic-ai/claude-code/latest' |
         python3 -c 'import json, sys; print(json.load(sys.stdin)["version"])' 2>/dev/null)
     if [ -z "$v" ]; then
@@ -136,6 +137,7 @@ install_commands() {
 #!/bin/bash
 $MARK: Claude Code, kept up to date by AI Workspace (not by its own updater)
 export DISABLE_AUTOUPDATER=1
+[ -x "$BIN/claude" ] || "$LOCALBIN/aiw" get-claude >&2 || exit 1
 exec "$BIN/claude" "\$@"
 EOF
     chmod +x "$w"

@@ -1,6 +1,6 @@
 #!/bin/bash
 # The first log-in of a person on a PC installed from our ISO: the same Setup as on any other PC, without the downloads.
-# The big files (voice, themes, Claude Code) stay in /opt/4lii-os and are linked, so a second person does not need them again;
+# The big files (voice, themes) stay in /opt/4lii-os and are linked, so a second person does not need them again;
 # an update puts its own file in the place of a link. Works without internet.
 OPT=/opt/4lii-os
 mkdir -p "$HOME/.config/aiworkspace"
@@ -13,4 +13,9 @@ if [ -d /cdrom/casper ]; then  # the live system: the installer is what it is fo
     date +%F >"$HOME/.local/share/aiworkspace/welcome-done"
 fi
 AIW_FROM_ISO=1 bash "$OPT/app/setup.sh" </dev/null
+# Claude Code is not in the ISO: it comes from its maker, unchanged, as soon as there is internet. In the live system only when it is needed.
+if [ ! -d /cdrom/casper ]; then
+    systemd-run --user --quiet --collect --unit=aiworkspace-get-claude -p Restart=on-failure -p RestartSec=60 \
+        "$HOME/.local/bin/aiw" get-claude
+fi
 exit 0

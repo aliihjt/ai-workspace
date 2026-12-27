@@ -62,12 +62,13 @@ CHECK = """sleep 100
 exec >/dev/ttyS0 2>&1
 h=/home/sara; d=$h/.local/share/aiworkspace; app=/opt/4lii-os/app
 echo "CHECK version $(cat $d/app/version.txt)"
-for p in $d/app/aiw $d/voice/whisper/base-encoder.int8.onnx $d/bin/claude $h/.local/share/themes/WhiteSur-Dark/index.theme \\
+for p in $d/app/aiw $d/voice/whisper/base-encoder.int8.onnx $h/.local/share/themes/WhiteSur-Dark/index.theme \\
     $h/.local/bin/aiw $h/AI/CLAUDE.md $h/.config/systemd/user/aiworkspace-update.timer $d/browser/ublock/manifest.json; do
     if [ -e $p ]; then echo "CHECK ok $p"; else echo "CHECK missing $p"; fi; done
 echo "CHECK not hers: $(find $h -not -user sara | wc -l)"
 as() { runuser -u sara -- env XDG_RUNTIME_DIR=/run/user/$(id -u sara) DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u sara)/bus XDG_CURRENT_DESKTOP=zorin:GNOME "$@"; }
-echo "CHECK claude $(as $h/.local/bin/claude --version)"
+echo "CHECK claude in the ISO: $(ls -d $app/../seed/.local/share/aiworkspace/bin 2>/dev/null | wc -l) $(as timeout 300 $h/.local/bin/claude --version)"
+echo "CHECK rights $(getcap /usr/bin/ping) $(as ping -c1 -W2 127.0.0.1 | grep -c '1 received')"
 echo "CHECK extension $(as gnome-extensions info claude@aiworkspace | tr '\\n' ' ')"
 echo "CHECK sound $(as bash -c ". $d/app/common.sh; pactl info 2>&1 | grep 'Server Name'; command -v parecord" | tr '\\n' ' ')"
 echo "CHECK taskbar $(as gnome-extensions info zorin-taskbar@zorinos.com | grep -i state)"
@@ -218,7 +219,7 @@ def main():
     for f in (DISK, VARS, f"{OUT}/vmlinuz", f"{OUT}/initrd"):
         os.unlink(f)
     text = "\n".join(checks)
-    good = "CHECK end" in text and "missing" not in text and "still there:;" in text and "broken: 0 0" in text and re.search(r"browser (Ungoogled )?Chromium \d+", text) and "not hers: 0" in text and re.search(r"extension .*State: (ACTIVE|ENABLED)", text) \
+    good = "CHECK end" in text and "missing" not in text and "still there:;" in text and re.search(r"claude in the ISO: 0 \d+\.\d+", text) and re.search(r"rights .*cap_net_raw.* 1", text) and "broken: 0 0" in text and re.search(r"browser (Ungoogled )?Chromium \d+", text) and "not hers: 0" in text and re.search(r"extension .*State: (ACTIVE|ENABLED)", text) \
         and re.search(r"boot .*4lii.plymouth [1-9]", text) and "Prompt=never" in text and re.search(r"sound .*Server Name.*/parecord", text) \
         and "old names: ;" in text and re.search(r"menu menuentry .4lii OS.* EFI: .*ubuntu", text) and "sources 4lii noble" in text \
         and re.search(r"after an update: 0 PRETTY_NAME=.4lii OS.*asked: 0 warnings: 0;", text) and re.search(r"security updates .*noble-security", text)

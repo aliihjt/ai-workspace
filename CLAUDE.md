@@ -261,11 +261,11 @@
   in the system's own logo icons; Claude keeps his sparkle. On the screen always write "4lii OS", never "AI Workspace". Inside, the old name stays:
   folders, file names, the repo, the download, the marks in people's files ("AI Workspace colours", "# AI Workspace"), or updates and undo break.
   Say it is built on Zorin OS and independent.
-- The ISO (owner's wish, 2026-12-24; on Zorin OS's ISO instead of Ubuntu's since 2026-12-26; a test, only for the owner: never upload the file, the repo and its artifacts are public;
-  before sharing one, Zorin's trademarks: their policy (zorin.com/press) allows the brand only for non-commercial use, never in a competing product without written permission, and asks for a
-  notice): `aiw iso` = app/iso/make-iso.sh, run on the owner's PC without sudo. Zorin's casper/filesystem.squashfs stays as it is; casper puts every other casper/*.squashfs on top by name:
-  zz-4lii (goes on the disk too: /opt/4lii-os with app, seed = voice, Claude Code, themes, fonts, copy = what may not be a link; the user service 4lii-first-login, before GNOME starts: app/setup.sh with
-  AIW_FROM_ISO=1, no internet needed; the boot theme and log-in logo) and zz-4lii-live (only the live system; app/iso/live). Zorin's installer is Ubiquity: it copies /rofs, which is only Zorin's, so
+- The ISO (owner's wish, 2026-12-24; on Zorin OS's ISO instead of Ubuntu's since 2026-12-26; never upload the file
+  unless the owner asks: the repo and its artifacts are public. The owner's decision of 2026-12-27: no Zorin trademark in it at all, our own ISO; their policy: zorin.com/press): `aiw iso` = app/iso/make-iso.sh, run on the owner's PC without sudo. Zorin's casper/filesystem.squashfs is written again
+  by app/iso/rebuild.py without unpacking it (its list of files is edited: Zorin's signs, tour, handbook and paid stock photos out, our versions of files in; the first files of the live system too); casper puts every other casper/*.squashfs on top by name:
+  zz-4lii (goes on the disk too: /opt/4lii-os with app, seed = voice, themes, fonts, copy = what may not be a link; the user service 4lii-first-login, before GNOME starts: app/setup.sh with
+  AIW_FROM_ISO=1, no internet needed; Claude Code is NOT in the ISO, as it is not free software and Anthropic has conditions for preinstalling: `aiw get-claude` gets it right after, or when it is first needed; the boot theme and log-in logo) and zz-4lii-live (only the live system; app/iso/live). Zorin's installer is Ubiquity: it copies /rofs, which is only Zorin's, so
   4lii-layer.service puts zz-4lii on it; its hook 60-4lii copies the Browser's Flatpak folder at the end (Ubiquity writes hard links twice). Never patch the installer: slides (installer.py, one html file), the name in
   .disk/info and the package list are its own ways. Zorin's apps that ours replace: leave-out.txt goes into casper/filesystem.manifest-remove (Brave only when our Browser's Chromium is in the ISO); a new own
   app that replaces one of Zorin's = a line there and in ownapps.py. Copies onto files that may be links of the first log-in need `cp --remove-destination`. Updates are the usual ones. Zorin has no pactl, paplay or parecord: app/system/soundtools.py puts them in $DATA/sound/bin (end of PATH, also in the shell). Test: build.yml with
@@ -273,7 +273,7 @@
 - No Zorin brand in the ISO (owner's wish, 2026-12-27: "Remove all of their branding"): app/iso/names.py has every place (texts, pictures, GNOME Settings' program by equal length) and runs around each update (/etc/apt/apt.conf.d/90-4lii-os: `before`
   gives /etc files back so dpkg asks nothing, `after` writes ours again). A changed Zorin ISO prints what no longer fits. leave-out.txt also has Zorin's census, upgrader, appearance app, Zorin Connect and handbook. What stays on purpose: licences, NOTICE and About
   ("built on Zorin OS"), names of packages / themes / extensions / the session (`zorin`), update servers. GRUB_DISTRIBUTOR must be "Ubuntu" for grub-install and shim (the signed GRUB looks in EFI/ubuntu), 4lii OS only for the menu. ID=4lii needs
-  python-apt's 4lii.info. The owner's own PC keeps its Zorin files. In our texts write "the system's own", not "Zorin's".
+  python-apt's 4lii.info. The owner's own PC keeps its Zorin files. In our texts write "the system's own", not "Zorin's". Where we say what it is built on: also "Zorin and Zorin OS are registered trademarks of Zorin Technology Group Ltd." (test_iso_trademark).
 - Licence: GPL-3.0 (the owner's choice, 2026-12-25). LICENSE is also in app/ (installed PCs and the ISO carry it; a test keeps them the same).
   Code or pictures from others only with a licence that fits GPL-3.0, noted in README › Licence.
 - The website (docs/, plain HTML; GitHub Pages from main › /docs, https://aliihjt.github.io/ai-workspace/): nothing from other servers (no

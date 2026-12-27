@@ -334,10 +334,34 @@ def log(*parts):
     print(time.strftime("%H:%M:%S"), *parts, file=sys.stderr, flush=True)
 
 
+NOT_YET = "Claude is being downloaded now (about 100 MB). Ask again in a minute or two."
+
+
+def get_claude():
+    """On a PC installed from our ISO Claude Code comes from the internet, the first time it is needed (aiw get-claude, once at a time)."""
+    try:
+        subprocess.Popen([os.path.join(HOME, ".local", "bin", "aiw"), "get-claude"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL, start_new_session=True)
+    except OSError:
+        return "Claude Code is not installed. Run 4lii OS's Setup.sh again."
+    return NOT_YET
+
+
+def ours_is_empty(path):
+    """~/.local/bin/claude is our small script (common.sh install_commands), and the program it starts is not there yet."""
+    if os.path.exists(os.path.join(DATA, "bin", "claude")):
+        return False
+    try:
+        with open(path, "rb") as f:
+            return b"get-claude" in f.read(600)
+    except OSError:
+        return False
+
+
 def claude_command():
     for path in (os.environ.get("AIW_CLAUDE"), os.path.join(HOME, ".local", "bin", "claude"),
                  os.path.join(DATA, "bin", "claude"), shutil.which("claude")):
-        if path and os.access(path, os.X_OK):
+        if path and os.access(path, os.X_OK) and not ours_is_empty(path):
             return path
     return None
 
@@ -422,7 +446,7 @@ class Claude:
     def start(self):
         exe = claude_command()
         if not exe:
-            raise RuntimeError("Claude Code is not installed. Run 4lii OS's Setup.sh again.")
+            raise RuntimeError(get_claude())
         os.makedirs(AI, exist_ok=True)
         cmd = [exe, "--output-format", "stream-json", "--verbose", "--input-format", "stream-json",
                "--include-partial-messages", "--permission-prompt-tool", "stdio",

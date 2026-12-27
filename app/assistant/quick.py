@@ -29,7 +29,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(os.path.dirname(HERE), "system")]
 import find as files  # noqa: E402
 import folder as papers  # noqa: E402
-from assistant import DATA, SETTINGS, claude_command, friendly_error  # noqa: E402
+from assistant import DATA, SETTINGS, claude_command, friendly_error, get_claude  # noqa: E402
 
 REMINDERS = os.path.join(DATA, "reminders")
 TEXT_LIMIT = 60_000           # characters of a file that Claude reads
@@ -55,7 +55,7 @@ def claude(system, prompt, schema=None, model="haiku", read_in=None, timeout=60,
     global child
     exe = claude_command()
     if not exe:
-        raise Failed("Claude Code is not installed. Run 4lii OS's Setup.sh again.")
+        raise Failed(get_claude())
     base = [exe, "-p", "--output-format", "json", "--no-session-persistence", "--strict-mcp-config",
             "--setting-sources", "", "--disable-slash-commands", "--tools", "Read" if read_in else "",
             "--system-prompt", system]
