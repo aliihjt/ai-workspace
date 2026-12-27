@@ -131,6 +131,6 @@ export function aboutPage(run, updates) {
     start.add(boot);
     page.add(start);
     page.add(new Adw.PreferencesGroup({description: `${OS_NAME} is an independent project, built on Zorin OS and Ubuntu. It is not made or endorsed by Zorin, ` +
-        'GNOME or Anthropic; their names and signs belong to them.'}));
+        'GNOME or Anthropic; their names and signs belong to them. Zorin and Zorin OS are registered trademarks of Zorin Technology Group Ltd.'}));
     return page;
 }

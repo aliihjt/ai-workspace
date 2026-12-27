@@ -1,7 +1,8 @@
 #!/bin/bash
-# Makes an ISO with 4lii OS in it, from Zorin OS's own ISO (aiw iso). For trying it out: do not share the file yet.
-#   make-iso.sh [ZORIN.iso]      the ISO goes to ~/Downloads/4lii-OS-test.iso (or $OUT)
-# Nothing of this PC is changed and no password is needed. Zorin's file casper/filesystem.squashfs stays as it is. On top come
+# Makes the ISO of 4lii OS, from Zorin OS's own ISO (aiw iso).
+#   make-iso.sh [ZORIN.iso]      the ISO goes to ~/Downloads/4lii-OS-<version>.iso (or $OUT)
+# Nothing of this PC is changed and no password is needed. Zorin's file casper/filesystem.squashfs is written again without its signs
+# (rebuild.py). On top come
 #   casper/zz-4lii.squashfs        what a new PC gets too: /opt/4lii-os, the first-log-in service, the boot theme, the log-in logo
 #   casper/zz-4lii-live.squashfs   only for the live system: our Browser, and what the installer needs to put it all on the disk (live/)
 # and the apps of Zorin that ours replace are not put on the disk (leave-out.txt).
@@ -10,7 +11,7 @@ umask 022  # the folders of the layers become folders of the new system
 HERE="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
 SRC="$(dirname "$HERE")"
 WORK="${WORK:-$HOME/.cache/4lii-iso}"
-OUT="${OUT:-$HOME/Downloads/4lii-OS-test.iso}"
+OUT="${OUT:-$HOME/Downloads/4lii-OS-$(tr ' ' - <"$SRC/VERSION").iso}"
 RELEASES='https://mirrors.edge.kernel.org/zorinos-isos/18'  # one of the servers on zorin.com/os/mirrors
 CHROMIUM='io.github.ungoogled_software.ungoogled_chromium'
 BLUE='#2b8fd6'
@@ -19,7 +20,7 @@ say() { printf '\n\033[1;36m==> %s\033[0m\n' "$*"; }
 stop() { printf '\n\033[31m%s\033[0m\n' "$*" >&2; exit 1; }
 
 missing=()
-for pair in xorriso:xorriso mksquashfs:squashfs-tools gjs:gjs cpio:cpio python3:python3 flatpak:flatpak; do
+for pair in xorriso:xorriso mksquashfs:squashfs-tools gjs:gjs cpio:cpio python3:python3 flatpak:flatpak zstd:zstd; do
     command -v "${pair%%:*}" >/dev/null || missing+=("${pair##*:}")
 done
 [ ${#missing[@]} = 0 ] || stop "First install the tools (needs your password), then start this again:
@@ -27,7 +28,7 @@ done
 mkdir -p "$WORK" "$(dirname "$OUT")"
 rm -f "$WORK"/ubuntu-*-desktop-amd64.iso  # what this script downloaded when it was still built on Ubuntu's
 free=$(($(stat -f -c '%a * %S' "$WORK")))
-[ "$free" -gt $((20 * 1024 ** 3)) ] || stop "This needs about 20 GB of free space in $WORK."
+[ "$free" -gt $((25 * 1024 ** 3)) ] || stop "This needs about 25 GB of free space in $WORK."
 
 # where this PC has 4lii OS: its voice and theme files are used, so they are not downloaded again
 mine="${XDG_DATA_HOME:-$HOME/.local/share}"
@@ -55,10 +56,11 @@ at=$(xorriso -indev "$base" -find /casper/filesystem.squashfs -exec report_lba 2
 from_zorin() { unsquashfs -o $((at * 2048)) -n -q -f -no-xattrs -d "$1" "$base" "${@:2}" >>"$WORK/log" 2>&1 || true; }
 : >"$WORK/log"
 
-say '2/5  Claude Code, voice, themes and the Browser'
+say '2/5  Voice, themes and the Browser'
 seed="$WORK/seed"
 mkdir -p "$seed/.local/share/aiworkspace"
-for part in voice bin mac/gtk4 mac/VERSION; do
+rm -rf "$seed/.local/share/aiworkspace/bin"  # Claude Code is not free software: the new PC gets it from its maker (aiw get-claude)
+for part in voice mac/gtk4 mac/VERSION; do
     from="$mine/aiworkspace/$part" to="$seed/.local/share/aiworkspace/$part"
     if [ -e "$from" ] && [ ! -e "$to" ]; then mkdir -p "$(dirname "$to")"; cp -rL "$from" "$to"; fi
 done
@@ -74,7 +76,7 @@ done
     unset XDG_DATA_HOME XDG_CONFIG_HOME
     # shellcheck source=app/common.sh
     . "$SRC/common.sh"
-    install_claude_code && SOUND_TOOLS=always install_sound_tools && install_voice && install_mac_look && install_vazirmatn
+    SOUND_TOOLS=always install_sound_tools && install_voice && install_mac_look && install_vazirmatn
 ) || stop 'Some files could not be downloaded. Check the internet and start this again.'
 # our Browser's Chromium, put into Zorin's own Flatpak folder. Without it Zorin's browser stays, so that there is always one.
 export FLATPAK_USER_DIR="$WORK/flatpak"
@@ -116,7 +118,7 @@ cp -r "$SRC" "$root/opt/4lii-os/app"
 rm -rf "$root/opt/4lii-os/app/assistant/__pycache__"
 chmod +x "$root"/opt/4lii-os/app/{aiw,setup.sh,browser/chromium.sh,iso/*.sh}
 mkdir -p "$root/opt/4lii-os/seed/.local/share"
-for part in aiworkspace/voice aiworkspace/sound aiworkspace/bin aiworkspace/mac themes icons fonts; do
+for part in aiworkspace/voice aiworkspace/sound aiworkspace/mac themes icons fonts; do
     mkdir -p "$(dirname "$root/opt/4lii-os/seed/.local/share/$part")"
     cp -rl "$seed/.local/share/$part" "$root/opt/4lii-os/seed/.local/share/$part"
 done
@@ -196,8 +198,10 @@ cp "$brand/pictures/sign.svg" "$root/usr/share/pixmaps/4lii-os.svg"
 cp "$SRC/assets/4lii-symbolic.svg" "$root/usr/share/icons/hicolor/symbolic/apps/4lii-os-settings-symbolic.svg"
 cp "$brand/pictures/sign-32.png" "$root/usr/share/grub/themes/zorin/icons/4lii.png"
 printf '%s\n' '4lii OS is an independent, free project (GPL-3.0): https://aliihjt.github.io/ai-workspace/' \
-    'It is built on Zorin OS and Ubuntu, and is not made or endorsed by Zorin or Canonical. Their names belong to them.' \
-    'The licence of each package is in /usr/share/doc.' >"$root/usr/share/4lii-os/NOTICE"
+    'It is built on Zorin OS and Ubuntu, and is not made or endorsed by Zorin or Canonical, nor connected with them.' \
+    'Zorin and Zorin OS are registered trademarks of Zorin Technology Group Ltd. Ubuntu is a registered trademark of Canonical Ltd.' \
+    'The licence of each package is in /usr/share/doc. Their source code: https://packages.zorinos.com and https://archive.ubuntu.com/ubuntu ("apt source NAME"), and for' \
+    '4lii OS itself: https://github.com/aliihjt/ai-workspace. How this system was made from them: app/iso in that place.' >"$root/usr/share/4lii-os/NOTICE"
 rm -rf "$WORK"/*.squashfs
 pack() { mksquashfs "$1" "$WORK/$2" -all-root -comp zstd -no-xattrs -quiet -no-progress >>"$WORK/log"; echo "    $2: $(du -h "$WORK/$2" | cut -f1)"; }
 pack "$root" zz-4lii.squashfs
@@ -215,7 +219,10 @@ for app in zorin-appearance zorin-connect com.zorin.desktop.upgrader org.gnome.S
 done
 if [ ${#keep[@]} = 0 ]; then cp -al "$FLATPAK_USER_DIR" "$live/var/lib/flatpak"; fi
 pack "$live" zz-4lii-live.squashfs
-python3 "$HERE/edit-iso.py" "$iso" "$(($(du -sb "$root" | cut -f1) + $(du -sb "$live" | cut -f1)))" "$HERE/leave-out.txt" "${keep[@]}"
+echo "    The system is written again without Zorin's signs (some minutes)..."
+python3 -B "$HERE/rebuild.py" system "$base" $((at * 2048)) "$WORK/filesystem.squashfs" "$root" "$live" || stop "Zorin's signs could not be taken out of this ISO."
+python3 -B "$HERE/rebuild.py" initrd "$iso/initrd.zstd" || stop "Zorin's signs could not be taken out of this ISO."
+python3 "$HERE/edit-iso.py" "$iso" "$version" "$(($(du -sb "$root" | cut -f1) + $(du -sb "$live" | cut -f1)))" "$HERE/leave-out.txt" "${keep[@]}"
 gjs -m "$SRC/boot/draw.js" "$WORK/menu" "$BLUE" menu
 # the first files of the live system get the boot theme
 early="$WORK/early"
@@ -228,10 +235,10 @@ truncate -s %4 "$iso/initrd.zstd"
 (cd "$early" && find . | cpio -o -H newc -R 0:0 --quiet) >>"$iso/initrd.zstd"
 
 say '5/5  The ISO'
-mv "$WORK"/zz-4lii*.squashfs "$iso/"
+mv "$WORK"/{zz-4lii,zz-4lii-live,filesystem}.squashfs "$iso/"
 for f in 4lii zorin zorinos; do cp "$WORK/menu/4lii.png" "$iso/$f.png"; done
 map=(-map "$iso/md5sum.txt" /md5sum.txt)
-for f in "${files[@]}" casper/zz-4lii.squashfs casper/zz-4lii-live.squashfs boot/grub/themes/zorin/icons/{4lii,zorin,zorinos}.png; do
+for f in "${files[@]}" casper/filesystem.squashfs casper/zz-4lii.squashfs casper/zz-4lii-live.squashfs boot/grub/themes/zorin/icons/{4lii,zorin,zorinos}.png; do
     case "$f" in md5sum.txt | casper/filesystem.manifest) continue ;; esac
     printf '%s  ./%s\n' "$(md5sum "$iso/$(basename "$f")" | cut -d' ' -f1)" "$f" >>"$iso/md5sum.txt"
     map+=(-map "$iso/$(basename "$f")" "/$f")
@@ -241,4 +248,4 @@ xorriso -indev "$base" -outdev "$OUT" -boot_image any replay -overwrite on "${ma
     -volid 4LII_OS >>"$WORK/log" 2>&1 || stop "The ISO could not be written. Details: $WORK/log"
 rm -rf "$iso" "$root" "$live" "$early" "$WORK/base" "$WORK/menu" "$WORK/zorin"
 printf '\n\033[32mDone: %s (%s)\033[0m\n' "$OUT" "$(du -h "$OUT" | cut -f1)"
-echo 'Try it in a virtual PC. Installing it on a real PC can erase its disk.'
+echo 'Write it to a USB stick, or try it in a virtual PC. Installing it on a real PC can erase its disk.'

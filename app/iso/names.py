@@ -29,6 +29,11 @@ SESSION = [(r"(?m)^((?:Name|Comment)[^=]*=.*?)Zorin(?: Desktop| OS)?", r"\1 4lii
 LOOK = [(r"Zorin Appearance", "4lii OS Settings"), (r"zorin-appearance", "4lii-os-settings")]    # its app is not there: ours opens
 
 
+# photos from paid collections (Unsplash+, Freepik): not in our ISO (rebuild.py), so not in the list of backgrounds either
+PAID = ("Pool-Holiday-by-Kateryna-Hliznitsova.jpg", "Shore-by-Kamran-Abdullayev.jpg", "Snowy-Mountains-by-Luke-Peterson.jpg", "Tropical-by-Colin+Meg.jpg",
+        "Dolomites-by-Wirestock.jpg")
+
+
 def os_release(text, version):
     ours = {"PRETTY_NAME": f'"4lii OS {version}"', "NAME": '"4lii OS"', "VERSION_ID": f'"{version}"', "VERSION": f'"{version}"', "ID": "4lii",
             "HOME_URL": f'"{SITE}"', "SUPPORT_URL": f'"{ISSUES}"', "BUG_REPORT_URL": f'"{ISSUES}"', "PRIVACY_POLICY_URL": f'"{SITE}"', "LOGO": "4lii-os"}
@@ -63,6 +68,8 @@ TEXTS = {
     "usr/lib/firefox/distribution/distribution.ini": NAME + [(r"id=zorin", "id=4lii")],
     "usr/share/gnome-background-properties/zorin-default-wallpapers.xml": [(r"<name>Zorin</name>", "<name>4lii OS</name>")],
     "usr/share/gnome-background-properties/zorin-os-solid-wallpapers.xml": [(r"<name>Zorin ", "<name>")],
+    "usr/share/gnome-background-properties/zorin-os-18-wallpapers.xml": [
+        (r"\s*<wallpaper>(?:(?!</wallpaper>)[\s\S])*?/(?:" + "|".join(map(re.escape, PAID)) + r")<[\s\S]*?</wallpaper>", "")],
     f"{EXTENSIONS}/zorin-menu@zorinos.com/sections.js": LOOK,
     f"{EXTENSIONS}/zorin-menu@zorinos.com/menu.js": [(r"_\('Zorin Menu'\)", "_('Menu')")],
     f"{EXTENSIONS}/zorin-menu@zorinos.com/widgets/secondaryMenu.js": LOOK,

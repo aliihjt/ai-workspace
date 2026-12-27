@@ -642,7 +642,7 @@ class DesktopTest(unittest.TestCase):
             put("filesystem.manifest-remove", "casper\nubiquity\n")
             put("filesystem.size", "1000")
             put("md5sum.txt", "aa  ./casper/filesystem.squashfs\nbb  ./casper/filesystem.size\ncc  ./boot/grub/grub.cfg\n")
-            subprocess.run([sys.executable, os.path.join(ROOT, "app", "iso", "edit-iso.py"), d, "50", os.path.join(ROOT, "app", "iso", "leave-out.txt"), "--keep", "brave-origin", "brave-keyring"],
+            subprocess.run([sys.executable, os.path.join(ROOT, "app", "iso", "edit-iso.py"), d, "1", "50", os.path.join(ROOT, "app", "iso", "leave-out.txt"), "--keep", "brave-origin", "brave-keyring"],
                            check=True, capture_output=True)
             removed = got("filesystem.manifest-remove").split()
             self.assertEqual(removed[:2], ["casper", "ubiquity"])
@@ -650,10 +650,10 @@ class DesktopTest(unittest.TestCase):
             for no in ("brave-origin", "gnome-weather", "nautilus"):  # kept, not in this ISO, never asked for
                 self.assertNotIn(no, removed)
             self.assertEqual(got("filesystem.size").strip(), "1050")
-            self.assertEqual(got("info"), "4lii-OS 18.2 Core 64bit\n")
-            self.assertEqual(got("md5sum.txt"), "aa  ./casper/filesystem.squashfs\n")
+            self.assertEqual(got("info"), "4lii-OS 1 64bit\n")
+            self.assertEqual(got("md5sum.txt").strip(), "")  # all three are ours now
             self.assertIn('"Try or install 4lii OS" --class 4lii', got("grub.cfg"))
-            self.assertIn("4lii OS 18.2", got("README.diskdefines"))
+            self.assertIn("4lii OS 1 64bit", got("README.diskdefines"))
             self.assertIn("not made or endorsed by Zorin", got("HOW_TO_INSTALL.txt"))
 
     def test_iso_names(self):
@@ -697,6 +697,44 @@ class DesktopTest(unittest.TestCase):
             run("before")
             run("after")
             self.assertEqual((got("etc/issue"), got("etc/legal")), ("mine\n", "changed by the person\n"))
+
+    def test_iso_rebuild(self):
+        """Zorin's signs, handbook and paid photos are not inside the ISO; everything else stays, with its rights."""
+        sys.path.insert(0, os.path.join(ROOT, "app", "iso"))
+        self.addCleanup(sys.path.remove, os.path.join(ROOT, "app", "iso"))
+        import rebuild
+        old = """/ D 1 755 0 0
+usr/bin/ping R 1 755 0 0 10 0 0
+usr/bin/bzip2 L usr/bin/bunzip2
+usr/bin/bunzip2 R 1 755 0 0 10 10 0
+usr/bin/zorin-exec-guard R 1 755 0 0 10 10 0
+usr/lib/os-release R 1 644 0 5 10 20 0
+usr/share/icons/hicolor/32x32/apps/zorin-connect.png R 1 644 0 0 10 30 0
+usr/share/pixmaps/zorin-logo.svg R 1 644 0 0 10 30 0
+usr/share/backgrounds/ZorinBlue-Dark.svg R 1 644 0 0 10 30 0
+usr/share/backgrounds/Tropical-by-Colin+Meg.jpg R 1 644 0 0 10 30 0
+usr/share/help/de/gnome-help D 1 755 0 0
+usr/share/help/de/gnome-help/index.page R 1 644 0 0 10 30 0
+usr/share/doc/zorin-connect/copyright R 1 644 0 0 10 30 0
+usr/lib/Local\\ State S 1 777 0 0 a\\ b""".split("\n")
+        ours = {"usr/lib/os-release": "/w/a b", "usr/share/pixmaps/zorin-logo.svg": "/w/sign"}
+        new, gone = rebuild.edit(old, ours.get)
+        self.assertEqual(gone, {"usr/share/icons/hicolor/32x32/apps/zorin-connect.png", "usr/share/backgrounds/Tropical-by-Colin+Meg.jpg",
+                                "usr/share/help/de/gnome-help/index.page"})
+        self.assertIn("usr/lib/os-release F 1 644 0 5 cat '/w/a b'", new)
+        self.assertIn("usr/share/pixmaps/zorin-logo.svg F 1 644 0 0 cat /w/sign", new)
+        self.assertIn("usr/bin/ping x security.capability=0x" + rebuild.RIGHTS["usr/bin/ping"], new)
+        self.assertEqual(len(new), len(old) - 3 + 1)
+        with self.assertRaises(SystemExit):  # a link to something that is taken out would stop mksquashfs
+            rebuild.edit(["a L usr/share/x/zorin-logo.png", "usr/share/x/zorin-logo.png R 1 644 0 0 1 0 0"], lambda name: None)
+        make = read("app", "iso", "make-iso.sh")
+        self.assertNotIn("install_claude_code", make)  # not free software: the new PC gets it from its maker
+        self.assertNotRegex(make, r"for part in [^;]*\bbin\b")
+        self.assertIn("get-claude", read("app", "iso", "first-login.sh"))
+
+    def test_iso_trademark(self):
+        for path in (("README.md",), ("docs", "index.html"), ("app", "home", "about.js"), ("app", "iso", "make-iso.sh"), ("app", "iso", "edit-iso.py")):
+            self.assertIn("Zorin and Zorin OS are registered trademarks of Zorin Technology Group Ltd.", read(*path), path)
 
     def test_iso_is_not_shared(self):
         build = read(".github", "workflows", "build.yml")

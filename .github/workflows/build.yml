@@ -207,7 +207,7 @@ jobs:
     needs: check
     if: github.event_name == 'workflow_dispatch' && inputs.iso
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 130
     steps:
       - uses: actions/checkout@v4
       - name: Tools and space

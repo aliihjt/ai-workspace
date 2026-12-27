@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """For make-iso.sh: edits the small files taken out of Zorin's ISO (start menus, name, the installer's lists, checksums).
 
-edit-iso.py FOLDER SIZE LEAVE-OUT.txt [--keep PACKAGE…]
+edit-iso.py FOLDER VERSION SIZE LEAVE-OUT.txt [--keep PACKAGE…]
 
-FOLDER has the files with their own names. SIZE is what our layer adds to the disk, in bytes. The packages in LEAVE-OUT.txt join
+FOLDER has the files with their own names. VERSION is 4lii OS's. SIZE is what our layer adds to the disk, in bytes. The packages in LEAVE-OUT.txt join
 the installer's own list of what it does not put on the disk; --keep takes some of them out of it again.
 """
 import os
@@ -13,7 +13,7 @@ import sys
 # in the ISO: these files are changed or new, and make-iso.sh adds their checksums
 CHANGED = ("casper/filesystem.manifest-remove", "casper/filesystem.size", "casper/initrd.zstd", "boot/grub/grub.cfg", "boot/grub/loopback.cfg",
            "isolinux/menuentries.cfg", ".disk/info", "HOW_TO_INSTALL.txt", "README.diskdefines",
-           "boot/grub/themes/zorin/icons/zorin.png", "boot/grub/themes/zorin/icons/zorinos.png")
+           "boot/grub/themes/zorin/icons/zorin.png", "boot/grub/themes/zorin/icons/zorinos.png", "casper/filesystem.squashfs")
 
 HOW_TO = """4lii OS
 
@@ -24,6 +24,7 @@ HOW_TO = """4lii OS
 https://aliihjt.github.io/ai-workspace/
 
 4lii OS is an independent, free project. It is built on Zorin OS and Ubuntu, and is not made or endorsed by Zorin or Canonical.
+Zorin and Zorin OS are registered trademarks of Zorin Technology Group Ltd.
 """
 
 
@@ -32,8 +33,8 @@ def packages(text):
 
 
 def main():
-    folder, size, leave = sys.argv[1:4]
-    keep = set(sys.argv[5:]) if sys.argv[4:5] == ["--keep"] else set()
+    folder, version, size, leave = sys.argv[1:5]
+    keep = set(sys.argv[6:]) if sys.argv[5:6] == ["--keep"] else set()
 
     def path(name):
         return os.path.join(folder, os.path.basename(name))
@@ -52,12 +53,12 @@ def main():
             sys.exit("The start menu looks different in this ISO.")
         write(menu, text.replace("Try or Install Zorin OS", "Try or install 4lii OS").replace("--class zorin", "--class 4lii"))
 
-    # the installer takes its name from here ("Install 4lii OS 18.2"): the first word, with - for a space, and the number
+    # the installer takes its name from here ("Install 4lii OS 1"): the first word, with - for a space, and the number
     info = read("info")
     if not re.match(r"Zorin-OS \d+(\.\d+)* \S", info):
         sys.exit("The name of this ISO looks different.")
-    write("info", info.replace("Zorin-OS", "4lii-OS", 1))
-    write("README.diskdefines", read("README.diskdefines").replace("Zorin OS", "4lii OS"))
+    write("info", re.sub(r"^Zorin-OS [\d.]+( Core)?", f"4lii-OS {version}", info))
+    write("README.diskdefines", re.sub(r"Zorin OS( [\d.]+)?( Core)?", f"4lii OS {version}", read("README.diskdefines")))
     write("HOW_TO_INSTALL.txt", HOW_TO)
 
     there = set(packages(read("filesystem.manifest")))

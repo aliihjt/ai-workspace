@@ -496,8 +496,15 @@ PY
         [ -n "$url" ] || { echo 'There is no such app.'; exit 1; }
         open_webapp "$2" "$url"
         ;;
+    get-claude)
+        # Claude Code from its maker's own place, when it is not there yet (a PC installed from our ISO). Once at a time.
+        mkdir -p "$DATA"
+        exec 8>"$DATA/.claude-lock"
+        flock 8
+        [ -x "$BIN/claude" ] || install_claude_code
+        ;;
     iso)
-        # an ISO with 4lii OS in it, for trying it out in a virtual PC; changes nothing on this PC
+        # the ISO of 4lii OS; changes nothing on this PC
         bash "$APP/iso/make-iso.sh" "$@"
         ;;
     boot)
@@ -713,7 +720,7 @@ aiw games       Steam and games: status, install, open, pause PID, continue
 aiw phone       your iPhone over Bluetooth: status, recent, notifications, call NUMBER, answer, hangup, play, pause
 aiw rename FILES   many names at once, with a preview
 aiw studio FILES   pictures, videos and PDFs ready to post or send: background, size, logo, subtitles, smaller
-aiw iso         make a test ISO with 4lii OS in it (about 20 GB of free space; for a virtual PC)
+aiw iso         make the ISO of 4lii OS (about 25 GB of free space)
 aiw health      a quick check of this PC: memory, disk, heat, the NVIDIA driver (only looks, changes nothing)
 aiw mode work|movie|game|sleep|off   many things at once, and back again      aiw shot PICTURE   draw on a picture
 aiw storage     what fills the disk; aiw storage clean trash|thumbnails|browsers|downloads|tools  clears it

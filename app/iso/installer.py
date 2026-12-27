@@ -14,7 +14,7 @@ import sys
 # title, text, points (only what is true in the app; the README and the website say the same)
 SLIDES = [
     ("Welcome to 4lii OS", "A complete desktop with Claude built in. It is being copied to this computer now.",
-     ["Free for everyone", "Built on Zorin OS, and independent from it", "Your computer starts again when this is done"], "sign.svg"),
+     ["Free for everyone", "Open source: you can see and change everything", "Your computer starts again when this is done"], "sign.svg"),
     ("Hold the Windows key and talk", "Claude listens while you hold the key and answers when you let go. You can type too.",
      ["Your voice is turned into text on this computer", "Persian and English", "Claude asks before it changes something"], "claude.png"),
     ("One look for everything", "Pick a theme, and the desktop, the apps and their icons follow it.",
